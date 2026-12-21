@@ -301,7 +301,8 @@ def link_titles(titles, links, overrides, budget):
     todo = []
     for t in titles:
         if t in overrides:
-            if (links.get(t) or {}).get("appid") != overrides[t]:
+            l = links.get(t) or {}
+            if l.get("confidence") != "manuel" or l.get("appid") != overrides[t]:
                 links[t] = {"appid": overrides[t], "name": None, "confidence": "manuel"}
             continue
         l = links.get(t)
