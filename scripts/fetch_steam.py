@@ -54,7 +54,7 @@ STATUS = {
     "sheet_linked": 0, "sheet_not_found": 0, "sheet_doubtful": 0,
     "sheet_refreshed": 0, "played_linked": 0, "played_with_rating": 0,
     "catalogue_pages": 0, "catalogue_next_page": None, "catalogue_games": 0, "catalogue_added": 0,
-    "calibration": None, "sources": {}, "http_errors": {}, "problems": [],
+    "calibration": None, "sources": {}, "http_errors": {}, "problems": [], "warnings": [],
 }
 _last_call = {}
 
@@ -91,8 +91,10 @@ def get(url, params=None, host_delay=1.5, as_json=True, tries=4):
             return r.text
         try:
             return r.json()
-        except ValueError:
-            break
+        except ValueError:   # réponse tronquée ou page d'erreur : on réessaie après une pause
+            print(f"  ! réponse illisible de {host}, pause")
+            time.sleep(30 * (attempt + 1))
+            continue
     key = f"{host} {r.status_code if r is not None else 'réseau'}"
     STATUS["http_errors"][key] = STATUS["http_errors"].get(key, 0) + 1
     return None
@@ -500,7 +502,8 @@ def update_catalogue():
         d = get("https://steamspy.com/api.php", {"request": "all", "page": state["page"]}, host_delay=61)
         source("steamspy_all", d is not None)
         if d is None:
-            STATUS["problems"].append(f"SteamSpy n'a pas répondu (page {state['page']}).")
+            # Non bloquant : on reprendra à la même page au prochain passage
+            STATUS["warnings"].append(f"SteamSpy n'a pas répondu (page {state['page']}), reprise au prochain passage.")
             break
         if not d:  # page vide : tour du catalogue terminé, on recommence
             state["page"], state["tours"] = 0, state.get("tours", 0) + 1
@@ -562,7 +565,7 @@ def finish():
     save("robot_status.json", STATUS)
     lines = [f"## Robot Steam — {'OK' if STATUS['ok'] else 'PROBLÈME'}", ""]
     lines += [f"- {k} : {v}" for k, v in STATUS.items() if k != "problems"]
-    lines += [f"- **{p}**" for p in STATUS["problems"]]
+    lines += [f"- **{p}**" for p in STATUS["problems"]] + [f"- (avertissement) {w}" for w in STATUS["warnings"]]
     text = "\n".join(lines)
     print(text)
     if os.environ.get("GITHUB_STEP_SUMMARY"):

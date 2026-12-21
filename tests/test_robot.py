@@ -131,3 +131,12 @@ def test_nouveautes_estimation_sans_appel(monkeypatch, tmp_path):
     f.update_new_releases()
     g = json.loads((tmp_path / "steam_games.json").read_text())["games"][0]
     assert appels == [] and g["estime"] and g["steamdbN"] == 1234  # vérifié hier : estimation, pas d'appel
+
+
+def test_catalogue_page_illisible_non_bloquante(monkeypatch, tmp_path):
+    monkeypatch.setattr(f, "DATA", tmp_path)
+    monkeypatch.setattr(f, "get", lambda *a, **k: None)
+    f.STATUS.update(problems=[], warnings=[], catalogue_pages=0)
+    f.update_catalogue()
+    assert f.STATUS["problems"] == [] and f.STATUS["warnings"]
+    assert json.loads((tmp_path / "catalogue_state.json").read_text())["page"] == 0
