@@ -502,9 +502,16 @@ def update_catalogue():
         d = get("https://steamspy.com/api.php", {"request": "all", "page": state["page"]}, host_delay=61)
         source("steamspy_all", d is not None)
         if d is None:
-            # Non bloquant : on reprendra à la même page au prochain passage
-            STATUS["warnings"].append(f"SteamSpy n'a pas répondu (page {state['page']}), reprise au prochain passage.")
+            # Non bloquant : on reprend à la même page au prochain passage ; après 2 échecs de suite, on la saute
+            state["echecs"] = state.get("echecs", 0) + 1
+            if state["echecs"] >= 2:
+                STATUS["warnings"].append(f"SteamSpy n'a pas répondu (page {state['page']}) 2 fois de suite : page sautée.")
+                state["page"] += 1
+                state["echecs"] = 0
+            else:
+                STATUS["warnings"].append(f"SteamSpy n'a pas répondu (page {state['page']}), reprise au prochain passage.")
             break
+        state["echecs"] = 0
         if not d:  # page vide : tour du catalogue terminé, on recommence
             state["page"], state["tours"] = 0, state.get("tours", 0) + 1
             break

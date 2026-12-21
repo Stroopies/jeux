@@ -140,3 +140,8 @@ def test_catalogue_page_illisible_non_bloquante(monkeypatch, tmp_path):
     f.update_catalogue()
     assert f.STATUS["problems"] == [] and f.STATUS["warnings"]
     assert json.loads((tmp_path / "catalogue_state.json").read_text())["page"] == 0
+    # deuxième échec de suite sur la même page : on la saute
+    f.STATUS.update(problems=[], warnings=[], catalogue_pages=0)
+    f.update_catalogue()
+    etat = json.loads((tmp_path / "catalogue_state.json").read_text())
+    assert etat["page"] == 1 and etat["echecs"] == 0 and "sautée" in f.STATUS["warnings"][-1]
