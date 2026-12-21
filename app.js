@@ -63,10 +63,10 @@ async function init() {
   for (const g0 of sheet.games) {
     const g = { ...g0 };
     const l = links[g.title];
-    // Seuls les liens sûrs (ou corrigés à la main) donnent une image ; une note n'est reprise que si elle n'est pas suspecte
+    // Seuls les liens sûrs (ou corrigés à la main) donnent une image
     if (l && l.appid && (l.confidence === "sur" || l.confidence === "manuel")) {
       g.appid = l.appid; appids.add(l.appid);
-      if (!g.metacritic && l.steamdb && !l.suspect) { g.steamdb = l.steamdb; g.steamdbN = l.steamdbN; }
+      if (!g.metacritic && l.steamdb) { g.steamdb = l.steamdb; g.steamdbN = l.steamdbN; }
     }
     games.push(g); byTitle.set(norm(g.title), g);
   }
@@ -182,14 +182,13 @@ function renderRobot(nbNews) {
   tab.classList.toggle("alert", bad);
   el.innerHTML = `<span class="dot ${bad ? "bad" : "good"}"></span> Robot : il y a ${h} h · `
     + `+${st.new_games_added} nouveautés, ${st.new_games_updated} mises à jour · ${st.sheet_refreshed} notes du sheet rafraîchies`
-    + (st.calibration ? ` · écart moyen avec tes relevés SteamDB : ${fmt(st.calibration.ecart_absolu_moyen, 1)} pt` : "")
+    + (st.calibration ? ` · écart moyen avec tes anciens relevés SteamDB : ${fmt(st.calibration.ecart_absolu_moyen, 1)} pt` : "")
     + (st.problems.length ? `<br><b>${st.problems.map(esc).join("<br>")}</b>` : "")
     + ` · ${nbNews} sorties récentes affichées`;
   const rows = Object.entries(state.links || {})
-    .filter(([, l]) => l.suspect || l.confidence === "doute" || l.confidence === "introuvable")
+    .filter(([, l]) => l.confidence === "doute" || l.confidence === "introuvable")
     .map(([t, l]) => `<li><span>${esc(t)}</span><span class="meta">${
-      l.suspect ? `note Steam ${fmt(l.suspect.steamdb, 1)} contre ${fmt(l.suspect.sheet, 1)} dans le sheet`
-      : l.confidence === "doute" ? `relié à « ${esc(l.name)} » ?` : "pas trouvé sur Steam"}${
+      l.confidence === "doute" ? `relié à « ${esc(l.name)} » ?` : "pas trouvé sur Steam"}${
       l.appid ? ` · <a href="https://store.steampowered.com/app/${l.appid}/" target="_blank" rel="noopener">voir</a>` : ""}</span></li>`);
   $("#toCheck").innerHTML = rows.join("") || `<li class="meta">Rien à vérifier.</li>`;
 }

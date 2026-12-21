@@ -50,7 +50,7 @@ STATUS = {
     "new_games_added": 0, "new_games_updated": 0,
     "reviews_ok": 0, "reviews_failed": 0,
     "sheet_linked": 0, "sheet_not_found": 0, "sheet_doubtful": 0,
-    "sheet_refreshed": 0, "sheet_suspect": 0,
+    "sheet_refreshed": 0, "played_linked": 0, "played_with_rating": 0,
     "calibration": None, "http_errors": {}, "problems": [],
 }
 _last_call = {}
@@ -295,28 +295,23 @@ def update_new_releases():
     save("steam_games.json", {"updated": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%MZ"), "games": games})
 
 
-def link_sheet_games(sheet, links, overrides):
-    cfg = CONFIG["jeux_du_sheet"]
+def link_titles(titles, links, overrides, budget):
+    """Relie des titres à leur appid Steam (recherche du store), sans accepter suites ni démos."""
     retry_before = (TODAY - dt.timedelta(days=30)).isoformat()
     todo = []
-    for g in sheet:
-        t = g["title"]
-        if g.get("platform") != "PC":
-            continue
+    for t in titles:
         if t in overrides:
-            appid = overrides[t]
-            if (links.get(t) or {}).get("appid") != appid:
-                links[t] = {"appid": appid, "name": None, "confidence": "manuel"}
+            if (links.get(t) or {}).get("appid") != overrides[t]:
+                links[t] = {"appid": overrides[t], "name": None, "confidence": "manuel"}
             continue
         l = links.get(t)
-        # Liens du premier passage (règle trop permissive) ou introuvables sans date : on refait.
         if l and l.get("confidence") in ("sur", "doute"):
             continue
         if l and l.get("confidence") == "introuvable" and (l.get("searched") or "") >= retry_before:
             continue
         todo.append(t)
 
-    for t in limited(todo)[:cfg["recherches_par_jour"]]:
+    for t in limited(todo)[:budget]:
         items = None
         for term in dict.fromkeys([re.sub(r"\s*\(steam\)\s*", "", t, flags=re.I),
                                    re.sub(r"[:\-–].*$", "", t).strip()]):
@@ -325,8 +320,7 @@ def link_sheet_games(sheet, links, overrides):
                 items = None
                 break
             items = (items or []) + (d.get("items") or [])
-            hit, conf = match(t, items)
-            if conf == "sur":
+            if match(t, items)[1] == "sur":
                 break
         if items is None:
             continue  # erreur réseau : on réessaiera au prochain passage
@@ -334,71 +328,70 @@ def link_sheet_games(sheet, links, overrides):
         old = links.get(t) or {}
         if hit:
             links[t] = {"appid": hit["id"], "name": hit["name"], "confidence": conf}
-            for k in ("positive", "negative", "steamdb", "steamdbN", "checked", "suspect"):
-                if k in old and old.get("appid") == hit["id"]:
-                    links[t][k] = old[k]
+            if old.get("appid") == hit["id"]:
+                for k in ("positive", "negative", "steamdb", "steamdbN", "checked", "year", "month"):
+                    if k in old:
+                        links[t][k] = old[k]
         else:
             links[t] = {"appid": None, "name": None, "confidence": "introuvable", "searched": TODAY.isoformat()}
         print(f"  lien {t} -> {links[t]['name']} ({links[t]['confidence']})")
 
 
-def refresh_sheet_games(sheet, links):
+def refresh_links(links, reference, with_dates=False):
+    """Rafraîchit la note SteamDB de tous les liens sûrs (une fois par semaine).
+    reference = notes SteamDB relevées à la main, seulement pour mesurer l'écart (rien n'est protégé)."""
     cfg = CONFIG["jeux_du_sheet"]
-    by_title = {g["title"]: g for g in sheet}
-    recent_year = TODAY.year - cfg["annees_recentes"]
     stale = (TODAY - dt.timedelta(days=cfg["rafraichir_tous_les_jours"])).isoformat()
-    usable = [(t, l) for t, l in links.items()
-              if l.get("appid") and l.get("confidence") in ("sur", "manuel") and t in by_title]
-    recent = [(t, l) for t, l in usable if (by_title[t].get("year") or 0) >= recent_year
-              and (l.get("checked") or "") < stale]
-    # Calibrage : quelques jeux plus anciens, juste pour comparer au relevé manuel (rien n'est écrit pour eux).
-    calib = [(t, l) for t, l in usable if (by_title[t].get("year") or 9999) < recent_year
-             and by_title[t].get("steamdb")][:cfg["jeux_de_calibrage"]]
-
+    todo = [(t, l) for t, l in links.items()
+            if l.get("appid") and l.get("confidence") in ("sur", "manuel") and (l.get("checked") or "") < stale]
     diffs = []
-    for t, l in limited(recent):
+    for t, l in limited(todo)[:cfg["rafraichissements_par_jour"]]:
         rv = reviews(l["appid"])
         if not rv:
             continue
-        rating = steamdb_rating(*rv)
-        ref = by_title[t].get("steamdb")
-        if ref and rating is not None and abs(rating - ref) > cfg["ecart_max"]:
-            l["suspect"] = {"steamdb": rating, "sheet": ref}
-            STATUS["sheet_suspect"] += 1
-            print(f"  ? {t}: {rating} contre {ref} dans le sheet, pas écrasé")
-        else:
-            l.pop("suspect", None)
-            l["positive"], l["negative"] = rv
-            l["steamdb"], l["steamdbN"] = rating, sum(rv)
-            STATUS["sheet_refreshed"] += 1
+        l["positive"], l["negative"] = rv
+        l["steamdb"], l["steamdbN"] = steamdb_rating(*rv), sum(rv)
         l["checked"] = TODAY.isoformat()
-        if ref and rating is not None:
-            diffs.append(rating - ref)
+        STATUS["sheet_refreshed"] += 1
+        if with_dates and not l.get("year"):
+            rd = parse_date(((details(l["appid"]) or {}).get("release_date") or {}).get("date"))
+            if rd:
+                l["year"], l["month"] = rd.year, rd.month
+        ref = reference.get(t)
+        if ref and l["steamdb"] is not None:
+            diffs.append(l["steamdb"] - ref)
+    return diffs
 
-    for t, l in limited(calib):
-        rv = reviews(l["appid"])
-        if rv and steamdb_rating(*rv) is not None:
-            diffs.append(steamdb_rating(*rv) - by_title[t]["steamdb"])
+
+def update_sheet_games():
+    cfg = CONFIG["jeux_du_sheet"]
+    sheet = load("sheet_games.json", {"games": []})["games"]
+    played = load("played.json", {"played": []})["played"]
+    overrides = {k: v for k, v in load("appid_overrides.json", {}).items() if not k.startswith("_")}
+
+    links = load("sheet_steam.json", {})
+    print("Jeux du sheet…")
+    link_titles([g["title"] for g in sheet if g.get("platform") == "PC"], links, overrides, cfg["recherches_par_jour"])
+    diffs = refresh_links(links, {g["title"]: g.get("steamdb") for g in sheet})
     if diffs:
         STATUS["calibration"] = {"jeux": len(diffs),
                                  "ecart_moyen": round(sum(diffs) / len(diffs), 2),
                                  "ecart_absolu_moyen": round(sum(abs(x) for x in diffs) / len(diffs), 2)}
-
-
-def update_sheet_games():
-    sheet = load("sheet_games.json", {"games": []})["games"]
-    links = load("sheet_steam.json", {})
-    overrides = {k: v for k, v in load("appid_overrides.json", {}).items() if not k.startswith("_")}
-    print("Liens des jeux du sheet…")
-    link_sheet_games(sheet, links, overrides)
-    print("Notes des jeux récents du sheet…")
-    refresh_sheet_games(sheet, links)
     for l in links.values():
         c = l.get("confidence")
         STATUS["sheet_linked"] += c in ("sur", "manuel")
         STATUS["sheet_not_found"] += c == "introuvable"
         STATUS["sheet_doubtful"] += c == "doute"
     save("sheet_steam.json", links)
+
+    # Données publiques des jeux que Gaylor a notés : base pour construire et valider le futur score
+    plinks = load("played_steam.json", {})
+    print("Jeux notés…")
+    link_titles([p["title"] for p in played], plinks, overrides, cfg["recherches_par_jour"])
+    refresh_links(plinks, {}, with_dates=True)
+    STATUS["played_linked"] = sum(l.get("confidence") in ("sur", "manuel") for l in plinks.values())
+    STATUS["played_with_rating"] = sum(bool(l.get("steamdb")) for l in plinks.values())
+    save("played_steam.json", plinks)
 
 
 # ---------- bilan ----------

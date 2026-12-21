@@ -67,3 +67,20 @@ def test_status_fails_when_nothing_fetched(tmp_path, monkeypatch):
     f.STATUS.update(reviews_ok=0, reviews_failed=5, problems=[])
     assert f.finish(0) == 1
     assert json.loads((tmp_path / "robot_status.json").read_text())["ok"] is False
+
+
+def test_link_titles_and_refresh(monkeypatch):
+    def fake_get(url, params=None, **k):
+        if "storesearch" in url:
+            return {"items": [{"id": 554620, "name": "Life is Strange 2"}, {"id": 42, "name": "Celeste"}]}
+        return fixture("getappreviews.json")
+    monkeypatch.setattr(f, "get", fake_get)
+    monkeypatch.setattr(f, "details", lambda appid: {"release_date": {"date": "25 Jan, 2018"}})
+    links = {}
+    f.link_titles(["Celeste", "Life is Strange", "Zelda"], links, {"Zelda": None}, 10)
+    assert links["Celeste"]["appid"] == 42 and links["Celeste"]["confidence"] == "sur"
+    assert links["Life is Strange"]["confidence"] == "introuvable"
+    assert links["Zelda"]["confidence"] == "manuel" and links["Zelda"]["appid"] is None
+    diffs = f.refresh_links(links, {"Celeste": 95.0}, with_dates=True)
+    assert links["Celeste"]["steamdb"] == 95.88 and links["Celeste"]["year"] == 2018
+    assert round(diffs[0], 2) == 0.88
