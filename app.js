@@ -1,251 +1,363 @@
-// Jeux — suggestions : logique de la page
+// Pioche — logique de la page (lot 0 : score v2, statuts, notation en un geste, filtres)
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
-const LS_KEY = "jeux.played.v1";
-const LIST_MAX = 40;
-
-const state = { games: [], basePlayed: [], upcoming: [], robotDate: null, platform: "Tous", notoriete: "tres" };
+const LS = "pioche.v1", LS_ANCIEN = "jeux.played.v1";
+const PAS = 60;
+const STATUTS = { envie: "Envie", encours: "En cours", pause: "En pause", fini: "Fini", non: "Pas pour moi" };
 
 const norm = t => (t || "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
   .replace(/\(steam\)|™|®|©/g, "").replace(/[^a-z0-9]+/g, "");
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const fmt = (n, d = 2) => (n == null || isNaN(n)) ? "–" : Number(n).toFixed(d).replace(".", ",");
+const fmt = (n, d = 0) => (n == null || isNaN(n)) ? "–" : Number(n).toFixed(d).replace(".", ",");
 const fmtInt = n => n == null ? "–" : Number(n).toLocaleString("fr-FR");
+const idDe = (title, appid) => appid ? "s" + appid : "t:" + norm(title);
 
-async function loadJSON(path, fallback) {
-  try { const r = await fetch(path + "?v=" + Date.now()); return r.ok ? await r.json() : fallback; }
-  catch { return fallback; }
+const S = {
+  jeux: [], parId: new Map(), finisBase: new Map(), upcoming: [], status: null, taxo: { genres: {}, adulte: { tags: [], rang_max: 8 } },
+  plat: "Tous", limite: PAS, nouveauxIds: new Set(), res: [], etat: null,
+};
+
+// ---------- état local (statuts, notes, réglages) ----------
+function chargerEtat() {
+  let e = null;
+  try { e = JSON.parse(localStorage.getItem(LS)); } catch {}
+  return e || { jeux: {}, reglages: { exclus: "", adultes: "tous" }, vus: null };
 }
-
-// ---------- Mes jeux notés : base (played.json) + modifications locales ----------
-function localEdits() { try { return JSON.parse(localStorage.getItem(LS_KEY)) || {}; } catch { return {}; } }
-function saveEdits(e) { try { localStorage.setItem(LS_KEY, JSON.stringify(e)); } catch {} }
-function playedList() {
-  const edits = localEdits();
-  const out = [];
-  for (const p of state.basePlayed) {
-    const e = edits[norm(p.title)];
-    if (e && e.deleted) continue;
-    out.push(e ? { ...p, ...e } : p);
+function sauver() { try { localStorage.setItem(LS, JSON.stringify(S.etat)); } catch {} }
+function migrerAncien() {
+  let ancien = null;
+  try { ancien = JSON.parse(localStorage.getItem(LS_ANCIEN)); } catch {}
+  if (!ancien || S.etat.migre) return;
+  for (const e of Object.values(ancien)) {
+    const g = trouver(e.title), id = g ? g.id : idDe(e.title);
+    S.etat.jeux[id] = e.deleted ? { t: e.title, supprime: true } : { t: e.title, statut: "fini", note: e.note, tags: e.tags, maj: Date.now() };
   }
-  const known = new Set(state.basePlayed.map(p => norm(p.title)));
-  for (const [k, e] of Object.entries(edits)) if (!known.has(k) && !e.deleted) out.push(e);
-  return out;
-}
-function setPlayed(title, note, tags) {
-  const edits = localEdits();
-  edits[norm(title)] = { title, note, tags: Scoring.normTags(tags) };
-  saveEdits(edits); render();
-}
-function deletePlayed(title) {
-  const edits = localEdits();
-  edits[norm(title)] = { title, deleted: true };
-  saveEdits(edits); render();
+  S.etat.migre = true; sauver();
 }
 
-// ---------- Chargement et fusion des sources ----------
+async function charger(path, defaut) {
+  try { const r = await fetch(path + "?v=" + Date.now()); return r.ok ? await r.json() : defaut; } catch { return defaut; }
+}
+
+// ---------- données ----------
 async function init() {
-  const [sheet, links, steam, played, up, status] = await Promise.all([
-    loadJSON("data/sheet_games.json", { games: [] }),
-    loadJSON("data/sheet_steam.json", {}),
-    loadJSON("data/steam_games.json", { games: [] }),
-    loadJSON("data/played.json", { played: [] }),
-    loadJSON("data/upcoming.json", { upcoming: [] }),
-    loadJSON("data/robot_status.json", null),
+  S.etat = chargerEtat();
+  const [sheet, links, steam, played, pSteam, up, status, taxo] = await Promise.all([
+    charger("data/sheet_games.json", { games: [] }), charger("data/sheet_steam.json", {}),
+    charger("data/steam_games.json", { games: [] }), charger("data/played.json", { played: [] }),
+    charger("data/played_steam.json", {}), charger("data/upcoming.json", { upcoming: [] }),
+    charger("data/robot_status.json", null), charger("data/taxo.json", null),
   ]);
-  state.status = status;
-  state.links = links;
-  state.basePlayed = played.played;
-  state.upcoming = up.upcoming;
-  state.robotDate = steam.updated;
+  if (taxo) S.taxo = taxo;
+  S.status = status; S.upcoming = up.upcoming || [];
+  const sur = l => l && l.appid && (l.confidence === "sur" || l.confidence === "manuel");
 
-  const games = [], byTitle = new Map(), appids = new Set();
+  const ajouter = g => { if (!S.parId.has(g.id)) { S.parId.set(g.id, g); S.jeux.push(g); } };
   for (const g0 of sheet.games) {
-    const g = { ...g0 };
-    const l = links[g.title];
-    // Seuls les liens sûrs (ou corrigés à la main) donnent une image
-    if (l && l.appid && (l.confidence === "sur" || l.confidence === "manuel")) {
-      g.appid = l.appid; appids.add(l.appid);
+    const g = { ...g0, tags: Scoring.normTags(g0.tags) }, l = links[g.title];
+    if (sur(l)) {
+      g.appid = l.appid;
       if (!g.metacritic && l.steamdb) { g.steamdb = l.steamdb; g.steamdbN = l.steamdbN; }
     }
-    games.push(g); byTitle.set(norm(g.title), g);
+    g.id = idDe(g.title, g.appid);
+    ajouter(g);
   }
   for (const s of steam.games) {
-    const twin = byTitle.get(norm(s.title));
-    if (appids.has(s.appid) || twin) {
-      if (twin && !twin.appid) twin.appid = s.appid;
-      continue;
-    }
-    games.push({ ...s, isNew: true });
+    const g = { ...s, tags: Scoring.normTags(s.tags), id: idDe(s.title, s.appid), recent: true };
+    const deja = S.parId.get(g.id) || S.jeux.find(x => norm(x.title) === norm(g.title));
+    if (deja) { deja.recent = true; continue; }
+    ajouter(g);
   }
-  state.games = games;
+  // Jeux notés (base du sheet) : identifiés par leur appid quand le robot l'a trouvé
+  for (const p of played.played) {
+    const l = pSteam[p.title], appid = sur(l) ? l.appid : null;
+    const id = appid ? "s" + appid : (S.jeux.find(x => norm(x.title) === norm(p.title)) || {}).id || idDe(p.title);
+    S.finisBase.set(id, { id, title: p.title, note: p.note, tags: Scoring.normTags(p.tags), appid });
+  }
+  migrerAncien();
 
-  const plats = ["Tous", ...new Set(games.map(g => g.platform).filter(Boolean))];
+  // « Nouveau depuis ta dernière visite »
+  const vus = S.etat.vus ? new Set(S.etat.vus) : null;
+  if (vus) for (const g of S.jeux) if (g.recent && !vus.has(g.id)) S.nouveauxIds.add(g.id);
+  S.etat.vus = S.jeux.map(g => g.id); sauver();
+
+  const plats = ["Tous", ...new Set(S.jeux.map(g => g.platform).filter(Boolean))];
   $("#platforms").innerHTML = plats.map(p => `<button class="chip${p === "Tous" ? " on" : ""}" data-p="${esc(p)}">${esc(p)}</button>`).join("");
-  render();
+  $("#fAdultes").value = S.etat.reglages.adultes || "tous";
+  $("#exclus").value = S.etat.reglages.exclus || "";
+  $("#allTitles").innerHTML = [...new Set([...S.jeux.map(g => g.title), ...[...S.finisBase.values()].map(p => p.title)])]
+    .sort().map(t => `<option value="${esc(t)}">`).join("");
+  rendre();
 }
 
-function compute() {
-  const played = playedList();
-  const weights = Scoring.tagWeights(played);
-  const ref = Scoring.reference(state.games);
-  const playedSet = new Set(played.map(p => norm(p.title)));
-  for (const g of state.games) {
-    g.s = Scoring.score(g, weights, ref);
-    g.noto = Scoring.notoriete(g.s.popularite);
-    g.played = playedSet.has(norm(g.title));
+function trouver(title) {
+  const n = norm(title);
+  return S.jeux.find(g => norm(g.title) === n) || null;
+}
+
+// Statut effectif d'un jeu : base du sheet (fini + note) puis modifications locales
+function infoDe(id) {
+  const e = S.etat.jeux[id], b = S.finisBase.get(id);
+  if (e && e.supprime) return null;
+  if (e) return e;
+  if (b) return { t: b.title, statut: "fini", note: b.note };
+  return null;
+}
+function notesActuelles() {
+  const out = [], ids = new Set([...S.finisBase.keys(), ...Object.keys(S.etat.jeux)]);
+  for (const id of ids) {
+    const i = infoDe(id);
+    if (!i || i.statut !== "fini" || typeof i.note !== "number") continue;
+    const g = S.parId.get(id), b = S.finisBase.get(id);
+    const tags = (b && b.tags.length ? b.tags : null) || (g && g.tags) || Scoring.normTags(i.tags);
+    out.push({ id, title: i.t || (b && b.title) || (g && g.title), note: i.note, tags });
   }
-  return { played, weights };
+  return out;
 }
 
-// ---------- Rendu ----------
-function card(g, weights, rank) {
-  const tags = Scoring.normTags(g.tags);
-  const top = tags.map((t, i) => ({ t, v: (weights[t] || 0) / (i + 1) })).filter(x => x.v)
-    .sort((a, b) => Math.abs(b.v) - Math.abs(a.v)).slice(0, 4);
+// ---------- filtres ----------
+const tete = g => g.tags.slice(0, 8);
+const estAdulte = g => tete(g).some(t => S.taxo.adulte.tags.includes(t));
+const estCoop = g => g.tags.some(t => /co-op|coop/.test(t));
+const genreDe = x => { for (const t of x.g.tags) if (S.taxo.genres[t]) return S.taxo.genres[t]; return null; };
+const exclus = () => Scoring.normTags(S.etat.reglages.exclus || "");
+const estExclu = g => { const ex = exclus(); return ex.length && tete(g).some(t => ex.includes(t)); };
+const duree = g => g.hltb || null;
+
+function calculer() {
+  const notes = notesActuelles();
+  const pool = S.jeux.filter(g => { const i = infoDe(g.id); return !i || i.statut !== "fini"; });
+  S.res = Scoring.classer(pool, notes);
+  S.parRes = new Map(S.res.map(x => [x.g.id, x]));
+  S.nbNotes = notes.length;
+}
+
+// ---------- rendu ----------
+function pourquoi(x) {
+  const v = x.r.voisins[0], c = x.r.contre;
+  if (v && x.gouts >= 0.3)
+    return `Comme ${esc(v.title)} (${fmt(v.note)})` + (c ? ` <span class="muted">· mais aussi ${esc(c.title)} (${fmt(c.note)})</span>` : "");
+  return `Hors de tes sentiers <span class="muted">· ${x.qualite != null ? "top " + Math.max(1, Math.round((1 - x.qualite) * 100)) + " % des jeux de sa taille" : "pas encore de note"}</span>`;
+}
+
+function carte(x, rang) {
+  const g = x.g, i = infoDe(g.id), st = i && i.statut;
   const img = g.image || (g.appid ? `https://cdn.cloudflare.steamstatic.com/steam/apps/${g.appid}/capsule_231x87.jpg` : null);
-  const thumb = img ? `<img loading="lazy" src="${esc(img)}" alt="" onerror="this.remove()"><div class="ph">${esc(g.title[0] || "?")}</div>`
-                    : `<div class="ph">${esc(g.title[0] || "?")}</div>`;
-  const date = g.releaseDate ? new Date(g.releaseDate).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" }) : (g.year || "");
-  const links = g.appid ? `<a href="https://store.steampowered.com/app/${g.appid}/" target="_blank" rel="noopener">Steam</a> · <a href="https://steamdb.info/app/${g.appid}/" target="_blank" rel="noopener">SteamDB</a>` : "";
-  return `<li class="card${g.played ? " done" : ""}" data-title="${esc(g.title)}">
-    ${rank ? `<span class="rank">${rank}</span>` : ""}
-    <div class="thumb">${thumb}</div>
+  const note = g.steamdb ? `SteamDB ${fmt(g.steamdb)} %` : g.metacritic ? `Metacritic ${g.metacritic.critic}` : "";
+  const avis = g.steamdbN ? `${fmtInt(g.steamdbN)} avis` : "";
+  const verdictCls = { "Pour toi": "v1", "À considérer": "v2", "Probablement pas": "v3" }[x.verdict] || "v3";
+  const liens = g.appid ? `<a href="https://store.steampowered.com/app/${g.appid}/" target="_blank" rel="noopener">Steam</a> · <a href="https://steamdb.info/app/${g.appid}/" target="_blank" rel="noopener">SteamDB</a>`
+    : `<a href="https://store.steampowered.com/search/?term=${encodeURIComponent(g.title)}" target="_blank" rel="noopener">Chercher sur Steam</a>`;
+  const bouton = (act, label) => `<button class="act${st === act ? " on" : ""}" data-act="${act}" title="${esc(STATUTS[act] || label)}">${label}</button>`;
+  return `<li class="card" data-id="${esc(g.id)}">
+    ${rang ? `<span class="rank">${rang}</span>` : ""}
+    <div class="thumb">${img ? `<img loading="lazy" src="${esc(img)}" alt="" onerror="this.remove()">` : ""}<div class="ph">${esc(g.title[0] || "?")}</div></div>
     <div class="body">
-      <div class="title">${esc(g.title)} ${g.isNew ? '<span class="badge">nouveau</span>' : ""}${g.played ? '<span class="badge gray">noté</span>' : ""}</div>
-      <div class="sub">${esc(g.platform || "")} · ${esc(date)}${g.hltb ? ` · ${fmt(g.hltb, 1)} h` : ""} · ${g.steamdb ? `SteamDB ${fmt(g.steamdb, 1)} %` : g.metacritic ? `Metacritic ${g.metacritic.critic}` : ""} · ${fmtInt(g.steamdbN || (g.metacritic && g.metacritic.userN))} avis</div>
-      <div class="tags">${top.map(x => `<span class="tag ${x.v > 0 ? "pos" : "neg"}">${esc(x.t)}</span>`).join("")}</div>
+      <div class="title">${esc(g.title)}${S.nouveauxIds.has(g.id) ? ' <span class="badge">nouveau</span>' : ""}${estAdulte(g) ? ' <span class="badge gray">18+</span>' : ""}${st && st !== "fini" ? ` <span class="badge st">${STATUTS[st]}</span>` : ""}</div>
+      <div class="sub">${esc([g.platform, g.year, duree(g) ? fmt(duree(g)) + " h" : "", note, avis].filter(Boolean).join(" · "))} · <span class="noto">${Scoring.notoriete(g)}</span></div>
+      <div class="why">${pourquoi(x)}</div>
       <details><summary>Détail</summary>
         <div class="detail">
-          <div>Note de base <b>${fmt(g.s.total)}</b> · âge <b>${fmt(g.s.annee - g.s.total)}</b> · goûts <b>${fmt(g.s.tag / 5)}</b> · durée <b>${fmt(g.s.final - g.s.perso)}</b></div>
-          <div class="alltags">${tags.map(t => `<span class="tag ${weights[t] > 0 ? "pos" : weights[t] < 0 ? "neg" : ""}">${esc(t)}</span>`).join("")}</div>
-          <div class="row">${links}<button class="btn small rate">${g.played ? "Modifier ma note" : "J'ai fini → noter"}</button></div>
+          <div>Qualité : ${x.qualite != null ? `top ${Math.max(1, Math.round((1 - x.qualite) * 100))} % des jeux « ${Scoring.notoriete(g)} »` : "pas de note fiable (moins de 100 avis)"} · Tes goûts : top ${Math.max(1, Math.round((1 - x.gouts) * 100))} % des suggestions</div>
+          <div>Ressemble à : ${x.r.voisins.map(v => `${esc(v.title)} (${fmt(v.note)})`).join(", ") || "aucun de tes jeux aimés"}</div>
+          <div class="alltags">${g.tags.slice(0, 12).map(t => `<span class="tag">${esc(t)}</span>`).join("")}</div>
+          <div class="row">${liens} ${st === "encours" ? bouton("pause", "⏸ En pause") : ""}</div>
         </div>
       </details>
     </div>
-    <div class="score" title="Score final (comme la colonne Score du sheet)">${fmt(g.s.final)}</div>
+    <div class="side">
+      <span class="verdict ${verdictCls}">${x.verdict}</span>
+      <div class="acts">${bouton("envie", "♡")}${bouton("encours", "▶")}${bouton("fini", "✓")}${bouton("non", "✕")}</div>
+    </div>
   </li>`;
 }
 
-function matches(g, q) {
-  if (!q) return true;
-  return norm(g.title).includes(norm(q)) || Scoring.normTags(g.tags).some(t => t.includes(q.toLowerCase()));
+function filtrer(liste, { avecFiltres }) {
+  const q = $("#search").value.trim().toLowerCase(), nq = norm(q);
+  const ad = S.etat.reglages.adultes || "tous", caches = $("#fCaches").checked;
+  return liste.filter(x => {
+    const g = x.g, i = infoDe(g.id);
+    if (!caches && ((i && i.statut === "non") || estExclu(g))) return false;
+    if (ad === "masquer" && estAdulte(g)) return false;
+    if (ad === "seuls" && !estAdulte(g)) return false;
+    if (!avecFiltres) return true;
+    if (S.plat !== "Tous" && g.platform !== S.plat) return false;
+    if (q && !norm(g.title).includes(nq) && !g.tags.some(t => t.includes(q))) return false;
+    const ft = $("#fTaille").value; if (ft && Scoring.notoriete(g) !== ft) return false;
+    const fd = $("#fDuree").value, h = duree(g);
+    if (fd && (!h || (fd === "court" && h > 10) || (fd === "moyen" && (h <= 10 || h > 30)) || (fd === "long" && h <= 30))) return false;
+    if ($("#fCoop").checked && !estCoop(g)) return false;
+    return true;
+  });
 }
 
-function render() {
-  const { played, weights } = compute();
-  const q = $("#search").value.trim();
-  const hide = $("#hidePlayed").checked;
-  const pool = state.games.filter(g => (state.platform === "Tous" || g.platform === state.platform)
-    && !(hide && g.played) && matches(g, q)).sort((a, b) => b.s.final - a.s.final);
-  for (const col of $$(".col")) {
-    const list = pool.filter(g => g.noto === col.dataset.n).slice(0, LIST_MAX);
-    $(".list", col).innerHTML = list.map((g, i) => card(g, weights, i + 1)).join("") || `<li class="empty">Aucun jeu</li>`;
-    col.classList.toggle("on", col.dataset.n === state.notoriete);
+function rendre() {
+  calculer();
+  // Explorer
+  const notes = S.res.filter(x => x.score != null), sansNote = S.res.filter(x => x.score == null);
+  const liste = [...Scoring.ordonner(filtrer(notes, { avecFiltres: true }), genreDe), ...filtrer(sansNote, { avecFiltres: true })];
+  $("#exploList").innerHTML = liste.slice(0, S.limite).map((x, k) => carte(x, k + 1)).join("") || `<li class="empty">Aucun jeu ne correspond.</li>`;
+  $("#more").hidden = liste.length <= S.limite;
+  $("#exploInfo").textContent = `${liste.length} jeux · classés à 50 % sur la qualité (comparée aux jeux de même taille) et à 50 % sur la ressemblance avec tes ${S.nbNotes} jeux notés · au plus 3 jeux d'un même genre dans les 20 premiers`;
+
+  // Aujourd'hui
+  const recents = Scoring.ordonner(filtrer(S.res.filter(x => x.g.recent && x.score != null), { avecFiltres: false }), genreDe);
+  const nb = recents.filter(x => S.nouveauxIds.has(x.g.id)).length;
+  $("#nouvHint").textContent = nb ? `${nb} nouvelle(s) depuis ta dernière visite` : "rien de nouveau depuis ta dernière visite";
+  const tri = [...recents.filter(x => S.nouveauxIds.has(x.g.id)), ...recents.filter(x => !S.nouveauxIds.has(x.g.id))];
+  $("#nouvList").innerHTML = tri.slice(0, 40).map((x, k) => carte(x, k + 1)).join("") || `<li class="empty">Le robot n'a pas encore trouvé de sortie récente.</li>`;
+  const enCours = S.res.filter(x => { const i = infoDe(x.g.id); return i && (i.statut === "encours" || (i.statut === "pause" && i.reprendre)); });
+  $("#blocReprendre").innerHTML = enCours.length ? `<h2>En cours et à reprendre</h2><ol class="list">${enCours.map(x => carte(x)).join("")}</ol>` : "";
+  renderRobot();
+  $("#upcoming").innerHTML = S.upcoming.map(u => `<li><span>${esc(u.title)}</span><span class="meta">${esc(u.date)}</span></li>`).join("");
+
+  renderPile();
+}
+
+function renderRobot() {
+  const st = S.status, el = $("#robotInfo");
+  if (!st) { el.textContent = "Le robot n'a pas encore écrit de bilan."; return; }
+  const h = Math.round((Date.now() - Date.parse(st.finished)) / 36e5), bad = !st.ok || h > 36;
+  el.innerHTML = `<span class="dot ${bad ? "bad" : "good"}"></span> Robot : il y a ${h} h · +${st.new_games_added} sorties, ${st.sheet_refreshed} notes rafraîchies`
+    + (st.problems && st.problems.length ? ` · <b>${st.problems.map(esc).join(" ; ")}</b>` : "");
+}
+
+function ligne(id, extra = "") {
+  const i = infoDe(id), g = S.parId.get(id), b = S.finisBase.get(id);
+  const titre = (g && g.title) || (i && i.t) || (b && b.title);
+  return `<li class="lrow" data-id="${esc(id)}"><span>${esc(titre)}</span><span class="lacts">${extra}</span></li>`;
+}
+
+function renderPile() {
+  const ids = Object.keys(S.etat.jeux);
+  const de = st => ids.filter(id => { const i = infoDe(id); return i && i.statut === st; });
+  const bloc = (titre, liste, extra, ouvert = true) => liste.length ? `<details class="bloc" ${ouvert ? "open" : ""}><summary>${titre} <span class="hint">${liste.length}</span></summary><ul class="plain">${liste.map(id => ligne(id, extra(id))).join("")}</ul></details>` : "";
+  const b = (act, l) => `<button class="btn small ghost" data-act="${act}">${l}</button>`;
+  const encours = de("encours"), pause = de("pause"), envie = de("envie"), non = de("non");
+  $("#nbPile").textContent = encours.length + pause.length + envie.length || "";
+  $("#pileBlocs").innerHTML =
+    bloc("En cours", encours, () => b("pause", "⏸ Pause") + b("fini", "✓ Fini"))
+    + bloc("En pause", pause, id => `<label class="toggle"><input type="checkbox" data-reprendre ${infoDe(id).reprendre ? "checked" : ""}> à reprendre</label>` + b("encours", "▶ Reprendre") + b("fini", "✓ Fini"))
+    + bloc("Envie", envie, () => b("encours", "▶ Commencer") + b("envie", "Retirer"))
+    + bloc("Pas pour moi", non, () => b("non", "Remettre"), false)
+    || `<p class="meta">Ta pile est vide. Dans Explorer ou Aujourd'hui : ♡ envie, ▶ en cours, ✓ fini et noté, ✕ pas pour moi.</p>`;
+
+  const q = norm($("#searchFinis").value);
+  const finis = notesActuelles().filter(p => !q || norm(p.title).includes(q)).sort((a, b) => b.note - a.note);
+  $("#finisInfo").textContent = `${finis.length} jeux · moyenne ${fmt(finis.reduce((s, p) => s + p.note, 0) / (finis.length || 1), 1)}`;
+  $("#finisBody").innerHTML = finis.map(p => `<tr data-id="${esc(p.id)}"><td>${esc(p.title)}</td><td><button class="btn small ghost" data-act="fini">${fmt(p.note)}</button></td><td class="lacts"><button class="btn small ghost" data-act="supprimer" title="Retirer de mes jeux">✕</button></td></tr>`).join("");
+}
+
+// ---------- actions ----------
+let annuler = null;
+function toast(msg, undo) {
+  const t = $("#toast");
+  t.innerHTML = esc(msg) + (undo ? ' <button class="lien" id="undo">Annuler</button>' : "");
+  t.classList.add("on");
+  annuler = undo || null;
+  clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove("on"), 5000);
+}
+$("#toast").addEventListener("click", e => {
+  if (e.target.id === "undo" && annuler) { annuler(); annuler = null; $("#toast").classList.remove("on"); }
+});
+
+function titreDe(id) { const g = S.parId.get(id), i = infoDe(id), b = S.finisBase.get(id); return (g && g.title) || (i && i.t) || (b && b.title) || id; }
+
+function changer(id, maj, msg) {
+  const avant = S.etat.jeux[id] ? { ...S.etat.jeux[id] } : undefined;
+  const base = infoDe(id) || {};
+  S.etat.jeux[id] = { ...base, ...maj, t: titreDe(id), maj: Date.now() };
+  delete S.etat.jeux[id].supprime;
+  if (maj.statut === "encours" && !base.scoreDepart && S.parRes && S.parRes.get(id)) S.etat.jeux[id].scoreDepart = S.parRes.get(id).score;
+  const rangAvant = topIds();
+  sauver(); rendre();
+  const bouges = [...topIds()].filter(x => !rangAvant.has(x)).length;
+  toast(msg + (maj.statut === "fini" && bouges ? ` · ${bouges} jeu(x) ont bougé dans ton top 20` : ""), () => {
+    if (avant === undefined) delete S.etat.jeux[id]; else S.etat.jeux[id] = avant;
+    sauver(); rendre();
+  });
+}
+function topIds() {
+  const notes = S.res.filter(x => x.score != null);
+  return new Set(Scoring.ordonner(filtrer(notes, { avecFiltres: false }), genreDe).slice(0, 20).map(x => x.g.id));
+}
+
+function action(id, act) {
+  const i = infoDe(id);
+  if (act === "fini") return demanderNote(id);
+  if (act === "supprimer") {
+    const avant = S.etat.jeux[id] ? { ...S.etat.jeux[id] } : undefined;
+    S.etat.jeux[id] = { t: titreDe(id), supprime: true }; sauver(); rendre();
+    return toast(`${titreDe(id)} retiré de tes jeux`, () => { if (avant === undefined) delete S.etat.jeux[id]; else S.etat.jeux[id] = avant; sauver(); rendre(); });
   }
-
-  // Nouveautés
-  const news = state.games.filter(g => g.isNew).sort((a, b) => b.s.final - a.s.final);
-  $("#newList").innerHTML = news.map((g, i) => card(g, weights, i + 1)).join("")
-    || `<li class="empty">Pas encore de données : le robot GitHub remplira cette liste à son premier passage.</li>`;
-  renderRobot(news.length);
-  $("#upcoming").innerHTML = state.upcoming.map(u => `<li><span>${esc(u.title)}</span><span class="meta">${esc(u.date)}</span></li>`).join("");
-
-  // Mes jeux
-  const pq = $("#searchPlayed").value.trim();
-  const edits = localEdits();
-  const rows = played.filter(p => matches(p, pq)).sort((a, b) => (b.note ?? -1) - (a.note ?? -1));
-  $("#playedBody").innerHTML = rows.map(p => `<tr data-title="${esc(p.title)}">
-      <td>${esc(p.title)}${edits[norm(p.title)] ? ' <span class="badge">modifié</span>' : ""}</td>
-      <td><b>${fmt(p.note, p.note % 1 ? 1 : 0)}</b></td>
-      <td class="meta">${esc(Scoring.normTags(p.tags).slice(0, 6).join(", "))}</td>
-      <td class="acts"><button class="btn small ghost edit">Modifier</button><button class="btn small ghost del" title="Supprimer">✕</button></td></tr>`).join("");
-  const nb = Object.keys(edits).length;
-  $("#playedInfo").textContent = `${played.length} jeux notés · moyenne ${fmt(played.reduce((s, p) => s + (p.note || 0), 0) / (played.length || 1))}`
-    + (nb ? ` · ${nb} modification(s) gardée(s) dans ce navigateur — « Exporter » pour les mettre dans le dépôt` : "");
-
-  // Goûts
-  const tw = Object.entries(weights).filter(([, v]) => v);
-  const max = Math.max(...tw.map(([, v]) => Math.abs(v)), 1);
-  const bar = ([t, v]) => `<li><span>${esc(t)}</span><span class="bar ${v > 0 ? "pos" : "neg"}" style="width:${Math.abs(v) / max * 100}%"></span><b>${fmt(v)}</b></li>`;
-  $("#bestTags").innerHTML = tw.sort((a, b) => b[1] - a[1]).slice(0, 15).map(bar).join("");
-  $("#worstTags").innerHTML = tw.sort((a, b) => a[1] - b[1]).slice(0, 15).map(bar).join("");
+  if (i && i.statut === act) return changer(id, { statut: null }, `${titreDe(id)} : statut retiré`);
+  changer(id, { statut: act }, `${titreDe(id)} → ${STATUTS[act]}`);
 }
 
-// ---------- Bilan du robot et liens à vérifier ----------
-function renderRobot(nbNews) {
-  const st = state.status;
-  const el = $("#robotInfo"), tab = $('#tabs button[data-tab="nouveautes"]');
-  if (!st) { el.innerHTML = "Le robot n'a pas encore écrit de bilan."; return; }
-  const h = Math.round((Date.now() - Date.parse(st.finished)) / 36e5);
-  const bad = !st.ok || h > 36;
-  tab.classList.toggle("alert", bad);
-  el.innerHTML = `<span class="dot ${bad ? "bad" : "good"}"></span> Robot : il y a ${h} h · `
-    + `+${st.new_games_added} nouveautés, ${st.new_games_updated} mises à jour · ${st.sheet_refreshed} notes du sheet rafraîchies`
-    + (st.calibration ? ` · écart moyen avec tes anciens relevés SteamDB : ${fmt(st.calibration.ecart_absolu_moyen, 1)} pt` : "")
-    + (st.problems.length ? `<br><b>${st.problems.map(esc).join("<br>")}</b>` : "")
-    + ` · ${nbNews} sorties récentes affichées`;
-  const rows = Object.entries(state.links || {})
-    .filter(([, l]) => l.confidence === "doute" || l.confidence === "introuvable")
-    .map(([t, l]) => `<li><span>${esc(t)}</span><span class="meta">${
-      l.confidence === "doute" ? `relié à « ${esc(l.name)} » ?` : "pas trouvé sur Steam"}${
-      l.appid ? ` · <a href="https://store.steampowered.com/app/${l.appid}/" target="_blank" rel="noopener">voir</a>` : ""}</span></li>`);
-  $("#toCheck").innerHTML = rows.join("") || `<li class="meta">Rien à vérifier.</li>`;
-}
-
-// ---------- Notation ----------
-function openRate(title, game) {
-  const p = playedList().find(x => norm(x.title) === norm(title || ""));
-  $("#rateTitle").textContent = title ? title : "Ajouter un jeu noté";
-  $("#rateNameRow").style.display = title ? "none" : "";
-  $("#rateName").value = title || "";
-  $("#rateNote").value = p ? p.note : "";
-  $("#rateTags").value = Scoring.normTags((p && p.tags && p.tags.length ? p.tags : game && game.tags) || []).join(", ");
-  const dlg = $("#rateDlg");
+function demanderNote(id) {
+  const dlg = $("#noteDlg"), i = infoDe(id);
+  $("#noteTitle").textContent = `Tu as fini ${titreDe(id)} ?`;
+  $("#noteBtns").innerHTML = Array.from({ length: 11 }, (_, n) => `<button value="${n}" class="nbtn${i && i.note === n ? " on" : ""}">${n}</button>`).join("");
+  dlg.returnValue = "";
   dlg.onclose = () => {
-    if (dlg.returnValue !== "ok") return;
-    const name = (title || $("#rateName").value).trim();
-    const note = parseFloat($("#rateNote").value);
-    if (name && !isNaN(note)) setPlayed(name, note, $("#rateTags").value);
+    const n = parseInt(dlg.returnValue, 10);
+    if (!isNaN(n)) changer(id, { statut: "fini", note: n, reprendre: false }, `${titreDe(id)} noté ${n}/10`);
   };
-  dlg.returnValue = ""; dlg.showModal();
+  dlg.showModal();
 }
 
-// ---------- Événements ----------
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-act]");
+  if (!b) return;
+  const holder = b.closest("[data-id]");
+  if (holder) action(holder.dataset.id, b.dataset.act);
+});
+document.addEventListener("change", e => {
+  if (e.target.matches("[data-reprendre]")) {
+    const id = e.target.closest("[data-id]").dataset.id;
+    changer(id, { reprendre: e.target.checked }, e.target.checked ? `${titreDe(id)} : à reprendre` : `${titreDe(id)} : plus à reprendre`);
+  }
+});
+
+// ---------- navigation et filtres ----------
 $("#tabs").addEventListener("click", e => {
   const b = e.target.closest("button"); if (!b) return;
   $$("#tabs button").forEach(x => x.classList.toggle("on", x === b));
   $$(".tab").forEach(t => t.classList.toggle("on", t.id === b.dataset.tab));
 });
-$("#notoSeg").addEventListener("click", e => {
-  const b = e.target.closest("button"); if (!b) return;
-  state.notoriete = b.dataset.n;
-  $$("#notoSeg button").forEach(x => x.classList.toggle("on", x === b));
-  render();
-});
 $("#platforms").addEventListener("click", e => {
   const b = e.target.closest("button"); if (!b) return;
-  state.platform = b.dataset.p;
-  $$("#platforms button").forEach(x => x.classList.toggle("on", x === b));
-  render();
+  S.plat = b.dataset.p; $$("#platforms button").forEach(x => x.classList.toggle("on", x === b)); S.limite = PAS; rendre();
 });
-$("#search").addEventListener("input", render);
-$("#searchPlayed").addEventListener("input", render);
-$("#hidePlayed").addEventListener("change", render);
-document.addEventListener("click", e => {
-  const r = e.target.closest(".rate");
-  if (r) { const t = r.closest(".card").dataset.title; openRate(t, state.games.find(g => g.title === t)); return; }
-  const ed = e.target.closest(".edit");
-  if (ed) { openRate(ed.closest("tr").dataset.title); return; }
-  const del = e.target.closest(".del");
-  if (del) { const t = del.closest("tr").dataset.title; if (confirm(`Retirer « ${t} » de tes jeux notés ?`)) deletePlayed(t); }
+for (const id of ["search", "fTaille", "fDuree", "fCoop", "fCaches"])
+  $("#" + id).addEventListener(id === "search" ? "input" : "change", () => { S.limite = PAS; rendre(); });
+$("#fAdultes").addEventListener("change", e => { S.etat.reglages.adultes = e.target.value; sauver(); rendre(); });
+$("#exclus").addEventListener("change", e => { S.etat.reglages.exclus = e.target.value; sauver(); rendre(); });
+$("#searchFinis").addEventListener("input", renderPile);
+$("#more").addEventListener("click", () => { S.limite += PAS; rendre(); });
+
+$("#addGame").addEventListener("click", () => { $("#addForm").reset(); $("#addDlg").showModal(); });
+$("#addDlg").addEventListener("close", () => {
+  if ($("#addDlg").returnValue !== "ok") return;
+  const nom = $("#addName").value.trim(); if (!nom) return;
+  const g = trouver(nom), base = [...S.finisBase.values()].find(p => norm(p.title) === norm(nom));
+  const id = g ? g.id : base ? base.id : idDe(nom);
+  const statut = $("#addStatut").value, note = parseInt($("#addNote").value, 10);
+  const maj = { statut, t: g ? g.title : nom };
+  if (statut === "fini" && !isNaN(note)) maj.note = note;
+  if (!g && $("#addTags").value.trim()) maj.tags = Scoring.normTags($("#addTags").value);
+  changer(id, maj, `${maj.t} ajouté (${STATUTS[statut]})`);
 });
-$("#addPlayed").addEventListener("click", () => openRate(null));
-$("#exportPlayed").addEventListener("click", () => {
-  const list = playedList().map(p => ({ title: p.title, tags: Scoring.normTags(p.tags), note: p.note }));
-  const blob = new Blob([JSON.stringify({ played: list }, null, 1)], { type: "application/json" });
-  const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(blob), download: "played.json" });
-  a.click(); URL.revokeObjectURL(a.href);
+
+$("#exportBtn").addEventListener("click", async () => {
+  try { await navigator.clipboard.writeText(JSON.stringify(S.etat)); toast("Sauvegarde copiée : garde-la dans une note"); }
+  catch { const t = $("#backup"); t.hidden = false; t.value = JSON.stringify(S.etat); t.select(); toast("Copie impossible ici : sélectionne le texte et copie-le"); }
+});
+$("#importBtn").addEventListener("click", () => {
+  const t = $("#backup");
+  if (t.hidden) { t.hidden = false; t.value = ""; t.focus(); return toast("Colle ta sauvegarde puis clique à nouveau sur Restaurer"); }
+  try { const e = JSON.parse(t.value); if (!e.jeux) throw 0; S.etat = e; sauver(); t.hidden = true; rendre(); toast("Sauvegarde restaurée"); }
+  catch { toast("Ce texte n'est pas une sauvegarde valide"); }
 });
 
 init();

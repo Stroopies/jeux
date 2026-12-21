@@ -1,4 +1,6 @@
-# Jeux — suggestions
+# Pioche — suggestions de jeux
+
+Score v2 : 50 % qualité (note SteamDB comparée aux jeux qui ont un nombre d'avis similaire) + 50 % ressemblance avec les jeux notés 8 ou plus ; au plus 3 jeux d'un même genre dans les 20 premiers. Statuts (envie, en cours, en pause, fini, pas pour moi) gardés dans le navigateur. Règles de travail : CLAUDE.md.
 
 Prototype qui reprend l'onglet « Video games » du Google Sheet : suggestions classées par score (note, âge, goûts, durée), séparées en très / assez / peu connus.
 

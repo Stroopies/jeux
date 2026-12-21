@@ -1,0 +1,38 @@
+# Pioche (dépôt `jeux`) — règles de travail pour Claude
+
+Appli perso de suggestions de jeux pour Gaylor (et peut-être quelques proches). Statique sur GitHub Pages
+(https://stroopies.github.io/jeux), données remplies par un robot GitHub Actions quotidien.
+**Contrainte n° 1 : le forfait Claude.** Chaque règle ci-dessous sert à dépenser moins.
+
+## Carte du dépôt (lire SEULEMENT le fichier concerné)
+| Chemin | Rôle |
+|---|---|
+| `index.html`, `style.css` | page et thème (sombre, « mine » : roche, cuivre, pépite) |
+| `app.js` | données, état utilisateur (localStorage `pioche.v1`), rendu des 3 onglets, actions |
+| `scoring.js` | score v2 (PUR, aucun DOM) : qualité par tranche d'avis + ressemblance, plafond par genre |
+| `data/*.json` | rempli par le robot (`steam_games`, `sheet_steam`, `played_steam`, `robot_status`) ou importé du sheet (`sheet_games`, `played`, `upcoming`) ; `taxo.json` = genres + filtre adulte |
+| `scripts/fetch_steam.py` | robot ; `config.json` = ses seuils ; `data/appid_overrides.json` = corrections manuelles |
+| `tests/` | `test_robot.py` (pytest, fixtures) ; `js/*.test.js` (node --test) |
+
+## Commandes
+- Tests JS : `node --test tests/js/*.test.js` (< 1 s, hors ligne)
+- Tests robot : `python -m pytest -q` (hors ligne, fixtures)
+- Robot en essai : `python scripts/fetch_steam.py --limit 5 --dry-run` (l'espace de travail de Claude n'a pas accès à Steam : on teste sur fixtures)
+- Aperçu : `python3 -m http.server 8000` + captures Playwright 390 px et 1280 px, seulement si une vue a changé
+- Bilan du robot : `git fetch -q origin main && git merge -q --ff-only origin/main && python3 -c "import json;print(json.load(open('data/robot_status.json')))"`
+
+## Règles économes
+1. **Jamais d'attente** : ne pas surveiller GitHub Actions ni le déploiement Pages. Pousser, lancer, puis programmer un rappel ; au rappel, une seule commande de vérification.
+2. **Petits lots**, tests locaux verts AVANT de pousser. La CI est un filet, pas une étape.
+3. **Ne jamais afficher un fichier de `data/` en entier** : requêtes ciblées `python3 -c` / `node -e`.
+4. Pas de build, pas de npm, pas de framework.
+5. Toute nouvelle source de données = étape isolée du robot, fixture enregistrée, échec non bloquant.
+
+## Invariants
+- **Identifiants** : `s<appid>` sinon `t:<titre normalisé>`. Jamais réutilisés.
+- **Score personnel = navigateur uniquement.** Tout changement de formule : tests à jour et top 20 avant/après montré à Gaylor.
+- Score v2 (décidé le 21/12/2026, validé par le test à l'aveugle de Gaylor) : 0,5 × centile SteamDB dans sa tranche d'avis (< 2 000 / 2 000-20 000 / > 20 000, plancher 100 avis) + 0,5 × centile de ressemblance (moyenne des 3 meilleurs cosinus TF-IDF avec les jeux notés ≥ 8). Pas de terme « ratés », pas d'âge, pas de durée dans le score (ce sont des filtres). Au plus 3 jeux d'un même genre dans les 20 premiers. Aucun curseur.
+- Un **abandon n'est pas un signal négatif** ; « Pas pour moi » masque sans toucher aux goûts. Les 350 jeux du sheet sont du repérage, pas des envies.
+- Jeux adultes **visibles par défaut** (filtres « masqués » / « seulement eux »). Coop : pas que le lundi.
+- Même origine que Sillons (`stroopies.github.io`) : clés localStorage préfixées `pioche.`.
+- Interface et textes en **français**.

@@ -3,78 +3,93 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Jeux — suggestions</title>
+<title>Pioche</title>
+<meta name="theme-color" content="#14110f">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <header>
-  <div class="brand"><span class="logo">▶</span> Jeux <small>suggestions</small></div>
+  <div class="brand"><span class="logo">⛏</span> Pioche</div>
   <nav id="tabs">
-    <button data-tab="suggestions" class="on">Pour moi</button>
-    <button data-tab="nouveautes">Nouveautés</button>
-    <button data-tab="mesjeux">Mes jeux</button>
-    <button data-tab="gouts">Mes goûts</button>
+    <button data-tab="aujourdhui" class="on">Aujourd'hui</button>
+    <button data-tab="explorer">Explorer</button>
+    <button data-tab="pile">Ma pile <span class="nb" id="nbPile"></span></button>
   </nav>
 </header>
 
 <main>
-  <section id="suggestions" class="tab on">
+  <!-- Aujourd'hui -->
+  <section id="aujourdhui" class="tab on">
+    <p class="meta" id="robotInfo"></p>
+    <div id="blocReprendre"></div>
+    <h2>Sorties récentes <span class="hint" id="nouvHint"></span></h2>
+    <ol class="list" id="nouvList"></ol>
+    <h2 class="gap">À venir</h2>
+    <ul class="plain" id="upcoming"></ul>
+  </section>
+
+  <!-- Explorer -->
+  <section id="explorer" class="tab">
     <div class="toolbar">
       <input id="search" type="search" placeholder="Rechercher un jeu ou un tag…">
       <div class="chips" id="platforms"></div>
-      <label class="toggle"><input type="checkbox" id="hidePlayed" checked> Masquer les jeux notés</label>
     </div>
-    <div class="seg" id="notoSeg">
-      <button data-n="tres" class="on">Très connus</button>
-      <button data-n="assez">Assez connus</button>
-      <button data-n="peu">Peu connus</button>
+    <div class="filters">
+      <label>Taille <select id="fTaille"><option value="">Toutes</option><option>Confidentiel</option><option>Connu</option><option>Très connu</option><option>Console</option></select></label>
+      <label>Durée <select id="fDuree"><option value="">Toutes</option><option value="court">≤ 10 h</option><option value="moyen">10 à 30 h</option><option value="long">&gt; 30 h</option></select></label>
+      <label class="toggle"><input type="checkbox" id="fCoop"> Coop</label>
+      <label>Adultes <select id="fAdultes"><option value="tous">Visibles</option><option value="masquer">Masqués</option><option value="seuls">Seulement eux</option></select></label>
+      <label class="toggle"><input type="checkbox" id="fCaches"> Voir les jeux écartés</label>
     </div>
-    <div class="cols">
-      <div class="col" data-n="tres"><h2>Très connus <span class="hint">&gt; 20 000 avis</span></h2><ol class="list"></ol></div>
-      <div class="col" data-n="assez"><h2>Assez connus <span class="hint">8 000 – 20 000</span></h2><ol class="list"></ol></div>
-      <div class="col" data-n="peu"><h2>Peu connus <span class="hint">≤ 8 000</span></h2><ol class="list"></ol></div>
-    </div>
+    <p class="meta" id="exploInfo"></p>
+    <ol class="list" id="exploList"></ol>
+    <button class="btn ghost more" id="more">Afficher plus</button>
   </section>
 
-  <section id="nouveautes" class="tab">
-    <p class="meta" id="robotInfo"></p>
-    <div class="two">
-      <div><h2>Sorties récentes bien notées</h2><ol class="list" id="newList"></ol></div>
-      <div><h2>À venir</h2><ul class="plain" id="upcoming"></ul>
-        <h2 class="gap">Liens Steam à vérifier</h2>
-        <p class="meta">Pour corriger : ajoute le titre et le bon appid dans <code>data/appid_overrides.json</code> (null si le jeu n'est pas sur Steam).</p>
-        <ul class="plain" id="toCheck"></ul></div>
-    </div>
-  </section>
-
-  <section id="mesjeux" class="tab">
+  <!-- Ma pile -->
+  <section id="pile" class="tab">
+    <div id="pileBlocs"></div>
+    <h2 class="gap">Mes jeux finis <span class="hint" id="finisInfo"></span></h2>
     <div class="toolbar">
-      <input id="searchPlayed" type="search" placeholder="Filtrer mes jeux…">
-      <button id="addPlayed" class="btn">+ Ajouter un jeu</button>
-      <button id="exportPlayed" class="btn ghost">Exporter (played.json)</button>
+      <input id="searchFinis" type="search" placeholder="Filtrer mes jeux…">
+      <button id="addGame" class="btn">+ Ajouter un jeu</button>
     </div>
-    <p class="meta" id="playedInfo"></p>
-    <table class="played"><thead><tr><th>Jeu</th><th>Note /10</th><th>Tags</th><th></th></tr></thead><tbody id="playedBody"></tbody></table>
-  </section>
-
-  <section id="gouts" class="tab">
-    <p class="meta">Calculé à partir de tes notes : un tag gagne du poids quand il apparaît (surtout en tête de liste) sur des jeux que tu as notés au-dessus de ta moyenne.</p>
-    <div class="two">
-      <div><h2>Tags préférés</h2><ul class="bars" id="bestTags"></ul></div>
-      <div><h2>Tags les moins aimés</h2><ul class="bars" id="worstTags"></ul></div>
-    </div>
+    <table class="played"><thead><tr><th>Jeu</th><th>Note</th><th></th></tr></thead><tbody id="finisBody"></tbody></table>
+    <details class="reglages">
+      <summary>Réglages</summary>
+      <label>Tags à ne jamais proposer (séparés par des virgules)
+        <input id="exclus" type="text" placeholder="ex. horror, psychological horror"></label>
+      <p class="meta">Les jeux qui portent l'un de ces tags dans leurs 8 premiers disparaissent des suggestions.</p>
+      <div class="row"><button class="btn ghost" id="exportBtn">Copier une sauvegarde</button>
+        <button class="btn ghost" id="importBtn">Restaurer une sauvegarde</button></div>
+      <textarea id="backup" rows="4" placeholder="Colle ici une sauvegarde pour la restaurer" hidden></textarea>
+      <p class="meta">Tes statuts et tes notes restent dans ce navigateur jusqu'à la synchronisation (lot 2).</p>
+    </details>
   </section>
 </main>
 
-<dialog id="rateDlg">
+<dialog id="noteDlg">
   <form method="dialog">
-    <h3 id="rateTitle"></h3>
-    <label id="rateNameRow">Nom du jeu <input id="rateName" type="text"></label>
-    <label>Ta note sur 10 <input id="rateNote" type="number" min="0" max="10" step="0.5" required></label>
-    <label>Tags (séparés par des virgules) <textarea id="rateTags" rows="3"></textarea></label>
-    <div class="actions"><button value="cancel" class="btn ghost" formnovalidate>Annuler</button><button value="ok" class="btn">Enregistrer</button></div>
+    <h3 id="noteTitle"></h3>
+    <p class="meta">Un tap enregistre ta note et passe le jeu en « Fini ».</p>
+    <div class="notes" id="noteBtns"></div>
+    <div class="actions"><button value="cancel" class="btn ghost">Annuler</button></div>
   </form>
 </dialog>
+
+<dialog id="addDlg">
+  <form method="dialog" id="addForm">
+    <h3>Ajouter un jeu</h3>
+    <label>Nom du jeu <input id="addName" list="allTitles" required autocomplete="off"></label>
+    <datalist id="allTitles"></datalist>
+    <label>Statut <select id="addStatut"><option value="fini">Fini</option><option value="encours">En cours</option><option value="pause">En pause</option><option value="envie">Envie</option></select></label>
+    <label>Note sur 10 (si fini) <input id="addNote" type="number" min="0" max="10" step="1"></label>
+    <label>Tags (si le jeu n'est pas connu de l'appli) <input id="addTags" type="text" placeholder="ex. jrpg, story rich"></label>
+    <div class="actions"><button value="cancel" class="btn ghost" formnovalidate>Annuler</button><button value="ok" class="btn">Ajouter</button></div>
+  </form>
+</dialog>
+
+<div id="toast" role="status" aria-live="polite"></div>
 
 <script src="scoring.js"></script>
 <script src="app.js"></script>
