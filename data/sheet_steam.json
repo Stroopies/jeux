@@ -1,1 +1,602 @@
-{}
+{
+ "Persona 5 Royal": {
+  "appid": 1687950,
+  "name": "Persona 5 Royal"
+ },
+ "Divinity: Original Sin II": {
+  "appid": null,
+  "name": null
+ },
+ "BioShock Infinite": {
+  "appid": 8870,
+  "name": "BioShock Infinite: Legacy Edition"
+ },
+ "Undertale": {
+  "appid": 391540,
+  "name": "Undertale"
+ },
+ "Okami HD": {
+  "appid": 587620,
+  "name": "Okami HD"
+ },
+ "Batman: Arkham City": {
+  "appid": 200260,
+  "name": "Batman: Arkham City - Game of the Year Edition"
+ },
+ "Metal Gear Solid V: The Phantom Pain": {
+  "appid": 287700,
+  "name": "METAL GEAR SOLID V: THE PHANTOM PAIN"
+ },
+ "Batman: Arkham Asylum": {
+  "appid": 35020,
+  "name": "Batman: Arkham Asylum Demo"
+ },
+ "Mark of the Ninja": {
+  "appid": 214560,
+  "name": "Mark of the Ninja"
+ },
+ "Dishonored": {
+  "appid": 205100,
+  "name": "Dishonored"
+ },
+ "Into the Breach": {
+  "appid": 590380,
+  "name": "Into the Breach"
+ },
+ "Brothers: A Tale of Two Sons": {
+  "appid": 225080,
+  "name": "Brothers - A Tale of Two Sons"
+ },
+ "Dead Cells": {
+  "appid": 588650,
+  "name": "Dead Cells"
+ },
+ "Psychonauts 2": {
+  "appid": 607080,
+  "name": "Psychonauts 2"
+ },
+ "Devil May Cry 5": {
+  "appid": 601150,
+  "name": "Devil May Cry 5"
+ },
+ "LIMBO": {
+  "appid": 48000,
+  "name": "LIMBO"
+ },
+ "Monster Hunter: World": {
+  "appid": 582010,
+  "name": "Monster Hunter: World"
+ },
+ "Night in the Woods": {
+  "appid": 481510,
+  "name": "Night in the Woods"
+ },
+ "Pentiment": {
+  "appid": 1205520,
+  "name": "Pentiment"
+ },
+ "Steins;Gate (Steam)": {
+  "appid": 412830,
+  "name": "STEINS;GATE"
+ },
+ "Crypt of the NecroDancer (Steam)": {
+  "appid": 247080,
+  "name": "Crypt of the NecroDancer"
+ },
+ "Persona 4 Golden": {
+  "appid": 1113000,
+  "name": "Persona 4 Golden"
+ },
+ "Dishonored 2": {
+  "appid": 403640,
+  "name": "Dishonored 2"
+ },
+ "CrossCode": {
+  "appid": 368340,
+  "name": "CrossCode"
+ },
+ "Bug Fables: The Everlasting Sapling": {
+  "appid": 1082710,
+  "name": "Bug Fables: The Everlasting Sapling"
+ },
+ "Yakuza 0": {
+  "appid": 2988580,
+  "name": "Yakuza 0 Director's Cut"
+ },
+ "Hotline Miami": {
+  "appid": 219150,
+  "name": "Hotline Miami"
+ },
+ "Manifold Garden": {
+  "appid": 473950,
+  "name": "Manifold Garden"
+ },
+ "Shovel Knight": {
+  "appid": 250760,
+  "name": "Shovel Knight: Treasure Trove"
+ },
+ "Metro Exodus": {
+  "appid": 412020,
+  "name": "Metro Exodus"
+ },
+ "Death's Door": {
+  "appid": 894020,
+  "name": "Death's Door"
+ },
+ "Ratchet & Clank: Rift Apart": {
+  "appid": 1895880,
+  "name": "Ratchet & Clank: Rift Apart"
+ },
+ "Frostpunk": {
+  "appid": 323190,
+  "name": "Frostpunk"
+ },
+ "Rakuen": {
+  "appid": 559210,
+  "name": "Rakuen"
+ },
+ "Hyper Light Drifter": {
+  "appid": 257850,
+  "name": "Hyper Light Drifter"
+ },
+ "GRIS (Steam)": {
+  "appid": 683320,
+  "name": "GRIS"
+ },
+ "Tales of Arise": {
+  "appid": 740130,
+  "name": "Tales of ARISE"
+ },
+ "Unpacking": {
+  "appid": 1135690,
+  "name": "Unpacking"
+ },
+ "Danganronpa 2: Goodbye Despair": {
+  "appid": 413420,
+  "name": "Danganronpa 2: Goodbye Despair"
+ },
+ "Katana ZERO": {
+  "appid": 460950,
+  "name": "Katana ZERO"
+ },
+ "Life is Strange": {
+  "appid": 532210,
+  "name": "Life is Strange 2"
+ },
+ "Beacon Pines": {
+  "appid": 1269640,
+  "name": "Beacon Pines"
+ },
+ "The Great Ace Attorney Chronicles": {
+  "appid": 1158850,
+  "name": "The Great Ace Attorney Chronicles"
+ },
+ "Kena: Bridge of Spirits": {
+  "appid": 1954200,
+  "name": "Kena: Bridge of Spirits"
+ },
+ "Danganronpa: Trigger Happy Havoc": {
+  "appid": 413410,
+  "name": "Danganronpa: Trigger Happy Havoc"
+ },
+ "Pyre": {
+  "appid": 462770,
+  "name": "Pyre"
+ },
+ "Roadwarden": {
+  "appid": 1155970,
+  "name": "Roadwarden"
+ },
+ "Citizen Sleeper": {
+  "appid": 1578650,
+  "name": "Citizen Sleeper"
+ },
+ "Paranormasight: The Seven Mysteries of Honjo": {
+  "appid": 2106840,
+  "name": "PARANORMASIGHT: The Seven Mysteries of Honjo"
+ },
+ "Stray": {
+  "appid": 1332010,
+  "name": "Stray"
+ },
+ "Lost in Play": {
+  "appid": 1328840,
+  "name": "Lost in Play"
+ },
+ "A Plague Tale: Requiem": {
+  "appid": 1182900,
+  "name": "A Plague Tale: Requiem"
+ },
+ "Cult of the Lamb": {
+  "appid": 1313140,
+  "name": "Cult of the Lamb"
+ },
+ "A Plague Tale: Innocence": {
+  "appid": 752590,
+  "name": "A Plague Tale: Innocence"
+ },
+ "Ni no Kuni II: Revenant Kingdom": {
+  "appid": null,
+  "name": null
+ },
+ "Signalis": {
+  "appid": 1262350,
+  "name": "SIGNALIS"
+ },
+ "Journey": {
+  "appid": 638230,
+  "name": "Journey"
+ },
+ "Sayonara Wild Hearts": {
+  "appid": 1122720,
+  "name": "Sayonara Wild Hearts"
+ },
+ "A Hat in Time": {
+  "appid": 253230,
+  "name": "A Hat in Time"
+ },
+ "Doki Doki Literature Club": {
+  "appid": 698780,
+  "name": "Doki Doki Literature Club!"
+ },
+ "Ruined King: A League of Legends Story (Steam)": {
+  "appid": 1276790,
+  "name": "Ruined King: A League of Legends Story™"
+ },
+ "Sifu": {
+  "appid": 2138710,
+  "name": "Sifu"
+ },
+ "Star Ocean: The Second Story R": {
+  "appid": 2238900,
+  "name": "STAR OCEAN THE SECOND STORY R"
+ },
+ "My Time at Sandrock": {
+  "appid": 1084600,
+  "name": "My Time at Sandrock"
+ },
+ "American Arcadia": {
+  "appid": 1249040,
+  "name": "American Arcadia"
+ },
+ "Wartales": {
+  "appid": 1527950,
+  "name": "Wartales"
+ },
+ "In Stars And Time": {
+  "appid": 1677310,
+  "name": "In Stars And Time"
+ },
+ "Laika: Aged Through Blood": {
+  "appid": 1796220,
+  "name": "Laika: Aged Through Blood"
+ },
+ "The Last Spell": {
+  "appid": 1105670,
+  "name": "The Last Spell"
+ },
+ "Have a Nice Death": {
+  "appid": 1740720,
+  "name": "Have a Nice Death"
+ },
+ "My Friendly Neighborhood": {
+  "appid": 1574260,
+  "name": "My Friendly Neighborhood"
+ },
+ "Planet of Lana": {
+  "appid": 1608230,
+  "name": "Planet of Lana"
+ },
+ "Roots of Pacha": {
+  "appid": 1245560,
+  "name": "Roots of Pacha"
+ },
+ "Momodora: Moonlit Farewell": {
+  "appid": 1747760,
+  "name": "Momodora: Moonlit Farewell"
+ },
+ "Granblue Fantasy: Relink": {
+  "appid": 881020,
+  "name": "Granblue Fantasy: Relink"
+ },
+ "BlazBlue Entropy Effect": {
+  "appid": 2273430,
+  "name": "BlazBlue Entropy Effect"
+ },
+ "Horizon Forbidden West: Complete Edition": {
+  "appid": null,
+  "name": null
+ },
+ "South Park: The Stick of Truth": {
+  "appid": null,
+  "name": null
+ },
+ "The Wolf Among Us": {
+  "appid": 250320,
+  "name": "The Wolf Among Us"
+ },
+ "VA-11 Hall-A: Cyberpunk Bartender Action": {
+  "appid": 447530,
+  "name": "VA-11 Hall-A: Cyberpunk Bartender Action"
+ },
+ "Finding Paradise": {
+  "appid": 337340,
+  "name": "Finding Paradise"
+ },
+ "Gorogoa": {
+  "appid": 557600,
+  "name": "Gorogoa"
+ },
+ "Lil Gator Game": {
+  "appid": 1586800,
+  "name": "Lil Gator Game"
+ },
+ "To the Moon": {
+  "appid": 206440,
+  "name": "To the Moon"
+ },
+ "BAD END THEATER": {
+  "appid": 1764390,
+  "name": "BAD END THEATER"
+ },
+ "Another Crab's Treasure": {
+  "appid": 1887840,
+  "name": "Another Crab's Treasure"
+ },
+ "Lorelei and the Laser Eyes": {
+  "appid": 2008920,
+  "name": "Lorelei and the Laser Eyes"
+ },
+ "Songs of Conquest": {
+  "appid": 867210,
+  "name": "Songs of Conquest"
+ },
+ "Duck Detective: The Secret Salami": {
+  "appid": 2637990,
+  "name": "Duck Detective: The Secret Salami"
+ },
+ "Lobotomy Corporation": {
+  "appid": 568220,
+  "name": "Lobotomy Corporation | Monster Management Simulation"
+ },
+ "Fez": {
+  "appid": 224760,
+  "name": "FEZ"
+ },
+ "ABZU": {
+  "appid": 384190,
+  "name": "ABZU"
+ },
+ "Firewatch": {
+  "appid": 383870,
+  "name": "Firewatch"
+ },
+ "Danganronpa V3: Killing Harmony (Steam)": {
+  "appid": 567640,
+  "name": "Danganronpa V3: Killing Harmony"
+ },
+ "Slay the Spire": {
+  "appid": 646570,
+  "name": "Slay the Spire"
+ },
+ "Nuclear Throne": {
+  "appid": 242680,
+  "name": "Nuclear Throne"
+ },
+ "Horizon Zero Dawn: Complete Edition": {
+  "appid": null,
+  "name": null
+ },
+ "Murders on the Yangtze River": {
+  "appid": 1746030,
+  "name": "Murders on the Yangtze River"
+ },
+ "SUMMERHOUSE": {
+  "appid": 2533960,
+  "name": "SUMMERHOUSE"
+ },
+ "WitchSpring R": {
+  "appid": 1958220,
+  "name": "WitchSpring R"
+ },
+ "Loddlenaut": {
+  "appid": 1644940,
+  "name": "Loddlenaut"
+ },
+ "Yog-Sothoth's Yard": {
+  "appid": 2194530,
+  "name": "Yog-Sothoth’s Yard"
+ },
+ "Viewfinder": {
+  "appid": 1382070,
+  "name": "Viewfinder"
+ },
+ "Killer Frequency": {
+  "appid": 1903620,
+  "name": "Killer Frequency"
+ },
+ "Monument Valley": {
+  "appid": 1927720,
+  "name": "Monument Valley"
+ },
+ "Monster Prom 3: Monster Roadtrip": {
+  "appid": 1665190,
+  "name": "Monster Prom 3: Monster Roadtrip"
+ },
+ "Tinykin": {
+  "appid": 1599020,
+  "name": "Tinykin"
+ },
+ "Ghost of Tsushima DIRECTOR’S CUT": {
+  "appid": 2215430,
+  "name": "Ghost of Tsushima DIRECTOR'S CUT"
+ },
+ "Chrono Ark": {
+  "appid": 1188930,
+  "name": "Chrono Ark"
+ },
+ "Deep Rock Galactic: Survivor": {
+  "appid": 2321470,
+  "name": "Deep Rock Galactic: Survivor"
+ },
+ "Atomic Heart": {
+  "appid": 668580,
+  "name": "Atomic Heart"
+ },
+ "Sanfu": {
+  "appid": 1880330,
+  "name": "Sanfu"
+ },
+ "Song of Nunu: A League of Legends Story": {
+  "appid": 1333200,
+  "name": "Song of Nunu: A League of Legends Story"
+ },
+ "Let's School": {
+  "appid": 1937500,
+  "name": "Let's School"
+ },
+ "Love Delivery": {
+  "appid": 1817940,
+  "name": "Love Delivery"
+ },
+ "Ravenous Devils": {
+  "appid": 1615290,
+  "name": "Ravenous Devils"
+ },
+ "Depersonalization": {
+  "appid": null,
+  "name": null
+ },
+ "Soda Crisis": {
+  "appid": 1592670,
+  "name": "Soda Crisis"
+ },
+ "Bendy and the Dark Revival": {
+  "appid": 1063660,
+  "name": "Bendy and the Dark Revival"
+ },
+ "Hardspace: Shipbreaker": {
+  "appid": 1161580,
+  "name": "Hardspace: Shipbreaker"
+ },
+ "High On Life": {
+  "appid": 1583230,
+  "name": "High On Life"
+ },
+ "Peglin": {
+  "appid": 1296610,
+  "name": "Peglin"
+ },
+ "OPUS: Echo of Starsong - Full Bloom Edition": {
+  "appid": null,
+  "name": null
+ },
+ "Persona 5 Strikers": {
+  "appid": 1382330,
+  "name": "Persona® 5 Strikers"
+ },
+ "Maneater": {
+  "appid": 629820,
+  "name": "Maneater"
+ },
+ "Tails of Iron": {
+  "appid": 1283410,
+  "name": "Tails of Iron"
+ },
+ "Gloomhaven": {
+  "appid": 780290,
+  "name": "Gloomhaven"
+ },
+ "SCARLET NEXUS": {
+  "appid": 775500,
+  "name": "SCARLET NEXUS"
+ },
+ "Far Away": {
+  "appid": 1250760,
+  "name": "Far Away"
+ },
+ "Scarlet Hollow": {
+  "appid": 1609230,
+  "name": "Scarlet Hollow"
+ },
+ "Behind the Frame: The Finest Scenery": {
+  "appid": 1634150,
+  "name": "Behind the Frame: The Finest Scenery"
+ },
+ "Cloud Gardens": {
+  "appid": 1372320,
+  "name": "Cloud Gardens"
+ },
+ "Superliminal": {
+  "appid": 1049410,
+  "name": "Superliminal"
+ },
+ "Florence": {
+  "appid": 1102130,
+  "name": "Florence"
+ },
+ "Ghostrunner": {
+  "appid": 1139900,
+  "name": "Ghostrunner"
+ },
+ "Monster Sanctuary": {
+  "appid": 814370,
+  "name": "Monster Sanctuary"
+ },
+ "Travellers Rest": {
+  "appid": 1139980,
+  "name": "Travellers Rest"
+ },
+ "Cloudpunk": {
+  "appid": 746850,
+  "name": "Cloudpunk"
+ },
+ "Control Ultimate Edition": {
+  "appid": 870780,
+  "name": "CONTROL Ultimate Edition"
+ },
+ "Amazing Cultivation Simulator": {
+  "appid": 955900,
+  "name": "Amazing Cultivation Simulator"
+ },
+ "Tell Me Why": {
+  "appid": 1180660,
+  "name": "Tell Me Why"
+ },
+ "Heavy Rain": {
+  "appid": 960910,
+  "name": "Heavy Rain"
+ },
+ "Alba: A Wildlife Adventure": {
+  "appid": 1337010,
+  "name": "Alba: A Wildlife Adventure"
+ },
+ "Marco & The Galaxy Dragon": {
+  "appid": 1202540,
+  "name": "Marco & The Galaxy Dragon"
+ },
+ "Carto": {
+  "appid": 1172450,
+  "name": "Carto"
+ },
+ "Some Some Convenience Store": {
+  "appid": 1217390,
+  "name": "Some Some Convenience Store"
+ },
+ "Creaks": {
+  "appid": 956030,
+  "name": "Creaks"
+ },
+ "Pilgrims": {
+  "appid": 1049280,
+  "name": "Pilgrims"
+ },
+ "Smile For Me": {
+  "appid": 1018850,
+  "name": "Smile For Me"
+ },
+ "Agent A: A puzzle in disguise": {
+  "appid": 801480,
+  "name": "Agent A: A puzzle in disguise"
+ }
+}
