@@ -7,7 +7,9 @@
   "negative": 5367,
   "steamdb": 95.02,
   "steamdbN": 145635,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1687950/header.jpg?t=1783356822",
+  "imageVue": "2026-12-21"
  },
  "BioShock Infinite": {
   "appid": 8870,
@@ -17,7 +19,9 @@
   "negative": 9770,
   "steamdb": 92.14,
   "steamdbN": 146887,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/8870/86c754c2289fec5c955df422bf67df7cbb40a398/header_alt_assets_0.jpg?t=1797276202",
+  "imageVue": "2026-12-21"
  },
  "Undertale": {
   "appid": 391540,
@@ -27,7 +31,9 @@
   "negative": 12242,
   "steamdb": 95.52,
   "steamdbN": 351354,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/391540/header.jpg?t=1757349115",
+  "imageVue": "2026-12-21"
  },
  "Okami HD": {
   "appid": 587620,
@@ -37,7 +43,9 @@
   "negative": 878,
   "steamdb": 89.39,
   "steamdbN": 10905,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/587620/header.jpg?t=1733787035",
+  "imageVue": "2026-12-21"
  },
  "Batman: Arkham City": {
   "appid": 200260,
@@ -47,7 +55,9 @@
   "negative": 3052,
   "steamdb": 94.64,
   "steamdbN": 80048,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/200260/header.jpg?t=1794604828",
+  "imageVue": "2026-12-21"
  },
  "Metal Gear Solid V: The Phantom Pain": {
   "appid": 287700,
@@ -57,7 +67,9 @@
   "negative": 8991,
   "steamdb": 90.51,
   "steamdbN": 109411,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/287700/header.jpg?t=1778872866",
+  "imageVue": "2026-12-21"
  },
  "Mark of the Ninja": {
   "appid": 214560,
@@ -67,7 +79,9 @@
   "negative": 472,
   "steamdb": 94.47,
   "steamdbN": 15870,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/214560/header.jpg?t=1792788399",
+  "imageVue": "2026-12-21"
  },
  "Dishonored": {
   "appid": 205100,
@@ -77,7 +91,9 @@
   "negative": 2101,
   "steamdb": 96.11,
   "steamdbN": 89471,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/205100/08e23dc25023aac81f2b40e35785e01de64dd171/header.jpg?t=1789050056",
+  "imageVue": "2026-12-21"
  },
  "Into the Breach": {
   "appid": 590380,
@@ -87,7 +103,9 @@
   "negative": 1330,
   "steamdb": 91.98,
   "steamdbN": 22670,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/590380/header.jpg?t=1755610784",
+  "imageVue": "2026-12-21"
  },
  "Brothers: A Tale of Two Sons": {
   "appid": 225080,
@@ -97,7 +115,9 @@
   "negative": 2322,
   "steamdb": 92.57,
   "steamdbN": 41297,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/225080/dbfc904916a519d4c0cbea79f898cf33fc231ee1/header.jpg?t=1776415514",
+  "imageVue": "2026-12-21"
  },
  "Dead Cells": {
   "appid": 588650,
@@ -107,7 +127,9 @@
   "negative": 5569,
   "steamdb": 95.79,
   "steamdbN": 185955,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/588650/header.jpg?t=1796953849",
+  "imageVue": "2026-12-21"
  },
  "Psychonauts 2": {
   "appid": 607080,
@@ -117,7 +139,9 @@
   "negative": 674,
   "steamdb": 92.92,
   "steamdbN": 14802,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/607080/header.jpg?t=1797448348",
+  "imageVue": "2026-12-21"
  },
  "Devil May Cry 5": {
   "appid": 601150,
@@ -127,7 +151,9 @@
   "negative": 6949,
   "steamdb": 94.78,
   "steamdbN": 173543,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/601150/header.jpg?t=1790215341",
+  "imageVue": "2026-12-21"
  },
  "LIMBO": {
   "appid": 48000,
@@ -137,7 +163,9 @@
   "negative": 4943,
   "steamdb": 90.62,
   "steamdbN": 62813,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/48000/header.jpg?t=1761819450",
+  "imageVue": "2026-12-21"
  },
  "Monster Hunter: World": {
   "appid": 582010,
@@ -147,7 +175,9 @@
   "negative": 58382,
   "steamdb": 88.09,
   "steamdbN": 522709,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/582010/header.jpg?t=1791439347",
+  "imageVue": "2026-12-21"
  },
  "Night in the Woods": {
   "appid": 481510,
@@ -157,7 +187,9 @@
   "negative": 1075,
   "steamdb": 92.55,
   "steamdbN": 20657,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/481510/header.jpg?t=1783360222",
+  "imageVue": "2026-12-21"
  },
  "Pentiment": {
   "appid": 1205520,
@@ -167,7 +199,9 @@
   "negative": 508,
   "steamdb": 92.24,
   "steamdbN": 10230,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1205520/header.jpg?t=1759874806",
+  "imageVue": "2026-12-21"
  },
  "Steins;Gate (Steam)": {
   "appid": 412830,
@@ -177,7 +211,9 @@
   "negative": 808,
   "steamdb": 94.92,
   "steamdbN": 27751,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/412830/header.jpg?t=1715703398",
+  "imageVue": "2026-12-21"
  },
  "Crypt of the NecroDancer (Steam)": {
   "appid": 247080,
@@ -187,7 +223,9 @@
   "negative": 1222,
   "steamdb": 93.3,
   "steamdbN": 26650,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/247080/d82a7663aad7a678370462212071264cbee7fb47/header.jpg?t=1796342161",
+  "imageVue": "2026-12-21"
  },
  "Persona 4 Golden": {
   "appid": 1113000,
@@ -197,7 +235,9 @@
   "negative": 2620,
   "steamdb": 95.53,
   "steamdbN": 88862,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1113000/header.jpg?t=1763530422",
+  "imageVue": "2026-12-21"
  },
  "Dishonored 2": {
   "appid": 403640,
@@ -207,7 +247,9 @@
   "negative": 6924,
   "steamdb": 88.35,
   "steamdbN": 67518,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/403640/header.jpg?t=1750785918",
+  "imageVue": "2026-12-21"
  },
  "CrossCode": {
   "appid": 368340,
@@ -217,7 +259,9 @@
   "negative": 1451,
   "steamdb": 90.05,
   "steamdbN": 18693,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/368340/header.jpg?t=1788522282",
+  "imageVue": "2026-12-21"
  },
  "Bug Fables: The Everlasting Sapling": {
   "appid": 1082710,
@@ -227,7 +271,9 @@
   "negative": 186,
   "steamdb": 93.59,
   "steamdbN": 6164,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1082710/header.jpg?t=1772596493",
+  "imageVue": "2026-12-21"
  },
  "Yakuza 0": {
   "appid": 2988580,
@@ -237,7 +283,9 @@
   "negative": 403,
   "steamdb": 82.97,
   "steamdbN": 2931,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2988580/aaceda0f5c16fce191e63f7342d07323e86a1156/header.jpg?t=1797249668",
+  "imageVue": "2026-12-21"
  },
  "Hotline Miami": {
   "appid": 219150,
@@ -247,7 +295,9 @@
   "negative": 4225,
   "steamdb": 95.43,
   "steamdbN": 130962,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/219150/header.jpg?t=1785434922",
+  "imageVue": "2026-12-21"
  },
  "Manifold Garden": {
   "appid": 473950,
@@ -257,12 +307,21 @@
   "negative": 420,
   "steamdb": 92.26,
   "steamdbN": 8751,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/473950/header.jpg?t=1603220474",
+  "imageVue": "2026-12-21"
  },
  "Shovel Knight": {
   "appid": 250760,
   "name": "Shovel Knight: Treasure Trove",
-  "confidence": "doute"
+  "confidence": "manuel",
+  "positive": 16247,
+  "negative": 788,
+  "steamdbN": 17035,
+  "steamdb": 92.96,
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/250760/header.jpg?t=1797527213",
+  "imageVue": "2026-12-21"
  },
  "Metro Exodus": {
   "appid": 412020,
@@ -272,7 +331,9 @@
   "negative": 14059,
   "steamdb": 88.77,
   "steamdbN": 139155,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/412020/header.jpg?t=1796835825",
+  "imageVue": "2026-12-21"
  },
  "Death's Door": {
   "appid": 894020,
@@ -282,7 +343,9 @@
   "negative": 1727,
   "steamdb": 90.79,
   "steamdbN": 24133,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/894020/header.jpg?t=1788311627",
+  "imageVue": "2026-12-21"
  },
  "Ratchet & Clank: Rift Apart": {
   "appid": 1895880,
@@ -292,7 +355,9 @@
   "negative": 1747,
   "steamdb": 88.55,
   "steamdbN": 18697,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1895880/header.jpg?t=1787838873",
+  "imageVue": "2026-12-21"
  },
  "Frostpunk": {
   "appid": 323190,
@@ -302,7 +367,9 @@
   "negative": 10118,
   "steamdb": 91.54,
   "steamdbN": 139577,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/323190/abcd2bf3c275092d637d7dd98e0061dbdd2fd2da/header.jpg?t=1796730944",
+  "imageVue": "2026-12-21"
  },
  "Rakuen": {
   "appid": 559210,
@@ -312,7 +379,9 @@
   "negative": 232,
   "steamdb": 92.73,
   "steamdbN": 5945,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/559210/header.jpg?t=1680430183",
+  "imageVue": "2026-12-21"
  },
  "Hyper Light Drifter": {
   "appid": 257850,
@@ -322,7 +391,9 @@
   "negative": 1381,
   "steamdb": 90.7,
   "steamdbN": 19442,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/257850/header.jpg?t=1762899660",
+  "imageVue": "2026-12-21"
  },
  "GRIS (Steam)": {
   "appid": 683320,
@@ -332,7 +403,9 @@
   "negative": 3887,
   "steamdb": 94.57,
   "steamdbN": 97538,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/683320/header.jpg?t=1759429603",
+  "imageVue": "2026-12-21"
  },
  "Tales of Arise": {
   "appid": 740130,
@@ -342,7 +415,9 @@
   "negative": 5022,
   "steamdb": 84.89,
   "steamdbN": 37003,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/740130/9031a1f4e34e8031118594726762d7979e43f320/header.jpg?t=1783413316",
+  "imageVue": "2026-12-21"
  },
  "Unpacking": {
   "appid": 1135690,
@@ -352,7 +427,9 @@
   "negative": 2811,
   "steamdb": 91.47,
   "steamdbN": 41516,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1135690/header.jpg?t=1789426289",
+  "imageVue": "2026-12-21"
  },
  "Danganronpa 2: Goodbye Despair": {
   "appid": 413420,
@@ -362,7 +439,9 @@
   "negative": 1444,
   "steamdb": 93.77,
   "steamdbN": 33994,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/413420/header.jpg?t=1781085654",
+  "imageVue": "2026-12-21"
  },
  "Katana ZERO": {
   "appid": 460950,
@@ -372,7 +451,9 @@
   "negative": 1627,
   "steamdb": 96.26,
   "steamdbN": 76861,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/460950/header.jpg?t=1761066027",
+  "imageVue": "2026-12-21"
  },
  "Beacon Pines": {
   "appid": 1269640,
@@ -382,7 +463,9 @@
   "negative": 114,
   "steamdb": 93.8,
   "steamdbN": 4637,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1269640/header.jpg?t=1756348702",
+  "imageVue": "2026-12-21"
  },
  "The Great Ace Attorney Chronicles": {
   "appid": 1158850,
@@ -392,7 +475,9 @@
   "negative": 552,
   "steamdb": 91.52,
   "steamdbN": 9707,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1158850/header.jpg?t=1787717414",
+  "imageVue": "2026-12-21"
  },
  "Kena: Bridge of Spirits": {
   "appid": 1954200,
@@ -402,7 +487,9 @@
   "negative": 1437,
   "steamdb": 89.75,
   "steamdbN": 17860,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1954200/header.jpg?t=1772142684",
+  "imageVue": "2026-12-21"
  },
  "Danganronpa: Trigger Happy Havoc": {
   "appid": 413410,
@@ -412,7 +499,9 @@
   "negative": 1668,
   "steamdb": 94.04,
   "steamdbN": 40900,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/413410/header.jpg?t=1781085607",
+  "imageVue": "2026-12-21"
  },
  "Pyre": {
   "appid": 462770,
@@ -422,7 +511,9 @@
   "negative": 905,
   "steamdb": 87.8,
   "steamdbN": 9403,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/462770/header.jpg?t=1729114062",
+  "imageVue": "2026-12-21"
  },
  "Roadwarden": {
   "appid": 1155970,
@@ -432,7 +523,9 @@
   "negative": 321,
   "steamdb": 90.66,
   "steamdbN": 5331,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1155970/header.jpg?t=1796389383",
+  "imageVue": "2026-12-21"
  },
  "Citizen Sleeper": {
   "appid": 1578650,
@@ -442,7 +535,9 @@
   "negative": 845,
   "steamdb": 89.73,
   "steamdbN": 10976,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1578650/header.jpg?t=1797545899",
+  "imageVue": "2026-12-21"
  },
  "Paranormasight: The Seven Mysteries of Honjo": {
   "appid": 2106840,
@@ -452,7 +547,9 @@
   "negative": 347,
   "steamdb": 92.35,
   "steamdbN": 7602,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2106840/header.jpg?t=1776154854",
+  "imageVue": "2026-12-21"
  },
  "Stray": {
   "appid": 1332010,
@@ -462,7 +559,9 @@
   "negative": 5067,
   "steamdb": 95.98,
   "steamdbN": 181908,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1332010/71daca1910d664d31240b9623a495e0c0828807f/header.jpg?t=1785424330",
+  "imageVue": "2026-12-21"
  },
  "Lost in Play": {
   "appid": 1328840,
@@ -472,7 +571,9 @@
   "negative": 197,
   "steamdb": 95.0,
   "steamdbN": 9882,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1328840/header.jpg?t=1796927510",
+  "imageVue": "2026-12-21"
  },
  "A Plague Tale: Requiem": {
   "appid": 1182900,
@@ -482,7 +583,9 @@
   "negative": 2682,
   "steamdb": 88.8,
   "steamdbN": 28699,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1182900/header.jpg?t=1784712272",
+  "imageVue": "2026-12-21"
  },
  "Cult of the Lamb": {
   "appid": 1313140,
@@ -492,7 +595,9 @@
   "negative": 5414,
   "steamdb": 94.64,
   "steamdbN": 133842,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1313140/19f32bb477a6e9d058e05193b4e282149bd70644/header.jpg?t=1786554901",
+  "imageVue": "2026-12-21"
  },
  "A Plague Tale: Innocence": {
   "appid": 752590,
@@ -502,7 +607,9 @@
   "negative": 5155,
   "steamdb": 91.64,
   "steamdbN": 74814,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/752590/header.jpg?t=1784712345",
+  "imageVue": "2026-12-21"
  },
  "Signalis": {
   "appid": 1262350,
@@ -512,7 +619,9 @@
   "negative": 1242,
   "steamdb": 94.58,
   "steamdbN": 36113,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1262350/header.jpg?t=1773697315",
+  "imageVue": "2026-12-21"
  },
  "Journey": {
   "appid": 638230,
@@ -522,7 +631,9 @@
   "negative": 2337,
   "steamdb": 92.22,
   "steamdbN": 39214,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/638230/header.jpg?t=1729099361",
+  "imageVue": "2026-12-21"
  },
  "Sayonara Wild Hearts": {
   "appid": 1122720,
@@ -532,7 +643,9 @@
   "negative": 310,
   "steamdb": 93.55,
   "steamdbN": 8991,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1122720/daabe8ce68d602810e6e9019597f8440729930db/header.jpg?t=1759736011",
+  "imageVue": "2026-12-21"
  },
  "A Hat in Time": {
   "appid": 253230,
@@ -542,7 +655,9 @@
   "negative": 1196,
   "steamdb": 95.98,
   "steamdbN": 53755,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/253230/header.jpg?t=1790173529",
+  "imageVue": "2026-12-21"
  },
  "Doki Doki Literature Club": {
   "appid": 698780,
@@ -552,7 +667,9 @@
   "negative": 8264,
   "steamdb": 95.38,
   "steamdbN": 236486,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/698780/header.jpg?t=1681943582",
+  "imageVue": "2026-12-21"
  },
  "Ruined King: A League of Legends Story (Steam)": {
   "appid": 1276790,
@@ -562,7 +679,9 @@
   "negative": 1268,
   "steamdb": 86.53,
   "steamdbN": 11391,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1276790/header.jpg?t=1709574331",
+  "imageVue": "2026-12-21"
  },
  "Sifu": {
   "appid": 2138710,
@@ -572,7 +691,9 @@
   "negative": 2547,
   "steamdb": 89.81,
   "steamdbN": 30573,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2138710/header.jpg?t=1782742326",
+  "imageVue": "2026-12-21"
  },
  "Star Ocean: The Second Story R": {
   "appid": 2238900,
@@ -582,7 +703,9 @@
   "negative": 288,
   "steamdb": 89.44,
   "steamdbN": 4087,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2238900/header.jpg?t=1782353780",
+  "imageVue": "2026-12-21"
  },
  "My Time at Sandrock": {
   "appid": 1084600,
@@ -592,7 +715,9 @@
   "negative": 3511,
   "steamdb": 86.35,
   "steamdbN": 29436,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1084600/header.jpg?t=1796035160",
+  "imageVue": "2026-12-21"
  },
  "American Arcadia": {
   "appid": 1249040,
@@ -602,7 +727,9 @@
   "negative": 273,
   "steamdb": 90.28,
   "steamdbN": 4392,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1249040/header.jpg?t=1792068021",
+  "imageVue": "2026-12-21"
  },
  "Wartales": {
   "appid": 1527950,
@@ -612,7 +739,9 @@
   "negative": 5607,
   "steamdb": 83.31,
   "steamdbN": 36847,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1527950/132ee94bb0582556c0882c9576f4bdddddc158bd/header_alt_assets_11.jpg?t=1796825500",
+  "imageVue": "2026-12-21"
  },
  "In Stars And Time": {
   "appid": 1677310,
@@ -622,7 +751,9 @@
   "negative": 301,
   "steamdb": 93.77,
   "steamdbN": 9278,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1677310/header.jpg?t=1795183300",
+  "imageVue": "2026-12-21"
  },
  "Laika: Aged Through Blood": {
   "appid": 1796220,
@@ -632,7 +763,9 @@
   "negative": 617,
   "steamdb": 88.41,
   "steamdbN": 7072,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1796220/header.jpg?t=1790618048",
+  "imageVue": "2026-12-21"
  },
  "The Last Spell": {
   "appid": 1105670,
@@ -642,7 +775,9 @@
   "negative": 1200,
   "steamdb": 89.06,
   "steamdbN": 13960,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1105670/header.jpg?t=1795083084",
+  "imageVue": "2026-12-21"
  },
  "Have a Nice Death": {
   "appid": 1740720,
@@ -652,7 +787,9 @@
   "negative": 1557,
   "steamdb": 83.61,
   "steamdbN": 10956,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1740720/header.jpg?t=1717104630",
+  "imageVue": "2026-12-21"
  },
  "My Friendly Neighborhood": {
   "appid": 1574260,
@@ -662,7 +799,9 @@
   "negative": 172,
   "steamdb": 91.29,
   "steamdbN": 3546,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1574260/5d9c2790882f3faf242dd5c92b4b99851c94130f/header.jpg?t=1752598029",
+  "imageVue": "2026-12-21"
  },
  "Planet of Lana": {
   "appid": 1608230,
@@ -672,7 +811,9 @@
   "negative": 789,
   "steamdb": 90.4,
   "steamdbN": 11262,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1608230/afc987687f2f80c5c4a93293f2f0f53a62032212/header.jpg?t=1772728759",
+  "imageVue": "2026-12-21"
  },
  "Roots of Pacha": {
   "appid": 1245560,
@@ -682,7 +823,9 @@
   "negative": 295,
   "steamdb": 90.19,
   "steamdbN": 4630,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1245560/fb243da1a884f5ae805d4cd09aed4714728af7c7/header.jpg?t=1797850444",
+  "imageVue": "2026-12-21"
  },
  "Momodora: Moonlit Farewell": {
   "appid": 1747760,
@@ -692,7 +835,9 @@
   "negative": 270,
   "steamdb": 88.3,
   "steamdbN": 3353,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1747760/header.jpg?t=1750039435",
+  "imageVue": "2026-12-21"
  },
  "Granblue Fantasy: Relink": {
   "appid": 881020,
@@ -702,7 +847,9 @@
   "negative": 5742,
   "steamdb": 88.43,
   "steamdbN": 56869,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/881020/header.jpg?t=1797531405",
+  "imageVue": "2026-12-21"
  },
  "BlazBlue Entropy Effect": {
   "appid": 2273430,
@@ -712,7 +859,9 @@
   "negative": 2121,
   "steamdb": 92.52,
   "steamdbN": 37728,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2273430/header.jpg?t=1793089517",
+  "imageVue": "2026-12-21"
  },
  "The Wolf Among Us": {
   "appid": 250320,
@@ -722,7 +871,9 @@
   "negative": 869,
   "steamdb": 95.9,
   "steamdbN": 40582,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/250320/header.jpg?t=1734104991",
+  "imageVue": "2026-12-21"
  },
  "VA-11 Hall-A: Cyberpunk Bartender Action": {
   "appid": 447530,
@@ -732,7 +883,9 @@
   "negative": 1076,
   "steamdb": 95.28,
   "steamdbN": 39022,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/447530/header.jpg?t=1730740610",
+  "imageVue": "2026-12-21"
  },
  "Finding Paradise": {
   "appid": 337340,
@@ -742,7 +895,9 @@
   "negative": 458,
   "steamdb": 95.38,
   "steamdbN": 20625,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/337340/9ccd2472b64493cce208bb178d8c0705e849465a/header.jpg?t=1780927618",
+  "imageVue": "2026-12-21"
  },
  "Gorogoa": {
   "appid": 557600,
@@ -752,7 +907,9 @@
   "negative": 539,
   "steamdb": 95.11,
   "steamdbN": 21329,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/557600/header.jpg?t=1729099787",
+  "imageVue": "2026-12-21"
  },
  "Lil Gator Game": {
   "appid": 1586800,
@@ -762,7 +919,9 @@
   "negative": 93,
   "steamdb": 95.02,
   "steamdbN": 6244,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1586800/36b3e069a7a154328ff852dc3fff76cdc4f9ed6c/header.jpg?t=1772459218",
+  "imageVue": "2026-12-21"
  },
  "To the Moon": {
   "appid": 206440,
@@ -772,7 +931,9 @@
   "negative": 3415,
   "steamdb": 94.61,
   "steamdbN": 87859,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/206440/header.jpg?t=1792212569",
+  "imageVue": "2026-12-21"
  },
  "BAD END THEATER": {
   "appid": 1764390,
@@ -782,7 +943,9 @@
   "negative": 255,
   "steamdb": 94.56,
   "steamdbN": 10226,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1764390/header.jpg?t=1752178056",
+  "imageVue": "2026-12-21"
  },
  "Another Crab's Treasure": {
   "appid": 1887840,
@@ -792,7 +955,9 @@
   "negative": 1737,
   "steamdb": 90.2,
   "steamdbN": 22465,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1887840/header.jpg?t=1785949147",
+  "imageVue": "2026-12-21"
  },
  "Lorelei and the Laser Eyes": {
   "appid": 2008920,
@@ -802,7 +967,9 @@
   "negative": 218,
   "steamdb": 89.94,
   "steamdbN": 3459,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2008920/a5346a6109802bb1711c391156814023073518be/header.jpg?t=1759241374",
+  "imageVue": "2026-12-21"
  },
  "Songs of Conquest": {
   "appid": 867210,
@@ -812,7 +979,9 @@
   "negative": 1986,
   "steamdb": 83.55,
   "steamdbN": 13763,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/867210/1b5b1025d51c42b6d4bb955737068e513b45382d/header.jpg?t=1796207988",
+  "imageVue": "2026-12-21"
  },
  "Duck Detective: The Secret Salami": {
   "appid": 2637990,
@@ -822,7 +991,9 @@
   "negative": 365,
   "steamdb": 91.54,
   "steamdbN": 6844,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2637990/1170941bed8a49632e5e35ad052811f36cd33078/header.jpg?t=1796229357",
+  "imageVue": "2026-12-21"
  },
  "Lobotomy Corporation": {
   "appid": 568220,
@@ -832,7 +1003,9 @@
   "negative": 3460,
   "steamdb": 92.58,
   "steamdbN": 59615,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/568220/header.jpg?t=1636694188",
+  "imageVue": "2026-12-21"
  },
  "Fez": {
   "appid": 224760,
@@ -842,7 +1015,9 @@
   "negative": 1216,
   "steamdb": 90.3,
   "steamdbN": 16411,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/224760/header.jpg?t=1572375251",
+  "imageVue": "2026-12-21"
  },
  "ABZU": {
   "appid": 384190,
@@ -852,7 +1027,9 @@
   "negative": 1968,
   "steamdb": 90.95,
   "steamdbN": 27816,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/384190/header.jpg?t=1786125758",
+  "imageVue": "2026-12-21"
  },
  "Firewatch": {
   "appid": 383870,
@@ -862,7 +1039,9 @@
   "negative": 9497,
   "steamdb": 89.29,
   "steamdbN": 100526,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/383870/41a7d0ff4c2dab4ed69c53c9a29c931e6f62948d/header.jpg?t=1755789801",
+  "imageVue": "2026-12-21"
  },
  "Danganronpa V3: Killing Harmony (Steam)": {
   "appid": 567640,
@@ -872,7 +1051,9 @@
   "negative": 4183,
   "steamdb": 81.11,
   "steamdbN": 24146,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/567640/header.jpg?t=1750134757",
+  "imageVue": "2026-12-21"
  },
  "Slay the Spire": {
   "appid": 646570,
@@ -882,7 +1063,9 @@
   "negative": 5679,
   "steamdb": 96.27,
   "steamdbN": 221379,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/646570/header.jpg?t=1774015376",
+  "imageVue": "2026-12-21"
  },
  "Nuclear Throne": {
   "appid": 242680,
@@ -892,7 +1075,9 @@
   "negative": 811,
   "steamdb": 93.62,
   "steamdbN": 20046,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/242680/header.jpg?t=1794830859",
+  "imageVue": "2026-12-21"
  },
  "Murders on the Yangtze River": {
   "appid": 1746030,
@@ -902,7 +1087,9 @@
   "negative": 662,
   "steamdb": 94.6,
   "steamdbN": 21540,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1746030/cb727ec9a8ddf151104c4e171d77aeab321c4a2f/header.jpg?t=1785321441",
+  "imageVue": "2026-12-21"
  },
  "SUMMERHOUSE": {
   "appid": 2533960,
@@ -912,7 +1099,9 @@
   "negative": 243,
   "steamdb": 89.19,
   "steamdbN": 3421,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2533960/header.jpg?t=1797347036",
+  "imageVue": "2026-12-21"
  },
  "WitchSpring R": {
   "appid": 1958220,
@@ -922,7 +1111,9 @@
   "negative": 353,
   "steamdb": 92.76,
   "steamdbN": 8361,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1958220/221d256cef390b4c0945707948cd47bd54863aa3/header.jpg?t=1755886509",
+  "imageVue": "2026-12-21"
  },
  "Loddlenaut": {
   "appid": 1644940,
@@ -932,7 +1123,9 @@
   "negative": 130,
   "steamdb": 94.58,
   "steamdbN": 6500,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1644940/header.jpg?t=1785749996",
+  "imageVue": "2026-12-21"
  },
  "Yog-Sothoth's Yard": {
   "appid": 2194530,
@@ -942,7 +1135,9 @@
   "negative": 817,
   "steamdb": 91.72,
   "steamdbN": 14104,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2194530/header.jpg?t=1790242460",
+  "imageVue": "2026-12-21"
  },
  "Viewfinder": {
   "appid": 1382070,
@@ -952,7 +1147,9 @@
   "negative": 752,
   "steamdb": 92.09,
   "steamdbN": 13948,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1382070/a69eb56f73446624325dec8a4fe74dc4ae09fb96/header.jpg?t=1764842475",
+  "imageVue": "2026-12-21"
  },
  "Killer Frequency": {
   "appid": 1903620,
@@ -962,7 +1159,9 @@
   "negative": 461,
   "steamdb": 89.81,
   "steamdbN": 6462,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1903620/header.jpg?t=1785401715",
+  "imageVue": "2026-12-21"
  },
  "Monument Valley": {
   "appid": 1927720,
@@ -972,7 +1171,9 @@
   "negative": 170,
   "steamdb": 95.07,
   "steamdbN": 9201,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1927720/45a4e828b5d2e3bd4068c68bae0a41c745a5e2dc/header.jpg?t=1762967584",
+  "imageVue": "2026-12-21"
  },
  "Monster Prom 3: Monster Roadtrip": {
   "appid": 1665190,
@@ -982,7 +1183,9 @@
   "negative": 102,
   "steamdb": 92.87,
   "steamdbN": 3342,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1665190/header.jpg?t=1793609325",
+  "imageVue": "2026-12-21"
  },
  "Tinykin": {
   "appid": 1599020,
@@ -992,7 +1195,9 @@
   "negative": 98,
   "steamdb": 93.99,
   "steamdbN": 4461,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1599020/header.jpg?t=1784211806",
+  "imageVue": "2026-12-21"
  },
  "Ghost of Tsushima DIRECTOR’S CUT": {
   "appid": 2215430,
@@ -1002,7 +1207,9 @@
   "negative": 6122,
   "steamdb": 92.6,
   "steamdbN": 101484,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2215430/header.jpg?t=1763409398",
+  "imageVue": "2026-12-21"
  },
  "Chrono Ark": {
   "appid": 1188930,
@@ -1012,7 +1219,9 @@
   "negative": 1304,
   "steamdb": 88.35,
   "steamdbN": 13939,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1188930/header.jpg?t=1751505204",
+  "imageVue": "2026-12-21"
  },
  "Deep Rock Galactic: Survivor": {
   "appid": 2321470,
@@ -1022,7 +1231,9 @@
   "negative": 6875,
   "steamdb": 84.7,
   "steamdbN": 49441,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2321470/header.jpg?t=1797256349",
+  "imageVue": "2026-12-21"
  },
  "Atomic Heart": {
   "appid": 668580,
@@ -1032,7 +1243,9 @@
   "negative": 11580,
   "steamdb": 80.28,
   "steamdbN": 62314,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/668580/header.jpg?t=1786632138",
+  "imageVue": "2026-12-21"
  },
  "Sanfu": {
   "appid": 1880330,
@@ -1042,7 +1255,9 @@
   "negative": 3065,
   "steamdb": 81.17,
   "steamdbN": 17919,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1880330/header.jpg?t=1745230872",
+  "imageVue": "2026-12-21"
  },
  "Song of Nunu: A League of Legends Story": {
   "appid": 1333200,
@@ -1052,7 +1267,9 @@
   "negative": 182,
   "steamdb": 90.33,
   "steamdbN": 3160,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1333200/header.jpg?t=1702617989",
+  "imageVue": "2026-12-21"
  },
  "Let's School": {
   "appid": 1937500,
@@ -1062,7 +1279,9 @@
   "negative": 552,
   "steamdb": 89.8,
   "steamdbN": 7565,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1937500/header.jpg?t=1796978833",
+  "imageVue": "2026-12-21"
  },
  "Love Delivery": {
   "appid": 1817940,
@@ -1072,7 +1291,9 @@
   "negative": 109,
   "steamdb": 91.56,
   "steamdbN": 2625,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1817940/header.jpg?t=1791447859",
+  "imageVue": "2026-12-21"
  },
  "Ravenous Devils": {
   "appid": 1615290,
@@ -1082,7 +1303,9 @@
   "negative": 763,
   "steamdb": 89.81,
   "steamdbN": 10110,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1615290/header.jpg?t=1795076133",
+  "imageVue": "2026-12-21"
  },
  "Soda Crisis": {
   "appid": 1592670,
@@ -1092,7 +1315,9 @@
   "negative": 228,
   "steamdb": 89.21,
   "steamdbN": 3245,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1592670/header.jpg?t=1695347944",
+  "imageVue": "2026-12-21"
  },
  "Bendy and the Dark Revival": {
   "appid": 1063660,
@@ -1102,7 +1327,9 @@
   "negative": 1405,
   "steamdb": 89.49,
   "steamdbN": 16954,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1063660/header.jpg?t=1797531230",
+  "imageVue": "2026-12-21"
  },
  "Hardspace: Shipbreaker": {
   "appid": 1161580,
@@ -1112,7 +1339,9 @@
   "negative": 2453,
   "steamdb": 87.28,
   "steamdbN": 22694,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1161580/header.jpg?t=1796247528",
+  "imageVue": "2026-12-21"
  },
  "High On Life": {
   "appid": 1583230,
@@ -1122,7 +1351,9 @@
   "negative": 2892,
   "steamdb": 87.15,
   "steamdbN": 26234,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1583230/header.jpg?t=1792678709",
+  "imageVue": "2026-12-21"
  },
  "Peglin": {
   "appid": 1296610,
@@ -1132,7 +1363,9 @@
   "negative": 2929,
   "steamdb": 81.92,
   "steamdbN": 17958,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1296610/header.jpg?t=1779945876",
+  "imageVue": "2026-12-21"
  },
  "Persona 5 Strikers": {
   "appid": 1382330,
@@ -1142,7 +1375,9 @@
   "negative": 2557,
   "steamdb": 84.39,
   "steamdbN": 18630,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1382330/header.jpg?t=1763530465",
+  "imageVue": "2026-12-21"
  },
  "Maneater": {
   "appid": 629820,
@@ -1152,7 +1387,9 @@
   "negative": 3544,
   "steamdb": 85.54,
   "steamdbN": 27808,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/629820/header.jpg?t=1789673023",
+  "imageVue": "2026-12-21"
  },
  "Tails of Iron": {
   "appid": 1283410,
@@ -1162,7 +1399,9 @@
   "negative": 1944,
   "steamdb": 85.53,
   "steamdbN": 15659,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1283410/header.jpg?t=1737877432",
+  "imageVue": "2026-12-21"
  },
  "Gloomhaven": {
   "appid": 780290,
@@ -1172,7 +1411,9 @@
   "negative": 2979,
   "steamdb": 80.02,
   "steamdbN": 16303,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/780290/header.jpg?t=1788792171",
+  "imageVue": "2026-12-21"
  },
  "SCARLET NEXUS": {
   "appid": 775500,
@@ -1182,7 +1423,9 @@
   "negative": 3627,
   "steamdb": 78.63,
   "steamdbN": 18319,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/775500/header.jpg?t=1703662938",
+  "imageVue": "2026-12-21"
  },
  "Far Away": {
   "appid": 1250760,
@@ -1192,7 +1435,9 @@
   "negative": 442,
   "steamdb": 91.67,
   "steamdbN": 8225,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1250760/header.jpg?t=1772681524",
+  "imageVue": "2026-12-21"
  },
  "Scarlet Hollow": {
   "appid": 1609230,
@@ -1202,7 +1447,9 @@
   "negative": 114,
   "steamdb": 94.44,
   "steamdbN": 5679,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1609230/d4f8fbd2a9e2dee092816572ffc1e45a30e24568/header.jpg?t=1790184504",
+  "imageVue": "2026-12-21"
  },
  "Behind the Frame: The Finest Scenery": {
   "appid": 1634150,
@@ -1212,7 +1459,9 @@
   "negative": 484,
   "steamdb": 90.88,
   "steamdbN": 7838,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1634150/63c451e4b30c1dcbc28a1fa6c2d499b8e1abbbad/header.jpg?t=1791217584",
+  "imageVue": "2026-12-21"
  },
  "Cloud Gardens": {
   "appid": 1372320,
@@ -1222,7 +1471,9 @@
   "negative": 119,
   "steamdb": 90.52,
   "steamdbN": 2319,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1372320/header.jpg?t=1748871844",
+  "imageVue": "2026-12-21"
  },
  "Superliminal": {
   "appid": 1049410,
@@ -1232,7 +1483,9 @@
   "negative": 1900,
   "steamdb": 92.63,
   "steamdbN": 34828,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1049410/header.jpg?t=1755294276",
+  "imageVue": "2026-12-21"
  },
  "Florence": {
   "appid": 1102130,
@@ -1242,7 +1495,9 @@
   "negative": 1135,
   "steamdb": 90.94,
   "steamdbN": 16819,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1102130/header.jpg?t=1729099629",
+  "imageVue": "2026-12-21"
  },
  "Ghostrunner": {
   "appid": 1139900,
@@ -1252,7 +1507,9 @@
   "negative": 5990,
   "steamdb": 89.67,
   "steamdbN": 67452,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1139900/header.jpg?t=1793370755",
+  "imageVue": "2026-12-21"
  },
  "Monster Sanctuary": {
   "appid": 814370,
@@ -1262,7 +1519,9 @@
   "negative": 1130,
   "steamdb": 88.8,
   "steamdbN": 12822,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/814370/header.jpg?t=1796050478",
+  "imageVue": "2026-12-21"
  },
  "Travellers Rest": {
   "appid": 1139980,
@@ -1272,7 +1531,9 @@
   "negative": 2283,
   "steamdb": 85.9,
   "steamdbN": 18799,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1139980/1e8dcb4225a39113b19b01218baae13515b0ef5d/header_alt_assets_9.jpg?t=1797533741",
+  "imageVue": "2026-12-21"
  },
  "Cloudpunk": {
   "appid": 746850,
@@ -1282,7 +1543,9 @@
   "negative": 1998,
   "steamdb": 85.27,
   "steamdbN": 15736,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/746850/header.jpg?t=1729027817",
+  "imageVue": "2026-12-21"
  },
  "Control Ultimate Edition": {
   "appid": 870780,
@@ -1292,7 +1555,9 @@
   "negative": 9444,
   "steamdb": 84.86,
   "steamdbN": 68095,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/870780/ec621653454cdad232187af4eb79f23c05aceca5/header.jpg?t=1781607969",
+  "imageVue": "2026-12-21"
  },
  "Amazing Cultivation Simulator": {
   "appid": 955900,
@@ -1302,7 +1567,9 @@
   "negative": 3407,
   "steamdb": 83.9,
   "steamdbN": 23688,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/955900/header.jpg?t=1774513735",
+  "imageVue": "2026-12-21"
  },
  "Tell Me Why": {
   "appid": 1180660,
@@ -1312,7 +1579,9 @@
   "negative": 2978,
   "steamdb": 80.02,
   "steamdbN": 16305,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1180660/header.jpg?t=1780349055",
+  "imageVue": "2026-12-21"
  },
  "Heavy Rain": {
   "appid": 960910,
@@ -1322,7 +1591,9 @@
   "negative": 4795,
   "steamdb": 84.13,
   "steamdbN": 33491,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/960910/header.jpg?t=1675271942",
+  "imageVue": "2026-12-21"
  },
  "Alba: A Wildlife Adventure": {
   "appid": 1337010,
@@ -1332,7 +1603,9 @@
   "negative": 187,
   "steamdb": 94.69,
   "steamdbN": 8590,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1337010/header.jpg?t=1789140377",
+  "imageVue": "2026-12-21"
  },
  "Marco & The Galaxy Dragon": {
   "appid": 1202540,
@@ -1342,7 +1615,9 @@
   "negative": 219,
   "steamdb": 94.12,
   "steamdbN": 8038,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1202540/header.jpg?t=1795028752",
+  "imageVue": "2026-12-21"
  },
  "Carto": {
   "appid": 1172450,
@@ -1352,7 +1627,9 @@
   "negative": 354,
   "steamdb": 93.34,
   "steamdbN": 9499,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1172450/header.jpg?t=1773690780",
+  "imageVue": "2026-12-21"
  },
  "Some Some Convenience Store": {
   "appid": 1217390,
@@ -1362,7 +1639,9 @@
   "negative": 131,
   "steamdb": 91.71,
   "steamdbN": 3105,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1217390/header.jpg?t=1792134719",
+  "imageVue": "2026-12-21"
  },
  "Creaks": {
   "appid": 956030,
@@ -1372,7 +1651,9 @@
   "negative": 319,
   "steamdb": 91.78,
   "steamdbN": 6383,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/956030/header.jpg?t=1791501294",
+  "imageVue": "2026-12-21"
  },
  "Pilgrims": {
   "appid": 1049280,
@@ -1382,7 +1663,9 @@
   "negative": 236,
   "steamdb": 93.08,
   "steamdbN": 6509,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1049280/header.jpg?t=1791539934",
+  "imageVue": "2026-12-21"
  },
  "Smile For Me": {
   "appid": 1018850,
@@ -1392,7 +1675,9 @@
   "negative": 109,
   "steamdb": 92.21,
   "steamdbN": 3003,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1018850/header.jpg?t=1746734374",
+  "imageVue": "2026-12-21"
  },
  "Agent A: A puzzle in disguise": {
   "appid": 801480,
@@ -1402,7 +1687,9 @@
   "negative": 307,
   "steamdb": 91.95,
   "steamdbN": 6377,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/801480/header.jpg?t=1724988275",
+  "imageVue": "2026-12-21"
  },
  "Divinity: Original Sin II": {
   "appid": 435150,
@@ -1412,7 +1699,9 @@
   "negative": 9142,
   "steamdb": 94.47,
   "steamdbN": 208309,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/435150/3f6ee788cb01bd65097c52399d536eb424b4876f/header.jpg?t=1765811123",
+  "imageVue": "2026-12-21"
  },
  "Batman: Arkham Asylum": {
   "appid": 35140,
@@ -1422,7 +1711,9 @@
   "negative": 3266,
   "steamdb": 94.89,
   "steamdbN": 90234,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/35140/header.jpg?t=1794604349",
+  "imageVue": "2026-12-21"
  },
  "Life is Strange": {
   "appid": 319630,
@@ -1432,7 +1723,9 @@
   "negative": 6635,
   "steamdb": 95.05,
   "steamdbN": 177692,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/319630/header.jpg?t=1772725755",
+  "imageVue": "2026-12-21"
  },
  "Ni no Kuni II: Revenant Kingdom": {
   "appid": 589360,
@@ -1442,7 +1735,9 @@
   "negative": 1851,
   "steamdb": 81.45,
   "steamdbN": 11202,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/589360/header.jpg?t=1718968277",
+  "imageVue": "2026-12-21"
  },
  "Horizon Forbidden West: Complete Edition": {
   "appid": 2420110,
@@ -1452,7 +1747,9 @@
   "negative": 3819,
   "steamdb": 86.23,
   "steamdbN": 31580,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2420110/header.jpg?t=1789585745",
+  "imageVue": "2026-12-21"
  },
  "South Park: The Stick of Truth": {
   "appid": 213670,
@@ -1462,7 +1759,9 @@
   "negative": 1815,
   "steamdb": 95.95,
   "steamdbN": 74848,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/213670/header.jpg?t=1777994062",
+  "imageVue": "2026-12-21"
  },
  "Horizon Zero Dawn: Complete Edition": {
   "appid": 1151640,
@@ -1472,13 +1771,21 @@
   "negative": 15471,
   "steamdb": 86.87,
   "steamdbN": 128627,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1151640/header.jpg?t=1776465788",
+  "imageVue": "2026-12-21"
  },
  "Depersonalization": {
-  "appid": null,
-  "name": null,
-  "confidence": "introuvable",
-  "searched": "2026-12-21"
+  "appid": 1477070,
+  "name": "Depersonalization",
+  "confidence": "manuel",
+  "positive": 6471,
+  "negative": 504,
+  "steamdbN": 6975,
+  "steamdb": 89.79,
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1477070/354923caf143ff8fc99746348d3190416618ed31/header.jpg?t=1797500064",
+  "imageVue": "2026-12-21"
  },
  "OPUS: Echo of Starsong - Full Bloom Edition": {
   "appid": 1504500,
@@ -1488,7 +1795,9 @@
   "negative": 372,
   "steamdb": 93.21,
   "steamdbN": 9598,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1504500/header.jpg?t=1791960440",
+  "imageVue": "2026-12-21"
  },
  "Later Alligator": {
   "appid": 966320,
@@ -1498,12 +1807,21 @@
   "negative": 133,
   "steamdb": 91.67,
   "steamdbN": 3112,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/966320/header.jpg?t=1789578781",
+  "imageVue": "2026-12-21"
  },
  "Yuppie Psycho": {
   "appid": 597760,
   "name": "Yuppie Psycho: Executive Edition",
-  "confidence": "doute"
+  "confidence": "manuel",
+  "positive": 9191,
+  "negative": 490,
+  "steamdbN": 9681,
+  "steamdb": 92.1,
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/597760/header.jpg?t=1790939549",
+  "imageVue": "2026-12-21"
  },
  "Tangle Tower": {
   "appid": 359510,
@@ -1513,7 +1831,9 @@
   "negative": 357,
   "steamdb": 91.88,
   "steamdbN": 7135,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/359510/header.jpg?t=1771579217",
+  "imageVue": "2026-12-21"
  },
  "Otaku's Adventure": {
   "appid": 937170,
@@ -1523,7 +1843,9 @@
   "negative": 472,
   "steamdb": 92.01,
   "steamdbN": 9229,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/937170/header.jpg?t=1667193086",
+  "imageVue": "2026-12-21"
  },
  "Sekiro: Shadows Die Twice": {
   "appid": 814380,
@@ -1533,7 +1855,9 @@
   "negative": 17267,
   "steamdb": 94.3,
   "steamdbN": 364066,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/814380/header.jpg?t=1762888662",
+  "imageVue": "2026-12-21"
  },
  "Spyro Reignited Trilogy": {
   "appid": 996580,
@@ -1543,7 +1867,9 @@
   "negative": 1545,
   "steamdb": 91.15,
   "steamdbN": 22895,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/996580/header.jpg?t=1797034079",
+  "imageVue": "2026-12-21"
  },
  "My Time at Portia": {
   "appid": 666140,
@@ -1553,7 +1879,9 @@
   "negative": 3795,
   "steamdb": 89.8,
   "steamdbN": 44420,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/666140/header.jpg?t=1796034892",
+  "imageVue": "2026-12-21"
  },
  "Little Misfortune": {
   "appid": 714120,
@@ -1563,7 +1891,9 @@
   "negative": 1115,
   "steamdb": 89.95,
   "steamdbN": 14503,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/714120/header.jpg?t=1667210698",
+  "imageVue": "2026-12-21"
  },
  "Seen": {
   "appid": 1069740,
@@ -1573,7 +1903,9 @@
   "negative": 896,
   "steamdb": 88.5,
   "steamdbN": 10027,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1069740/header.jpg?t=1667008688",
+  "imageVue": "2026-12-21"
  },
  "Phoenix Wright: Ace Attorney Trilogy": {
   "appid": 787480,
@@ -1583,7 +1915,9 @@
   "negative": 1158,
   "steamdb": 95.64,
   "steamdbN": 46449,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/787480/header.jpg?t=1768866317",
+  "imageVue": "2026-12-21"
  },
  "ELDEN RING": {
   "appid": 1245620,
@@ -1593,7 +1927,9 @@
   "negative": 80865,
   "steamdb": 92.48,
   "steamdbN": 1175220,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1245620/header.jpg?t=1790290043",
+  "imageVue": "2026-12-21"
  },
  "A Little to the Left": {
   "appid": 1629520,
@@ -1603,7 +1939,9 @@
   "negative": 1687,
   "steamdb": 89.46,
   "steamdbN": 20005,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1629520/2eead6e35fd825e0c5107bdbdd546742a0db1e9a/header.jpg?t=1794218420",
+  "imageVue": "2026-12-21"
  },
  "Riven": {
   "appid": 1712350,
@@ -1613,7 +1951,9 @@
   "negative": 228,
   "steamdb": 88.45,
   "steamdbN": 2948,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1712350/9ead2cf7de352df93cea7462e17ec0141bac1fca/header.jpg?t=1796064774",
+  "imageVue": "2026-12-21"
  },
  "Emberward": {
   "appid": 2459550,
@@ -1623,7 +1963,9 @@
   "negative": 163,
   "steamdb": 93.01,
   "steamdbN": 4846,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2459550/44e4e61c24c26440fa8deaab2299aab603e47958/header.jpg?t=1790056350",
+  "imageVue": "2026-12-21"
  },
  "Anger Foot": {
   "appid": 1978590,
@@ -1633,7 +1975,9 @@
   "negative": 318,
   "steamdb": 89.22,
   "steamdbN": 4328,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1978590/header.jpg?t=1757596248",
+  "imageVue": "2026-12-21"
  },
  "Illusion Carnival": {
   "appid": 2796340,
@@ -1643,7 +1987,9 @@
   "negative": 162,
   "steamdb": 94.65,
   "steamdbN": 7685,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2796340/header.jpg?t=1781953606",
+  "imageVue": "2026-12-21"
  },
  "Ogu and the Secret Forest": {
   "appid": 1985960,
@@ -1653,7 +1999,9 @@
   "negative": 119,
   "steamdb": 89.92,
   "steamdbN": 2105,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1985960/704cf0303dba6452ad84aedce3e45d435b18dc52/header.jpg?t=1793330497",
+  "imageVue": "2026-12-21"
  },
  "Minds Beneath Us": {
   "appid": 1610440,
@@ -1663,7 +2011,9 @@
   "negative": 255,
   "steamdb": 92.93,
   "steamdbN": 6696,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1610440/header.jpg?t=1774934061",
+  "imageVue": "2026-12-21"
  },
  "Cat Quest III": {
   "appid": 2305840,
@@ -1673,7 +2023,9 @@
   "negative": 211,
   "steamdb": 91.63,
   "steamdbN": 4431,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2305840/f7da72faf8053958400677c4411b15816e78460c/header.jpg?t=1760435595",
+  "imageVue": "2026-12-21"
  },
  "SteamWorld Heist II": {
   "appid": 2396240,
@@ -1683,7 +2035,9 @@
   "negative": 178,
   "steamdb": 89.06,
   "steamdbN": 2582,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2396240/header.jpg?t=1759330639",
+  "imageVue": "2026-12-21"
  },
  "Gourdlets": {
   "appid": 2013730,
@@ -1693,7 +2047,9 @@
   "negative": 183,
   "steamdb": 87.69,
   "steamdbN": 2231,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2013730/header.jpg?t=1797347090",
+  "imageVue": "2026-12-21"
  },
  "Arco": {
   "appid": 2366970,
@@ -1703,7 +2059,9 @@
   "negative": 102,
   "steamdb": 91.35,
   "steamdbN": 2397,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2366970/header.jpg?t=1776481494",
+  "imageVue": "2026-12-21"
  },
  "FINAL FANTASY VII REMAKE INTERGRADE": {
   "appid": 1462040,
@@ -1713,7 +2071,9 @@
   "negative": 8208,
   "steamdb": 84.56,
   "steamdbN": 58121,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1462040/67aebedbdfc261278fc5e3cd45b519212ac0555a/header.jpg?t=1796384219",
+  "imageVue": "2026-12-21"
  },
  "Core Keeper": {
   "appid": 1621690,
@@ -1723,12 +2083,21 @@
   "negative": 4898,
   "steamdb": 91.49,
   "steamdbN": 69813,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1621690/header.jpg?t=1796725517",
+  "imageVue": "2026-12-21"
  },
  "Snezhinka": {
-  "appid": 2826230,
-  "name": "SnezhinkaArtBook",
-  "confidence": "doute"
+  "appid": 2608350,
+  "name": "Snezhinka:Sentinel Girls2",
+  "confidence": "manuel",
+  "positive": 2461,
+  "negative": 94,
+  "steamdbN": 2555,
+  "steamdb": 91.96,
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2608350/header.jpg?t=1734774251",
+  "imageVue": "2026-12-21"
  },
  "Crypt Custodian": {
   "appid": 2394650,
@@ -1738,7 +2107,9 @@
   "negative": 103,
   "steamdb": 92.93,
   "steamdbN": 3419,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2394650/header.jpg?t=1777417867",
+  "imageVue": "2026-12-21"
  },
  "Shogun Showdown": {
   "appid": 2084000,
@@ -1748,7 +2119,9 @@
   "negative": 354,
   "steamdb": 92.02,
   "steamdbN": 7262,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2084000/header.jpg?t=1763395118",
+  "imageVue": "2026-12-21"
  },
  "CATO: Buttered Cat": {
   "appid": 1999520,
@@ -1758,7 +2131,9 @@
   "negative": 59,
   "steamdb": 93.95,
   "steamdbN": 3237,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1999520/header.jpg?t=1796288297",
+  "imageVue": "2026-12-21"
  },
  "DICEOMANCER": {
   "appid": 2501600,
@@ -1768,7 +2143,9 @@
   "negative": 237,
   "steamdb": 92.45,
   "steamdbN": 5702,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2501600/header.jpg?t=1789356561",
+  "imageVue": "2026-12-21"
  },
  "Reverse: 1999": {
   "appid": 3092660,
@@ -1778,7 +2155,9 @@
   "negative": 390,
   "steamdb": 89.96,
   "steamdbN": 5697,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/3092660/2c48084780e7f80cb8ee2ebb8d0a06bf3e5cedf7/header.jpg?t=1797473259",
+  "imageVue": "2026-12-21"
  },
  "Neva": {
   "appid": 2420660,
@@ -1788,7 +2167,9 @@
   "negative": 738,
   "steamdb": 90.83,
   "steamdbN": 11270,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2420660/header.jpg?t=1771587898",
+  "imageVue": "2026-12-21"
  },
  "Drova - Forsaken Kin": {
   "appid": 1585180,
@@ -1798,7 +2179,9 @@
   "negative": 653,
   "steamdb": 90.83,
   "steamdbN": 10114,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1585180/b280ec74875caf5e221f7b70bd392ac776a60dcc/header.jpg?t=1797515820",
+  "imageVue": "2026-12-21"
  },
  "Romancing SaGa 2: Revenge of the Seven": {
   "appid": 2455640,
@@ -1808,7 +2191,9 @@
   "negative": 346,
   "steamdb": 89.83,
   "steamdbN": 5045,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2455640/header.jpg?t=1796386400",
+  "imageVue": "2026-12-21"
  },
  "Windblown": {
   "appid": 1911610,
@@ -1818,7 +2203,9 @@
   "negative": 1194,
   "steamdb": 86.45,
   "steamdbN": 10684,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1911610/ae70171c0e4537eef2a01ed8d79fe0aa8f3435d9/header.jpg?t=1796996262",
+  "imageVue": "2026-12-21"
  },
  "Enigma of Fear": {
   "appid": 1507580,
@@ -1828,7 +2215,9 @@
   "negative": 381,
   "steamdb": 93.51,
   "steamdbN": 10487,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1507580/d2eaee8dd8ac01fa84b5197e44fd1492d0c82dae/header.jpg?t=1793066019",
+  "imageVue": "2026-12-21"
  },
  "Indiana Jones and the Great Circle": {
   "appid": 2677660,
@@ -1838,7 +2227,9 @@
   "negative": 2123,
   "steamdb": 88.12,
   "steamdbN": 21461,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2677660/151ae5a881f05ef630defef85d99b38146b7055c/header.jpg?t=1778168392",
+  "imageVue": "2026-12-21"
  },
  "Shin Megami Tensei V: Vengeance": {
   "appid": 1875830,
@@ -1848,7 +2239,9 @@
   "negative": 1138,
   "steamdb": 89.12,
   "steamdbN": 13389,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1875830/header.jpg?t=1763530264",
+  "imageVue": "2026-12-21"
  },
  "Magicraft": {
   "appid": 2103140,
@@ -1858,7 +2251,9 @@
   "negative": 1248,
   "steamdb": 90.5,
   "steamdbN": 17262,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2103140/c67d87d288165604423bcac5f3857d555f9dabd9/header.jpg?t=1796896453",
+  "imageVue": "2026-12-21"
  },
  "Secrets of Grindea": {
   "appid": 269770,
@@ -1868,7 +2263,9 @@
   "negative": 943,
   "steamdb": 86.51,
   "steamdbN": 8624,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/269770/header.jpg?t=1709229612",
+  "imageVue": "2026-12-21"
  },
  "Sky: Children of the Light": {
   "appid": 2325290,
@@ -1878,7 +2275,9 @@
   "negative": 3524,
   "steamdb": 85.13,
   "steamdbN": 26791,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2325290/758dff11b25ce6163bbcce01b49d3f550218ddc8/header.jpg?t=1791580167",
+  "imageVue": "2026-12-21"
  },
  "Cureocity": {
   "appid": 2612680,
@@ -1888,7 +2287,9 @@
   "negative": 67,
   "steamdb": 93.76,
   "steamdbN": 3271,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2612680/header.jpg?t=1727596063",
+  "imageVue": "2026-12-21"
  },
  "UNDERDOGS": {
   "appid": 2441700,
@@ -1898,7 +2299,9 @@
   "negative": 88,
   "steamdb": 92.89,
   "steamdbN": 3035,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2441700/7c6d4aee3cd8ec7a7eb7bbeef2f0dacea8230533/header.jpg?t=1794506750",
+  "imageVue": "2026-12-21"
  },
  "Cookard": {
   "appid": 2919650,
@@ -1908,7 +2311,9 @@
   "negative": 147,
   "steamdb": 89.96,
   "steamdbN": 2511,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2919650/header.jpg?t=1743504908",
+  "imageVue": "2026-12-21"
  },
  "Threefold Recital": {
   "appid": 3084280,
@@ -1918,7 +2323,9 @@
   "negative": 104,
   "steamdb": 94.7,
   "steamdbN": 5887,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/3084280/header.jpg?t=1774870749",
+  "imageVue": "2026-12-21"
  },
  "Cyber Manhunt 2: New World - The Hacking Simulator": {
   "appid": 2421410,
@@ -1928,7 +2335,9 @@
   "negative": 407,
   "steamdb": 89.83,
   "steamdbN": 5812,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2421410/header.jpg?t=1794449158",
+  "imageVue": "2026-12-21"
  },
  "Jaded": {
   "appid": 1932570,
@@ -1938,7 +2347,9 @@
   "negative": 124,
   "steamdb": 89.78,
   "steamdbN": 2130,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1932570/header.jpg?t=1737781324",
+  "imageVue": "2026-12-21"
  },
  "Citizen Sleeper 2: Starward Vector": {
   "appid": 2442460,
@@ -1948,7 +2359,9 @@
   "negative": 286,
   "steamdb": 86.65,
   "steamdbN": 2944,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2442460/header.jpg?t=1797545823",
+  "imageVue": "2026-12-21"
  },
  "Keep Driving": {
   "appid": 2756920,
@@ -1958,7 +2371,9 @@
   "negative": 422,
   "steamdb": 90.82,
   "steamdbN": 6905,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2756920/header.jpg?t=1779368217",
+  "imageVue": "2026-12-21"
  },
  "The First Berserker: Khazan": {
   "appid": 2680010,
@@ -1968,7 +2383,9 @@
   "negative": 4889,
   "steamdb": 83.92,
   "steamdbN": 33627,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2680010/header.jpg?t=1776936760",
+  "imageVue": "2026-12-21"
  },
  "Spilled!": {
   "appid": 2240080,
@@ -1978,7 +2395,9 @@
   "negative": 335,
   "steamdb": 90.56,
   "steamdbN": 5444,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2240080/header.jpg?t=1785901533",
+  "imageVue": "2026-12-21"
  },
  "South of Midnight": {
   "appid": 1934570,
@@ -1988,7 +2407,9 @@
   "negative": 295,
   "steamdb": 90.77,
   "steamdbN": 5049,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1934570/56f64e713504dd2558077d038eb7470c8689a559/header.jpg?t=1791208700",
+  "imageVue": "2026-12-21"
  },
  "Monster Prom 4: Monster Con": {
   "appid": 2869860,
@@ -1998,7 +2419,9 @@
   "negative": 22,
   "steamdb": 94.16,
   "steamdbN": 2194,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2869860/1692e630c198bd5a8d6ea33366e374b11a46a28b/header.jpg?t=1766067469",
+  "imageVue": "2026-12-21"
  },
  "StarVaders": {
   "appid": 2097570,
@@ -2008,7 +2431,9 @@
   "negative": 136,
   "steamdb": 93.28,
   "steamdbN": 4546,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2097570/header.jpg?t=1796927658",
+  "imageVue": "2026-12-21"
  },
  "Hellblade: Senua's Sacrifice (Steam)": {
   "appid": 414340,
@@ -2018,7 +2443,9 @@
   "negative": 7846,
   "steamdb": 88.47,
   "steamdbN": 77019,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/414340/header.jpg?t=1776350290",
+  "imageVue": "2026-12-21"
  },
  "A Webbing Journey": {
   "appid": 2073910,
@@ -2028,7 +2455,9 @@
   "negative": 19,
   "steamdb": 93.34,
   "steamdbN": 1499,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2073910/header.jpg?t=1792153288",
+  "imageVue": "2026-12-21"
  },
  "Duck Detective: The Ghost of Glamping": {
   "appid": 2714620,
@@ -2038,7 +2467,9 @@
   "negative": 98,
   "steamdb": 92.39,
   "steamdbN": 2900,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2714620/header.jpg?t=1796229397",
+  "imageVue": "2026-12-21"
  },
  "Garden of Witches": {
   "appid": 2530470,
@@ -2048,7 +2479,9 @@
   "negative": 173,
   "steamdb": 88.91,
   "steamdbN": 2471,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2530470/3f8f9fa7b5dcfc6e60ba39a13925ddfa40610e58/header.jpg?t=1796091423",
+  "imageVue": "2026-12-21"
  },
  "Cauldron": {
   "appid": 2619650,
@@ -2058,7 +2491,9 @@
   "negative": 142,
   "steamdb": 87.97,
   "steamdbN": 1859,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2619650/header.jpg?t=1796216721",
+  "imageVue": "2026-12-21"
  },
  "Pipistrello and the Cursed Yoyo": {
   "appid": 2870350,
@@ -2068,7 +2503,9 @@
   "negative": 50,
   "steamdb": 93.19,
   "steamdbN": 2312,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2870350/header.jpg?t=1769631666",
+  "imageVue": "2026-12-21"
  },
  "DELTARUNE": {
   "appid": 1671210,
@@ -2078,7 +2515,9 @@
   "negative": 2906,
   "steamdb": 96.68,
   "steamdbN": 146510,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1671210/7ccda5b1631d2e60cc756a3271e845dbb9168821/header.jpg?t=1782314340",
+  "imageVue": "2026-12-21"
  },
  "Borderlands 2": {
   "appid": 49520,
@@ -2088,7 +2527,9 @@
   "negative": 32766,
   "steamdb": 88.69,
   "steamdbN": 314086,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/49520/header.jpg?t=1795638461",
+  "imageVue": "2026-12-21"
  },
  "Stellar Blade": {
   "appid": 3489700,
@@ -2098,7 +2539,9 @@
   "negative": 6353,
   "steamdb": 92.18,
   "steamdbN": 98503,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/3489700/header.jpg?t=1776466244",
+  "imageVue": "2026-12-21"
  },
  "Fireside Feelings": {
   "appid": 2990600,
@@ -2108,7 +2551,9 @@
    "steamdb": 80.3,
    "sheet": 89.11
   },
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2990600/89d745fd5604055c7b68b44ed28eba5b7df89d58/header.jpg?t=1795085580",
+  "imageVue": "2026-12-21"
  },
  "Camper Van: Make it Home": {
   "appid": 2843190,
@@ -2118,7 +2563,9 @@
   "negative": 122,
   "steamdb": 86.81,
   "steamdbN": 1429,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2843190/db3b0712cd272ed658b401c1df8df11be68261e5/header.jpg?t=1796162797",
+  "imageVue": "2026-12-21"
  },
  "The Alters": {
   "appid": 1601570,
@@ -2128,7 +2575,9 @@
   "negative": 2045,
   "steamdb": 88.18,
   "steamdbN": 20854,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1601570/05e3c5b872152c1ba70f6a0def8cf49ae2123a4b/header.jpg?t=1797521986",
+  "imageVue": "2026-12-21"
  },
  "Cast n Chill": {
   "appid": 3483740,
@@ -2138,7 +2587,9 @@
   "negative": 468,
   "steamdb": 92.01,
   "steamdbN": 9156,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/3483740/b3861b297ccb9284cd066c91f57b8b97b8e9fa91/header.jpg?t=1797467270",
+  "imageVue": "2026-12-21"
  },
  "Kindergarten 3": {
   "appid": 2695570,
@@ -2148,7 +2599,9 @@
   "negative": 111,
   "steamdb": 89.73,
   "steamdbN": 1934,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2695570/3c91eee42c0b91d6d4aaaea850e49087d97a08db/header.jpg?t=1780630294",
+  "imageVue": "2026-12-21"
  },
  "Yaoling: Mythical Journey": {
   "appid": 2816950,
@@ -2158,7 +2611,9 @@
   "negative": 363,
   "steamdb": 86.47,
   "steamdbN": 3580,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2816950/header.jpg?t=1792492153",
+  "imageVue": "2026-12-21"
  },
  "Psychonauts (Steam)": {
   "appid": 3830,
@@ -2168,7 +2623,9 @@
   "negative": 996,
   "steamdb": 92.61,
   "steamdbN": 19553,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/3830/header.jpg?t=1793063134",
+  "imageVue": "2026-12-21"
  },
  "DEATH STRANDING DIRECTOR'S CUT": {
   "appid": 1850570,
@@ -2178,7 +2635,9 @@
   "negative": 5704,
   "steamdb": 90.67,
   "steamdbN": 72401,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1850570/header.jpg?t=1793287496",
+  "imageVue": "2026-12-21"
  },
  "of the Devil": {
   "appid": 2739630,
@@ -2188,7 +2647,9 @@
   "negative": 28,
   "steamdb": 94.52,
   "steamdbN": 2809,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2739630/1c3d330cc4c56eec1881192ba75e091ee75502fe/header.jpg?t=1774547790",
+  "imageVue": "2026-12-21"
  },
  "Promise Mascot Agency": {
   "appid": 2585830,
@@ -2198,7 +2659,9 @@
   "negative": 102,
   "steamdb": 92.22,
   "steamdbN": 2873,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2585830/header.jpg?t=1773057797",
+  "imageVue": "2026-12-21"
  },
  "Love Curse: Find Your Soulmate": {
   "appid": 3069120,
@@ -2208,7 +2671,9 @@
   "negative": 173,
   "steamdb": 91.42,
   "steamdbN": 3643,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/3069120/830f4fe4fd57dd13340950ffcf015eb2723c072d/header.jpg?t=1787138479",
+  "imageVue": "2026-12-21"
  },
  "AI Limit": {
   "appid": 2407270,
@@ -2218,7 +2683,9 @@
   "negative": 3176,
   "steamdb": 89.89,
   "steamdbN": 37949,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2407270/header.jpg?t=1795143596",
+  "imageVue": "2026-12-21"
  },
  "HENPRI": {
   "appid": 3094010,
@@ -2228,7 +2695,9 @@
   "negative": 157,
   "steamdb": 92.78,
   "steamdbN": 4463,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/3094010/header.jpg?t=1782462900",
+  "imageVue": "2026-12-21"
  },
  "despelote": {
   "appid": 2367820,
@@ -2238,7 +2707,9 @@
   "negative": 73,
   "steamdb": 88.91,
   "steamdbN": 1234,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2367820/header.jpg?t=1759948341",
+  "imageVue": "2026-12-21"
  },
  "ISLANDERS: New Shores": {
   "appid": 2368930,
@@ -2248,7 +2719,9 @@
   "negative": 52,
   "steamdb": 90.89,
   "steamdbN": 1352,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2368930/8b46bc2873941e4b04f70ce8008696734b2251eb/header.jpg?t=1767775872",
+  "imageVue": "2026-12-21"
  },
  "Fretless - The Wrath of Riffson": {
   "appid": 2429050,
@@ -2258,7 +2731,9 @@
   "negative": 27,
   "steamdb": 92.99,
   "steamdbN": 1561,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2429050/531e665559ab8527bd0633971b8bf55ae615eb35/header.jpg?t=1790628509",
+  "imageVue": "2026-12-21"
  },
  "NINJA GAIDEN: Ragebound": {
   "appid": 2542120,
@@ -2268,7 +2743,9 @@
   "negative": 223,
   "steamdb": 88.3,
   "steamdbN": 2839,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2542120/ceedbee72ac420cfff95dca68f73d6387bb2e433/header.jpg?t=1790235883",
+  "imageVue": "2026-12-21"
  },
  "this game will end in 205 clicks.": {
   "appid": 3585630,
@@ -2278,7 +2755,9 @@
   "negative": 49,
   "steamdb": 91.32,
   "steamdbN": 1422,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/3585630/eb448a164b5c58c62c8f531942e4b126642c9b16/header.jpg?t=1763389525",
+  "imageVue": "2026-12-21"
  },
  "Tall Trails": {
   "appid": 2393760,
@@ -2288,7 +2767,9 @@
   "negative": 6,
   "steamdb": 92.5,
   "steamdbN": 751,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2393760/0a4b1e6a1289ec91d7791f1be463f6a7123003e6/header.jpg?t=1787765199",
+  "imageVue": "2026-12-21"
  },
  "Whisper of the House": {
   "appid": 2589500,
@@ -2298,7 +2779,9 @@
   "negative": 187,
   "steamdb": 93.54,
   "steamdbN": 6112,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2589500/0b5fd2835b6fcab5855e8dc32d55702f2b7821af/header.jpg?t=1795406901",
+  "imageVue": "2026-12-21"
  },
  "Star Birds": {
   "appid": 2719750,
@@ -2308,7 +2791,9 @@
   "negative": 260,
   "steamdb": 88.46,
   "steamdbN": 3305,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2719750/6f27b7c046cf8ec7148a7d9ad94de8c86d71c63a/header.jpg?t=1795001344",
+  "imageVue": "2026-12-21"
  },
  "Easy Delivery Co.": {
   "appid": 3293010,
@@ -2318,7 +2803,9 @@
   "negative": 580,
   "steamdb": 92.06,
   "steamdbN": 11101,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/3293010/2d0ded07083fd997234193517d5a6c65a1cf7920/header.jpg?t=1783346058",
+  "imageVue": "2026-12-21"
  },
  "Mars First Logistics": {
   "appid": 1532200,
@@ -2328,7 +2815,9 @@
   "negative": 201,
   "steamdb": 91.14,
   "steamdbN": 3908,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1532200/header.jpg?t=1786666772",
+  "imageVue": "2026-12-21"
  },
  "Absolum": {
   "appid": 1904480,
@@ -2338,7 +2827,9 @@
   "negative": 917,
   "steamdb": 89.38,
   "steamdbN": 11324,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1904480/65f868078425ea29b87cb85075fcd1b3a8b71400/header.jpg?t=1790865610",
+  "imageVue": "2026-12-21"
  },
  "Undusted: Letters from the Past": {
   "appid": 2891020,
@@ -2348,7 +2839,9 @@
   "negative": 82,
   "steamdb": 91.58,
   "steamdbN": 2139,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2891020/fc576b345b2552758883bcb0940d95ad2e3e322e/header.jpg?t=1789740108",
+  "imageVue": "2026-12-21"
  },
  "Spindle": {
   "appid": 1386750,
@@ -2358,7 +2851,9 @@
   "negative": 25,
   "steamdb": 88.26,
   "steamdbN": 515,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1386750/7f55633b638f19db30df6e3e6acdb5c901b8b124/header.jpg?t=1788521860",
+  "imageVue": "2026-12-21"
  },
  "Once Upon A KATAMARI": {
   "appid": 1880620,
@@ -2368,7 +2863,9 @@
   "negative": 156,
   "steamdb": 86.58,
   "steamdbN": 1719,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1880620/3130e431c760a34165ee6f40e1896e54fbb1eccb/header.jpg?t=1791527923",
+  "imageVue": "2026-12-21"
  },
  "Ninja Gaiden 4": {
   "appid": 2627260,
@@ -2378,7 +2875,9 @@
   "negative": 1262,
   "steamdb": 85.45,
   "steamdbN": 10332,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2627260/header.jpg?t=1772643576",
+  "imageVue": "2026-12-21"
  },
  "Jurassic World Evolution 3": {
   "appid": 2958130,
@@ -2388,7 +2887,9 @@
   "negative": 1019,
   "steamdb": 90.82,
   "steamdbN": 14997,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2958130/e2ee818c1321037457a44e4868e16c0841be7e5e/header_alt_assets_1.jpg?t=1796728966",
+  "imageVue": "2026-12-21"
  },
  "HYPERBEAT": {
   "appid": 2263360,
@@ -2398,7 +2899,9 @@
   "negative": 1,
   "steamdb": 91.8,
   "steamdbN": 438,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2263360/3c72166a30ef049e8d41d05820adc10b7b9ea9e9/header.jpg?t=1787011094",
+  "imageVue": "2026-12-21"
  },
  "The Seance of Blake Manor": {
   "appid": 1395520,
@@ -2408,7 +2911,9 @@
   "negative": 217,
   "steamdb": 91.5,
   "steamdbN": 4432,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1395520/09df209c551539dc76679ca24b079b5771c2c281/header.jpg?t=1794319855",
+  "imageVue": "2026-12-21"
  },
  "My Little Puppy": {
   "appid": 2102040,
@@ -2418,7 +2923,9 @@
   "negative": 135,
   "steamdb": 93.87,
   "steamdbN": 5307,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2102040/7f61f236504471719dd53589f61b74589c9c7c53/header.jpg?t=1770862634",
+  "imageVue": "2026-12-21"
  },
  "INAZUMA ELEVEN: Victory Road": {
   "appid": 2799860,
@@ -2428,7 +2935,9 @@
   "negative": 1428,
   "steamdb": 86.05,
   "steamdbN": 12207,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2799860/d7e5240b6182e4a085a365503b22aefd2e6ae6cf/header.jpg?t=1764296831",
+  "imageVue": "2026-12-21"
  },
  "Goodnight Universe": {
   "appid": 2416100,
@@ -2438,7 +2947,9 @@
   "negative": 46,
   "steamdb": 91.95,
   "steamdbN": 1577,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2416100/header.jpg?t=1783634621",
+  "imageVue": "2026-12-21"
  },
  "Hypogea": {
   "appid": 2980260,
@@ -2448,7 +2959,9 @@
   "negative": 20,
   "steamdb": 91.62,
   "steamdbN": 901,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2980260/header.jpg?t=1796308085",
+  "imageVue": "2026-12-21"
  },
  "Windswept": {
   "appid": 1660960,
@@ -2458,7 +2971,9 @@
   "negative": 43,
   "steamdb": 86.36,
   "steamdbN": 583,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1660960/52f67d364d08f5989ea3ec8cb823b7493bf0c474/header.jpg?t=1779271690",
+  "imageVue": "2026-12-21"
  },
  "News Tower": {
   "appid": 1649950,
@@ -2468,7 +2983,9 @@
   "negative": 291,
   "steamdb": 90.47,
   "steamdbN": 4768,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1649950/header.jpg?t=1796739785",
+  "imageVue": "2026-12-21"
  },
  "Kingdoms of the Dump": {
   "appid": 2159270,
@@ -2478,7 +2995,9 @@
   "negative": 75,
   "steamdb": 88.52,
   "steamdbN": 1190,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2159270/header.jpg?t=1780240751",
+  "imageVue": "2026-12-21"
  },
  "Demonschool": {
   "appid": 1900250,
@@ -2488,7 +3007,9 @@
   "negative": 90,
   "steamdb": 86.78,
   "steamdbN": 1105,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1900250/04d7a3b28b07f689f3643c6b01f54ec8099f9384/header.jpg?t=1781014955",
+  "imageVue": "2026-12-21"
  },
  "Dunjungle": {
   "appid": 1589570,
@@ -2498,7 +3019,9 @@
   "negative": 26,
   "steamdb": 90.24,
   "steamdbN": 757,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1589570/header.jpg?t=1796913306",
+  "imageVue": "2026-12-21"
  },
  "Bits & Bops": {
   "appid": 1929290,
@@ -2508,7 +3031,9 @@
   "negative": 169,
   "steamdb": 88.95,
   "steamdbN": 2437,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1929290/352d1a957c09b3a7bdd5cf4492ae924b8fa51ed3/header.jpg?t=1797527201",
+  "imageVue": "2026-12-21"
  },
  "Skate Story": {
   "appid": 1263240,
@@ -2518,7 +3043,9 @@
   "negative": 116,
   "steamdb": 92.81,
   "steamdbN": 3606,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1263240/fcd83e0b0fdddef3f4db4718fcd3a84f184dafe3/header.jpg?t=1785447867",
+  "imageVue": "2026-12-21"
  },
  "The Last of Us™ Part I": {
   "appid": 1888930,
@@ -2528,7 +3055,9 @@
   "negative": 17138,
   "steamdb": 84.08,
   "steamdbN": 115247,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1888930/header.jpg?t=1750959031",
+  "imageVue": "2026-12-21"
  },
  "Digimon Story Time Stranger": {
   "appid": 1984270,
@@ -2538,7 +3067,9 @@
   "negative": 2484,
   "steamdb": 87.42,
   "steamdbN": 23261,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1984270/723bccb3bf302c7c065201b578fbc7030b4e3c41/header.jpg?t=1790325181",
+  "imageVue": "2026-12-21"
  },
  "METAL GEAR SOLID Δ: SNAKE EATER": {
   "appid": 2417610,
@@ -2548,7 +3079,9 @@
   "negative": 3353,
   "steamdb": 81.83,
   "steamdbN": 20352,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2417610/05c97cbcd0cfc27c8ed6c7fc6d81e0995aa2a7d4/header.jpg?t=1762249119",
+  "imageVue": "2026-12-21"
  },
  "Little Witch in the Woods": {
   "appid": 1594940,
@@ -2558,7 +3091,9 @@
   "negative": 1473,
   "steamdb": 86.98,
   "steamdbN": 13654,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1594940/cdaec3842335106c3d5dfe91997e2465b239f2f4/header.jpg?t=1789450035",
+  "imageVue": "2026-12-21"
  },
  "Trails in the Sky 1st Chapter": {
   "appid": 3375780,
@@ -2568,7 +3103,9 @@
   "negative": 289,
   "steamdb": 91.67,
   "steamdbN": 5768,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/3375780/header.jpg?t=1796669483",
+  "imageVue": "2026-12-21"
  },
  "Titanfall® 2": {
   "appid": 1237970,
@@ -2578,7 +3115,9 @@
   "negative": 12608,
   "steamdb": 94.64,
   "steamdbN": 291619,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1237970/header.jpg?t=1796675885",
+  "imageVue": "2026-12-21"
  },
  "Escape from Ever After": {
   "appid": 1996390,
@@ -2588,7 +3127,9 @@
   "negative": 60,
   "steamdb": 92.51,
   "steamdbN": 2143,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1996390/a45810d07c46a35f35b6e7ca520471473635e1bc/header.jpg?t=1785483658",
+  "imageVue": "2026-12-21"
  },
  "TR-49": {
   "appid": 3838370,
@@ -2598,7 +3139,9 @@
   "negative": 86,
   "steamdb": 88.7,
   "steamdbN": 1360,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/3838370/b63dcbc64f499c5d372c419c4ff08e2d06b6cd26/header.jpg?t=1771259279",
+  "imageVue": "2026-12-21"
  },
  "Cairn": {
   "appid": 1588550,
@@ -2608,7 +3151,9 @@
   "negative": 1424,
   "steamdb": 92.67,
   "steamdbN": 27092,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1588550/header.jpg?t=1796726745",
+  "imageVue": "2026-12-21"
  },
  "Omelet You Cook": {
   "appid": 3205380,
@@ -2618,7 +3163,9 @@
   "negative": 46,
   "steamdb": 92.33,
   "steamdbN": 1734,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/3205380/c05dd45b6bec4c3c332be80992e112a72a813214/header.jpg?t=1797246936",
+  "imageVue": "2026-12-21"
  },
  "PARANORMASIGHT: The Mermaid's Curse": {
   "appid": 2701440,
@@ -2628,7 +3175,9 @@
   "negative": 152,
   "steamdb": 90.9,
   "steamdbN": 3002,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2701440/4a2259604c34507b0c5ced80c48c0c9900794cb6/header.jpg?t=1789527688",
+  "imageVue": "2026-12-21"
  },
  "Demon Tides": {
   "appid": 2585890,
@@ -2638,7 +3187,9 @@
   "negative": 40,
   "steamdb": 90.07,
   "steamdbN": 967,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2585890/3a852b4d723bb9ef49f38a65dec253d89bf9d030/header.jpg?t=1778259906",
+  "imageVue": "2026-12-21"
  },
  "Love Eternal": {
   "appid": 3010610,
@@ -2648,7 +3199,9 @@
   "negative": 30,
   "steamdb": 88.65,
   "steamdbN": 620,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/3010610/01aae62991c1a4e85aa52dcf1fd347abc970171f/header.jpg?t=1785816771",
+  "imageVue": "2026-12-21"
  },
  "Lost and Found Co.": {
   "appid": 2101390,
@@ -2658,7 +3211,9 @@
   "negative": 111,
   "steamdb": 93.32,
   "steamdbN": 3979,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2101390/823b2eb9c211975e24e24dd0d5f1720d5669d10e/header.jpg?t=1797492856",
+  "imageVue": "2026-12-21"
  },
  "Heart of the Machine": {
   "appid": 2001070,
@@ -2668,7 +3223,9 @@
   "negative": 206,
   "steamdb": 87.1,
   "steamdbN": 2312,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2001070/3fd7995ae0214104d0a695a6968e096fa2574238/header.jpg?t=1797516335",
+  "imageVue": "2026-12-21"
  },
  "Methods: The Canada Files": {
   "appid": 2063530,
@@ -2678,7 +3235,9 @@
   "negative": 20,
   "steamdb": 88.12,
   "steamdbN": 435,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2063530/header.jpg?t=1772766720",
+  "imageVue": "2026-12-21"
  },
  "AETHUS": {
   "appid": 2541530,
@@ -2688,7 +3247,9 @@
   "negative": 123,
   "steamdb": 90.03,
   "steamdbN": 2198,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2541530/9b9b970d656422b85c7914cd48525086e3990754/header.jpg?t=1797089076",
+  "imageVue": "2026-12-21"
  },
  "DEATH STRANDING 2: ON THE BEACH": {
   "appid": 3280350,
@@ -2698,7 +3259,9 @@
   "negative": 1500,
   "steamdb": 93.65,
   "steamdbN": 34228,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/3280350/6270c77b0729e2df0a17d660286eeddfd9169386/header.jpg?t=1774022345",
+  "imageVue": "2026-12-21"
  },
  "The Artisan of Glimmith": {
   "appid": 4160210,
@@ -2708,12 +3271,21 @@
   "negative": 74,
   "steamdb": 94.01,
   "steamdbN": 3764,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/4160210/f6328b248c20f952f94ffc44e9564cb1912a5a2f/header_alt_assets_2.jpg?t=1797667848",
+  "imageVue": "2026-12-21"
  },
  "KuloNiku": {
   "appid": 3357960,
   "name": "KuloNiku: Bowl Up!",
-  "confidence": "doute"
+  "confidence": "manuel",
+  "positive": 3271,
+  "negative": 123,
+  "steamdbN": 3394,
+  "steamdb": 92.36,
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/3357960/f26df061f756e1810fae07c436df384305107d11/header.jpg?t=1795620413",
+  "imageVue": "2026-12-21"
  },
  "Sol Cesto": {
   "appid": 2738490,
@@ -2723,7 +3295,9 @@
   "negative": 490,
   "steamdb": 88.45,
   "steamdbN": 5774,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2738490/d505392564204d87cd762d2cdfbd8dd30af8cfdc/header.jpg?t=1789165364",
+  "imageVue": "2026-12-21"
  },
  "MOUSE: P.I. For Hire": {
   "appid": 2416450,
@@ -2733,7 +3307,9 @@
   "negative": 1072,
   "steamdb": 92.1,
   "steamdbN": 19076,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2416450/298ff2fc3f6a700d022b8d3ec58047f2b426be03/header.jpg?t=1797531420",
+  "imageVue": "2026-12-21"
  },
  "PRAGMATA": {
   "appid": 3357650,
@@ -2743,7 +3319,9 @@
   "negative": 2077,
   "steamdb": 94.97,
   "steamdbN": 62060,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/3357650/e32e168b25ed68a0cf6264c220c07e96c2abfb56/header.jpg?t=1791454600",
+  "imageVue": "2026-12-21"
  },
  "Gecko Gods": {
   "appid": 1290760,
@@ -2753,7 +3331,9 @@
   "negative": 33,
   "steamdb": 90.48,
   "steamdbN": 923,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1290760/0597c37eda9adcf38d403e14b3d454d5b3ed8f72/header.jpg?t=1793104811",
+  "imageVue": "2026-12-21"
  },
  "Dead as Disco": {
   "appid": 3404260,
@@ -2763,7 +3343,9 @@
   "negative": 489,
   "steamdb": 94.98,
   "steamdbN": 19010,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/3404260/ae0f4b71735adf4f2494ecb7914fcbafee215277/header.jpg?t=1795538331",
+  "imageVue": "2026-12-21"
  },
  "Alabaster Dawn": {
   "appid": 3110760,
@@ -2773,7 +3355,9 @@
   "negative": 136,
   "steamdb": 90.19,
   "steamdbN": 2443,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/3110760/header.jpg?t=1797872167",
+  "imageVue": "2026-12-21"
  },
  "Mixtape": {
   "appid": 2582320,
@@ -2783,7 +3367,9 @@
   "negative": 1126,
   "steamdb": 86.13,
   "steamdbN": 9835,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2582320/95bbf1097b6f66f39b56f6388250c97a2f43b59e/header.jpg?t=1795123278",
+  "imageVue": "2026-12-21"
  },
  "Wax Heads": {
   "appid": 2769240,
@@ -2793,7 +3379,9 @@
   "negative": 23,
   "steamdb": 90.56,
   "steamdbN": 753,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2769240/327aa5daaef0f1fa88760a29ecde0f723dd76835/header.jpg?t=1793725604",
+  "imageVue": "2026-12-21"
  },
  "Thrifty Business": {
   "appid": 3693650,
@@ -2803,7 +3391,9 @@
   "negative": 41,
   "steamdb": 92.48,
   "steamdbN": 1682,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/3693650/b486f8f2986241e4ebd087589f84eecc37cb1fe2/header_alt_assets_0.jpg?t=1796753827",
+  "imageVue": "2026-12-21"
  },
  "Phonopolis": {
   "appid": 1206070,
@@ -2813,7 +3403,9 @@
   "negative": 149,
   "steamdb": 89.27,
   "steamdbN": 2293,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1206070/87a50691d40d18b212ca990ecd6cf4e6173431a0/header.jpg?t=1794680023",
+  "imageVue": "2026-12-21"
  },
  "Everhood": {
   "appid": 1229380,
@@ -2823,7 +3415,9 @@
   "negative": 706,
   "steamdb": 92.46,
   "steamdbN": 14116,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1229380/header.jpg?t=1790790167",
+  "imageVue": "2026-12-21"
  },
  "Control, I'm Not Coming Back": {
   "appid": 4515660,
@@ -2833,7 +3427,9 @@
   "negative": 167,
   "steamdb": 94.85,
   "steamdbN": 8393,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/4515660/4e7f6f7276749c6f97cf7a31bf9b0fa8254b6c8f/header.jpg?t=1790087405",
+  "imageVue": "2026-12-21"
  },
  "007 First Light": {
   "appid": 3768760,
@@ -2843,7 +3439,9 @@
   "negative": 5373,
   "steamdb": 89.57,
   "steamdbN": 60122,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/3768760/02b4d5a10e71ab41ed0258064800f9414852e90d/header_alt_assets_6.jpg?t=1796919836",
+  "imageVue": "2026-12-21"
  },
  "Birdwatching Notebook": {
   "appid": 4111370,
@@ -2853,7 +3451,9 @@
   "negative": 45,
   "steamdb": 93.71,
   "steamdbN": 2568,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/4111370/8d63617f6ba762697b5658a20453e5342cc58a03/header.jpg?t=1797490095",
+  "imageVue": "2026-12-21"
  },
  "Paralives": {
   "appid": 1118520,
@@ -2863,7 +3463,9 @@
   "negative": 2425,
   "steamdb": 87.82,
   "steamdbN": 23618,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1118520/277ab7a2ad1bbce0f4837bb37a3c86d109bd5258/header.jpg?t=1795621180",
+  "imageVue": "2026-12-21"
  },
  "The Hungry Lamb: Traveling in the Late Ming Dynasty": {
   "appid": 2593370,
@@ -2873,7 +3475,9 @@
   "negative": 3406,
   "steamdb": 92.75,
   "steamdbN": 60477,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2593370/header.jpg?t=1796022068",
+  "imageVue": "2026-12-21"
  },
  "I Wani Hug that Gator!": {
   "appid": 1895350,
@@ -2883,7 +3487,9 @@
   "negative": 114,
   "steamdb": 94.53,
   "steamdbN": 5865,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1895350/header.jpg?t=1790293034",
+  "imageVue": "2026-12-21"
  },
  "Until Then": {
   "appid": 1574820,
@@ -2893,7 +3499,9 @@
   "negative": 718,
   "steamdb": 94.19,
   "steamdbN": 20672,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1574820/header.jpg?t=1792006715",
+  "imageVue": "2026-12-21"
  },
  "ATRI -My Dear Moments-": {
   "appid": 1230140,
@@ -2903,7 +3511,9 @@
   "negative": 403,
   "steamdb": 96.0,
   "steamdbN": 24028,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1230140/header.jpg?t=1761759369",
+  "imageVue": "2026-12-21"
  },
  "The Talos Principle 2": {
   "appid": 835960,
@@ -2913,7 +3523,9 @@
   "negative": 774,
   "steamdb": 91.96,
   "steamdbN": 14008,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/835960/header.jpg?t=1794497569",
+  "imageVue": "2026-12-21"
  },
  "Chicory: A Colorful Tale": {
   "appid": 1123450,
@@ -2923,7 +3535,9 @@
   "negative": 102,
   "steamdb": 93.59,
   "steamdbN": 4049,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1123450/header.jpg?t=1783360001",
+  "imageVue": "2026-12-21"
  },
  "Cassette Beasts": {
   "appid": 1321440,
@@ -2933,7 +3547,9 @@
   "negative": 693,
   "steamdb": 91.27,
   "steamdbN": 11387,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1321440/header.jpg?t=1789482081",
+  "imageVue": "2026-12-21"
  },
  "Octopath Traveler II": {
   "appid": 1971650,
@@ -2943,7 +3559,9 @@
   "negative": 1303,
   "steamdb": 90.63,
   "steamdbN": 18255,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1971650/header.jpg?t=1788247720",
+  "imageVue": "2026-12-21"
  },
  "Persona 3 Reload": {
   "appid": 2161700,
@@ -2953,7 +3571,9 @@
   "negative": 3936,
   "steamdb": 92.73,
   "steamdbN": 68800,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2161700/header.jpg?t=1764776430",
+  "imageVue": "2026-12-21"
  },
  "The Messenger": {
   "appid": 764790,
@@ -2963,7 +3583,9 @@
   "negative": 1004,
   "steamdb": 90.12,
   "steamdbN": 13473,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/764790/header.jpg?t=1797010723",
+  "imageVue": "2026-12-21"
  },
  "Moon River": {
   "appid": 3392490,
@@ -2973,7 +3595,9 @@
   "negative": 3,
   "steamdb": 89.93,
   "steamdbN": 277,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/3392490/c9523fc3036b09146cfe58f4b10baf0b70c7d708/header.jpg?t=1788887254",
+  "imageVue": "2026-12-21"
  },
  "Gothic 1 Remake": {
   "appid": 1297900,
@@ -2983,7 +3607,9 @@
   "negative": 5018,
   "steamdb": 87.67,
   "steamdbN": 46510,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1297900/6bc8c205a107e552f14631524f25cdf88743515a/header.jpg?t=1797617694",
+  "imageVue": "2026-12-21"
  },
  "Denshattack!": {
   "appid": 2524850,
@@ -2993,7 +3619,9 @@
   "negative": 77,
   "steamdb": 94.66,
   "steamdbN": 4859,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2524850/6a3d69157a5e2af9e4617ac836126cb99947059e/header_alt_assets_1.jpg?t=1797528893",
+  "imageVue": "2026-12-21"
  },
  "HYPERFIST": {
   "appid": 3689210,
@@ -3003,7 +3631,9 @@
   "negative": 8,
   "steamdb": 90.54,
   "steamdbN": 447,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/3689210/c1445aad422d27f5abe35d14e4febf25bbd6428d/header.jpg?t=1783744534",
+  "imageVue": "2026-12-21"
  },
  "Farlands": {
   "appid": 2252680,
@@ -3013,7 +3643,9 @@
   "negative": 182,
   "steamdb": 85.79,
   "steamdbN": 1813,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2252680/3fa477331e857e3db4be02a008029bf177125b30/header.jpg?t=1793199394",
+  "imageVue": "2026-12-21"
  },
  "Cat Mail Co.": {
   "appid": 4380490,
@@ -3023,7 +3655,9 @@
   "negative": 715,
   "steamdb": 91.17,
   "steamdbN": 11525,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/4380490/9c206d8a7c8a6133230628b6326f4f08a683b40e/header.jpg?t=1797576159",
+  "imageVue": "2026-12-21"
  },
  "Go-Go Town!": {
   "appid": 2195120,
@@ -3033,7 +3667,9 @@
   "negative": 192,
   "steamdb": 89.72,
   "steamdbN": 3016,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2195120/f6246e7ab8ceb5ec049b6d379ad42c4d0b28d11b/header_alt_assets_5.jpg?t=1789448180",
+  "imageVue": "2026-12-21"
  },
  "The Mermaid Mask": {
   "appid": 1696770,
@@ -3043,7 +3679,9 @@
   "negative": 27,
   "steamdb": 95.08,
   "steamdbN": 3635,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1696770/7fb7b905c4004e882bc7671e55507acadc5cd5bb/header.jpg?t=1796835956",
+  "imageVue": "2026-12-21"
  },
  "Sephiria": {
   "appid": 2436940,
@@ -3053,7 +3691,9 @@
   "negative": 765,
   "steamdb": 92.48,
   "steamdbN": 15171,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2436940/cb7dc6f4ed2f0012eb557365966be9b69815f7ae/header.jpg?t=1795155791",
+  "imageVue": "2026-12-21"
  },
  "Looking For Fael": {
   "appid": 2521170,
@@ -3063,7 +3703,9 @@
   "negative": 7,
   "steamdb": 87.92,
   "steamdbN": 234,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2521170/e7329ac155ccae98c81900c58d23feff041aaaa5/header.jpg?t=1792072932",
+  "imageVue": "2026-12-21"
  },
  "IRON NEST: Heavy Turret Simulator": {
   "appid": 2950790,
@@ -3073,7 +3715,9 @@
   "negative": 394,
   "steamdb": 95.45,
   "steamdbN": 18968,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2950790/c55858080aa70b6d820b80e3a89c1605caaa32f7/header_alt_assets_2.jpg?t=1797588828",
+  "imageVue": "2026-12-21"
  },
  "Doloc Town": {
   "appid": 2285550,
@@ -3083,7 +3727,9 @@
   "negative": 265,
   "steamdb": 91.63,
   "steamdbN": 5334,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2285550/533787c015fdedcd7f5fa161ba07f324929fe9b2/header.jpg?t=1794673608",
+  "imageVue": "2026-12-21"
  },
  "Anomaly President": {
   "appid": 3156330,
@@ -3093,7 +3739,9 @@
   "negative": 141,
   "steamdb": 87.01,
   "steamdbN": 1652,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/3156330/5756dc9789e189357b071b3708e2349f3d870175/header.jpg?t=1796755808",
+  "imageVue": "2026-12-21"
  },
  "Tukoni: Forest Keepers": {
   "appid": 2933200,
@@ -3103,7 +3751,9 @@
   "negative": 13,
   "steamdb": 93.45,
   "steamdbN": 1356,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2933200/1e43bf56149cb967bc1f33b61ca3410aa1a62fec/header.jpg?t=1797003004",
+  "imageVue": "2026-12-21"
  },
  "VHOLUME": {
   "appid": 4131730,
@@ -3113,7 +3763,9 @@
   "negative": 140,
   "steamdb": 94.21,
   "steamdbN": 6025,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/4131730/1b262360aa9cfa7ce376b2677b3c641556a7254f/header.jpg?t=1787478152",
+  "imageVue": "2026-12-21"
  },
  "Resonance: A Plague Tale Legacy": {
   "appid": 2713000,
@@ -3123,7 +3775,9 @@
   "negative": 524,
   "steamdb": 89.96,
   "steamdbN": 7383,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2713000/fd497979801c646561040243e1aa64a73d11f13a/header.jpg?t=1790254824",
+  "imageVue": "2026-12-21"
  },
  "Beyond: Two Souls": {
   "appid": 960990,
@@ -3133,7 +3787,9 @@
   "negative": 5699,
   "steamdb": 86.03,
   "steamdbN": 45651,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/960990/header.jpg?t=1667468566",
+  "imageVue": "2026-12-21"
  },
  "Tales from the Borderlands": {
   "appid": 330830,
@@ -3143,7 +3799,9 @@
   "negative": 1117,
   "steamdb": 92.08,
   "steamdbN": 19720,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/330830/header.jpg?t=1795638530",
+  "imageVue": "2026-12-21"
  },
  "Port of Jumanah": {
   "appid": 2998920,
@@ -3153,7 +3811,9 @@
   "negative": 0,
   "steamdb": 89.44,
   "steamdbN": 174,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2998920/d72137637d99816dd814d726b91fc47abc4fbea4/header.jpg?t=1796630322",
+  "imageVue": "2026-12-21"
  },
  "Woodo": {
   "appid": 2572040,
@@ -3163,7 +3823,9 @@
   "negative": 32,
   "steamdb": 93.91,
   "steamdbN": 2325,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2572040/657ed2f573b4ea8f751eaac1725eea7cab596d8e/header_alt_assets_2.jpg?t=1797529592",
+  "imageVue": "2026-12-21"
  },
  "Deified": {
   "appid": 3623530,
@@ -3173,7 +3835,9 @@
   "negative": 41,
   "steamdb": 86.32,
   "steamdbN": 559,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/3623530/8098750aff5169ce8eb7aa806433823bd9ee3220/header.jpg?t=1793015073",
+  "imageVue": "2026-12-21"
  },
  "Driving Rogue": {
   "appid": 3088700,
@@ -3183,7 +3847,9 @@
   "negative": 30,
   "steamdb": 89.26,
   "steamdbN": 688,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/3088700/9423b0d97ecdb01c72ca35eedba3638df94ba409/header.jpg?t=1797616522",
+  "imageVue": "2026-12-21"
  },
  "Well Dweller": {
   "appid": 3699590,
@@ -3193,7 +3859,9 @@
   "negative": 137,
   "steamdb": 94.35,
   "steamdbN": 6210,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/3699590/49dd898fc6800fb34e599e23b7a015447f8209d5/header.jpg?t=1796317644",
+  "imageVue": "2026-12-21"
  },
  "Nocturne": {
   "appid": 1374860,
@@ -3203,7 +3871,9 @@
   "negative": 18,
   "steamdb": 91.98,
   "steamdbN": 944,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1374860/33997028ecd8fa49eb10dd01f6115c4920628916/header.jpg?t=1797539171",
+  "imageVue": "2026-12-21"
  },
  "Foole's World": {
   "appid": 5134970,
@@ -3213,7 +3883,9 @@
   "negative": 6,
   "steamdb": 90.01,
   "steamdbN": 350,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/5134970/e36050157da2d77ed513df37e452410832bd63f4/header.jpg?t=1790179034",
+  "imageVue": "2026-12-21"
  },
  "Otterly Lost": {
   "appid": 3861710,
@@ -3223,7 +3895,9 @@
   "negative": 3,
   "steamdb": 91.48,
   "steamdbN": 447,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/3861710/b4f3578c807168b204d4c5d937118644bfedb38e/header.jpg?t=1796739510",
+  "imageVue": "2026-12-21"
  },
  "Mount & Blade II: Bannerlord": {
   "appid": 261550,
@@ -3233,7 +3907,9 @@
   "negative": 37225,
   "steamdb": 86.92,
   "steamdbN": 304192,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/261550/header.jpg?t=1797001968",
+  "imageVue": "2026-12-21"
  },
  "Silver Pines": {
   "appid": 2333000,
@@ -3243,7 +3919,9 @@
   "negative": 420,
   "steamdb": 92.93,
   "steamdbN": 9980,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2333000/2ce661be5b6e60b8fcc92ecdf3f9dc2dca2a9037/header.jpg?t=1793974979",
+  "imageVue": "2026-12-21"
  },
  "Annihilated": {
   "appid": 2638080,
@@ -3253,7 +3931,9 @@
   "negative": 141,
   "steamdb": 91.74,
   "steamdbN": 3299,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2638080/e44c696c243b2fc64b65eb2ef439ef3535ba1e40/header.jpg?t=1794308502",
+  "imageVue": "2026-12-21"
  },
  "Dashoot: ABYA's Adventure": {
   "appid": 2670430,
@@ -3263,7 +3943,9 @@
   "negative": 1,
   "steamdb": 90.74,
   "steamdbN": 298,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2670430/d8ea9e68e049e9772de2ea153be564c90f98e28b/header.jpg?t=1797476570",
+  "imageVue": "2026-12-21"
  },
  "MONOMOON": {
   "appid": 3285880,
@@ -3273,7 +3955,9 @@
   "negative": 71,
   "steamdb": 94.6,
   "steamdbN": 4543,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/3285880/d47979f80e7e19ff0ffca75f42ba98a6238a3ce4/header.jpg?t=1797267909",
+  "imageVue": "2026-12-21"
  },
  "Funeral for the Sun": {
   "appid": 4088360,
@@ -3283,7 +3967,9 @@
   "negative": 5,
   "steamdb": 93.96,
   "steamdbN": 1346,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/4088360/4133ea3727c30395a6f6c6d3ed94eee63319650e/header.jpg?t=1794225623",
+  "imageVue": "2026-12-21"
  },
  "Love, Death & My Daughter": {
   "appid": 5105650,
@@ -3293,7 +3979,9 @@
   "negative": 6,
   "steamdb": 91.91,
   "steamdbN": 611,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/5105650/13dbfbecdf4f8a5917951153af4ff3fb1a4f4625/header.jpg?t=1794485125",
+  "imageVue": "2026-12-21"
  },
  "Milki Delivery": {
   "appid": 4259360,
@@ -3303,7 +3991,9 @@
   "negative": 5,
   "steamdb": 94.64,
   "steamdbN": 1932,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/4259360/505a9c5e2d1366f1dced34c661218a16e321c13f/header.jpg?t=1797323689",
+  "imageVue": "2026-12-21"
  },
  "Road 96": {
   "appid": 1466640,
@@ -3313,7 +4003,9 @@
   "negative": 2286,
   "steamdb": 89.58,
   "steamdbN": 26919,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1466640/header.jpg?t=1784818841",
+  "imageVue": "2026-12-21"
  },
  "Waltz and Jam": {
   "appid": 2686570,
@@ -3323,7 +4015,9 @@
   "negative": 36,
   "steamdb": 87.64,
   "steamdbN": 604,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2686570/b64566030dcd0842a3f0c8eb4ed21681b828ed85/header.jpg?t=1796709170",
+  "imageVue": "2026-12-21"
  },
  "Muri: Wildwoods": {
   "appid": 3284200,
@@ -3333,7 +4027,9 @@
   "negative": 6,
   "steamdb": 90.94,
   "steamdbN": 451,
-  "checked": "2026-12-21"
+  "checked": "2026-12-21",
+  "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/3284200/0e6265778c384c35c29de2f4464e4b114e9afc78/header.jpg?t=1797679192",
+  "imageVue": "2026-12-21"
  },
  "PUKEY GODDESS SHOT TRICK": {
   "appid": null,
