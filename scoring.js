@@ -113,6 +113,35 @@
     return res;
   }
 
+  // ---------- éditions d'un même jeu (Remastered, Definitive Edition…) ----------
+  const normTitre = t => String(t || "").replace(/[™®©]/g, "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "");
+  const EDITION = /[\s:,(\-–—]*\b(spacer['’]?s choice edition|game of the year(\s+edition)?|goty(\s+edition)?|[\w'’]+\s+edition|remaster(ed)?|redux|hd|director['’]?s cut|the final cut|the pristine cut)\)?\s*$/i;
+  function sansEdition(titre) {
+    let t = String(titre || "").replace(/[™®©]|\(steam\)/gi, "").trim();
+    for (let k = 0; k < 3; k++) { const u = t.replace(EDITION, "").trim(); if (!u || u === t) break; t = u; }
+    return normTitre(t);
+  }
+  // Une seule fiche par jeu : celle de l'édition la mieux notée (SteamDB, avec assez d'avis), les autres dans `editions`.
+  // Deux jeux au titre strictement identique (original et remake) ne sont pas fusionnés. alias : id absorbé -> id gardé.
+  function fusionnerEditions(jeux) {
+    const groupes = new Map(), alias = new Map(), par = new Map();
+    for (const g of jeux) { const c = sansEdition(g.title); (groupes.get(c) || groupes.set(c, []).get(c)).push(g); }
+    for (const [c, l] of groupes) {
+      if (l.length < 2 || !l.some(g => normTitre(g.title) !== c)) continue;
+      const rang = g => (g.steamdb == null ? -1 : g.steamdb) - ((g.steamdbN || 0) >= PLANCHER_AVIS ? 0 : 1000);
+      const [m, ...autres] = [...l].sort((a, b) => rang(b) - rang(a));
+      const f = { ...m, editions: autres.map(({ id, title, year, appid, steamdb, recent }) => ({ id, title, year, appid, steamdb, recent })) };
+      for (const a of autres) {
+        alias.set(a.id, m.id);
+        for (const k of ["hltb", "dureeMed", "coop", "metacritic", "image"]) if (f[k] == null && a[k] != null) f[k] = a[k];
+        if (!(f.tags || []).length) f.tags = a.tags;
+        if (a.recent) f.recent = true;
+      }
+      par.set(m.id, f);
+    }
+    return { jeux: jeux.filter(g => !alias.has(g.id)).map(g => par.get(g.id) || g), alias };
+  }
+
   // Ordre d'affichage : score décroissant, au plus 3 jeux d'un même genre dans les 20 premiers
   function ordonner(liste, genreDe, max = 3, tete = 20) {
     const tri = [...liste].sort((a, b) => (b.score ?? -1) - (a.score ?? -1));
@@ -127,7 +156,7 @@
     return out.concat(reportes).filter((x, i, a) => a.indexOf(x) === i);
   }
 
-  const api = { normTags, steamdbRating, profil, ressemblance, tranche, notoriete, classer, ordonner, centiles,
+  const api = { normTags, steamdbRating, profil, sansEdition, fusionnerEditions, ressemblance, tranche, notoriete, classer, ordonner, centiles,
                 TRANCHES, PLANCHER_AVIS, NOTE_AIME };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.Scoring = api;

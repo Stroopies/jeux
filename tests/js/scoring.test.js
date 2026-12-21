@@ -50,3 +50,21 @@ test("un jeu noté en pause n'est pas comparé à lui-même", () => {
   const [x] = S.classer([g], [...notes, { id: g.id, title: "Hades", tags: g.tags, note: 9 }]);
   assert.ok(x.r.voisins.every(v => v.title !== "Hades"));
 });
+
+test("un remaster et l'original ne font qu'une fiche, avec la meilleure note", () => {
+  const f = S.fusionnerEditions([
+    { id: "s1", title: "The Wolf Among Us Remastered", steamdb: 89, steamdbN: 1715, recent: true, tags: ["a"] },
+    { id: "s2", title: "The Wolf Among Us", steamdb: 96, steamdbN: 40582, hltb: 10, tags: ["a"] },
+    { id: "s3", title: "Tomb Raider: Anniversary", tags: [] }, { id: "s4", title: "Tomb Raider", tags: [] },
+    { id: "s5", title: "Dead Space", tags: [] }, { id: "s6", title: "Dead Space", tags: [] },
+    { id: "s7", title: "Ori and the Blind Forest: Definitive Edition", steamdb: 96, steamdbN: 9000, tags: [] },
+    { id: "s8", title: "Ori and the Blind Forest", steamdb: 99, steamdbN: 12, tags: [] },
+  ]);
+  assert.deepEqual(f.jeux.map(g => g.id), ["s2", "s3", "s4", "s5", "s6", "s7"]);
+  assert.ok(f.jeux[0].recent && f.jeux[0].editions[0].id === "s1");
+  assert.equal(f.alias.get("s1"), "s2");
+});
+test("les mentions d'édition sont retirées du titre", () => {
+  for (const t of ["Skyrim Special Edition", "Skyrim: Game of the Year Edition", "Skyrim™ Remastered", "Skyrim - Definitive Edition Remastered", "Skyrim HD"]) assert.equal(S.sansEdition(t), "skyrim");
+  assert.equal(S.sansEdition("The Last Edition"), "the");
+});

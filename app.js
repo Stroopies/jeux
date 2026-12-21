@@ -110,10 +110,13 @@ async function init() {
     const g = { ...c, tags: Scoring.normTags(c.tags), id: idDe(c.title, c.appid) };
     if (!S.parId.has(g.id) && !S.jeux.some(x => x.appid === g.appid)) ajouter(g);
   }
+  // Un remaster et l'original = un seul jeu, avec la meilleure des deux notes
+  const fus = Scoring.fusionnerEditions(S.jeux);
+  S.jeux = fus.jeux; S.parId = new Map(S.jeux.map(g => [g.id, g])); S.alias = fus.alias;
   // Jeux notés (base du sheet) : identifiés par leur appid quand le robot l'a trouvé
   for (const p of played.played) {
     const l = pSteam[p.title], appid = sur(l) ? l.appid : null, titre = (l && l.nom) || p.title;
-    const id = appid ? "s" + appid : (S.jeux.find(x => norm(x.title) === norm(titre)) || {}).id || idDe(titre);
+    const brut = appid ? "s" + appid : (S.jeux.find(x => norm(x.title) === norm(titre)) || {}).id || idDe(titre), id = S.alias.get(brut) || brut;
     if (idDe(p.title) !== id) S.alias.set(idDe(p.title), id);   // ancien identifiant, d'avant la correction du nom
     S.finisBase.set(id, { id, title: titre, court: p.title, note: p.note, tags: Scoring.normTags(p.tags), appid });
   }
@@ -122,8 +125,8 @@ async function init() {
 
   // « Nouveau depuis ta dernière visite »
   const vus = S.etat.vus ? new Set(S.etat.vus) : null;
-  if (vus) for (const g of S.jeux) if (g.recent && !vus.has(g.id)) S.nouveauxIds.add(g.id);
-  S.etat.vus = S.jeux.map(g => g.id); sauver();
+  if (vus) for (const g of S.jeux) if (g.recent && [g, ...(g.editions || [])].some(x => !vus.has(x.id))) S.nouveauxIds.add(g.id);
+  S.etat.vus = S.jeux.flatMap(g => [g, ...(g.editions || [])].map(x => x.id)); sauver();
 
   const plats = ["Tous", ...new Set(S.jeux.map(g => g.platform).filter(Boolean))];
   $("#platforms").innerHTML = plats.map(p => `<button class="chip${p === "Tous" ? " on" : ""}" data-p="${esc(p)}">${esc(p)}</button>`).join("");
@@ -137,10 +140,8 @@ async function init() {
 
 function trouver(title) {
   const n = norm(title);
-  return S.jeux.find(g => norm(g.title) === n) || null;
+  return S.jeux.find(g => norm(g.title) === n || (g.editions || []).some(e => norm(e.title) === n)) || null;
 }
-// Même jeu sous une autre édition (Remastered, Definitive…) : sert à ne pas suggérer un jeu déjà fini
-const sansEdition = t => norm(String(t || "").replace(/[™®©]/g, "").replace(/\b(the final cut|the pristine cut|spacer'?s choice|game of the year|goty|legendary|special|definitive|complete|deluxe|ultimate|enhanced|anniversary|remastered|director'?s cut|edition)\b/gi, " "));
 // Jeux connus dont le nom complet contient les mots tapés (nom raccourci), les plus connus d'abord
 function proches(nom) {
   const mots = String(nom).normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
@@ -183,8 +184,8 @@ const dureeTxt = g => g.hltb ? fmt(g.hltb) + " h" : g.dureeMed ? "~" + fmt(g.dur
 
 function calculer() {
   const notes = notesActuelles();
-  const finis = new Set(notes.filter(n => n.statut === "fini").map(n => sansEdition(n.title)));
-  const pool = S.jeux.filter(g => { const i = infoDe(g.id); return i ? i.statut !== "fini" : !finis.has(sansEdition(g.title)); });
+  const finis = new Set(notes.filter(n => n.statut === "fini").map(n => Scoring.sansEdition(n.title)));
+  const pool = S.jeux.filter(g => { const i = infoDe(g.id); return i ? i.statut !== "fini" : !finis.has(Scoring.sansEdition(g.title)); });
   S.res = Scoring.classer(pool, notes);
   S.parRes = new Map(S.res.map(x => [x.g.id, x]));
   S.nbNotes = notes.length;
@@ -213,6 +214,7 @@ function carte(x, rang) {
     <div class="body">
       <div class="title">${esc(g.title)}${S.nouveauxIds.has(g.id) ? ' <span class="badge">nouveau</span>' : ""}${estAdulte(g) ? ' <span class="badge gray">18+</span>' : ""}${st && st !== "fini" ? ` <span class="badge st">${STATUTS[st]}</span>` : ""}</div>
       <div class="sub">${esc([g.platform, g.year, dureeTxt(g), note, avis].filter(Boolean).join(" · "))} · <span class="noto">${Scoring.notoriete(g)}</span></div>
+      ${(g.editions || []).length ? `<div class="sub">Aussi : ${g.editions.map(e => { const t = esc(e.title) + (e.year ? ` (${e.year})` : "") + (e.steamdb ? `, ${fmt(e.steamdb)} %` : ""); return e.appid ? `<a href="https://store.steampowered.com/app/${e.appid}/" target="_blank" rel="noopener">${t}</a>` : t; }).join(" · ")}</div>` : ""}
       <div class="why">${pourquoi(x)}</div>
       <details><summary>Détail</summary>
         <div class="detail">
