@@ -114,7 +114,7 @@ def test_catalogue(monkeypatch, tmp_path):
     cat = json.loads((tmp_path / "catalogue_games.json").read_text())["games"]
     assert {g["appid"] for g in cat} == {10, 20}            # moyen, trop peu d'avis et DLC écartés
     state = json.loads((tmp_path / "catalogue_state.json").read_text())
-    assert state == {"page": 0, "tours": 1}                  # page vide : le tour recommence
+    assert state == {"page": 0, "tours": 1, "echecs": 0}                # page vide : le tour recommence
 
 
 def test_nouveautes_estimation_sans_appel(monkeypatch, tmp_path):
