@@ -1,34 +1,46 @@
 {
- "started": "2026-12-21T19:43Z",
- "finished": "2026-12-21T19:55Z",
+ "started": "2026-12-21T20:37Z",
+ "finished": "2026-12-21T20:51Z",
  "ok": true,
  "dry_run": false,
  "search_pages": 113,
- "recent_releases": 11274,
+ "recent_releases": 11276,
  "candidates": 668,
- "new_games_added": 0,
+ "new_games_added": 1,
  "new_games_updated": 91,
  "estimated_only": 552,
- "reviews_ok": 116,
+ "reviews_ok": 142,
  "reviews_failed": 0,
  "sheet_linked": 331,
  "sheet_not_found": 2,
  "sheet_doubtful": 4,
- "sheet_refreshed": 0,
- "played_linked": 170,
- "played_with_rating": 169,
+ "sheet_refreshed": 26,
+ "played_linked": 208,
+ "played_with_rating": 188,
  "catalogue_pages": 0,
- "catalogue_next_page": 2,
+ "catalogue_next_page": 3,
  "catalogue_games": 150,
  "catalogue_added": 0,
- "calibration": null,
+ "calibration": {
+  "jeux": 7,
+  "ecart_moyen": -0.09,
+  "ecart_absolu_moyen": 0.12
+ },
  "sources": {
   "search": {
    "ok": 113,
    "echecs": 0
   },
   "reviews": {
-   "ok": 116,
+   "ok": 142,
+   "echecs": 0
+  },
+  "appdetails": {
+   "ok": 27,
+   "echecs": 0
+  },
+  "steamspy": {
+   "ok": 1,
    "echecs": 0
   },
   "steamspy_all": {
@@ -41,7 +53,8 @@
  },
  "problems": [],
  "warnings": [
-  "SteamSpy n'a pas répondu (page 2), reprise au prochain passage."
+  "« BioShock » relié à la main à « BioShock™ (2007) » (7670) : à vérifier.",
+  "SteamSpy n'a pas répondu (page 2) 2 fois de suite : page sautée."
  ],
- "duration_min": 12.2
+ "duration_min": 13.2
 }
