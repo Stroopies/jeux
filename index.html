@@ -77,9 +77,9 @@
 <dialog id="noteDlg">
   <form method="dialog">
     <h3 id="noteTitle"></h3>
-    <p class="meta">Un tap enregistre ta note et passe le jeu en « Fini ».</p>
-    <div class="notes" id="noteBtns"></div>
-    <div class="actions"><button value="cancel" class="btn ghost">Annuler</button></div>
+    <div class="notes" id="noteBtns" role="group" aria-label="Ta note sur 10"></div>
+    <div id="noteAide" aria-live="polite"></div>
+    <div class="actions"><button value="cancel" class="btn ghost" formnovalidate>Annuler</button><button value="ok" id="noteOk" class="btn" disabled>Choisis une note</button></div>
   </form>
 </dialog>
 

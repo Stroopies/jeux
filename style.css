@@ -87,3 +87,14 @@ dialog label{display:flex;flex-direction:column;gap:.3rem;color:var(--mut);font-
 .cloud.on{color:var(--gem);border-color:var(--gem)}.cloud.bad{color:#e2604a;border-color:#e2604a}
 header{position:relative}
 @media (max-width:700px){.cloud{position:absolute;top:.7rem;right:.8rem;min-height:32px;padding:.3rem .8rem;font-size:.85rem}}
+#noteDlg{max-height:92dvh;padding:1rem}
+#noteDlg form{max-height:calc(92dvh - 2.2rem)}
+#noteAide{overflow-y:auto;min-height:0;flex:1 1 auto}
+#noteOk:disabled{opacity:.5;cursor:default}
+.echelle{list-style:none;margin:0;padding:0;font-size:.88rem;color:var(--mut)}
+.echelle li{display:flex;gap:.6rem;padding:.22rem 0}.echelle b{flex:0 0 1.4rem;text-align:right;color:var(--acc)}.echelle strong{color:var(--txt)}
+.repere{margin:0 0 .7rem;color:var(--mut)}.repere strong{color:var(--acc);font-size:1.1rem}
+.cmp{border-left:3px solid var(--line);padding:.1rem 0 .1rem .7rem;margin-bottom:.8rem}.cmp.ici{border-color:var(--acc)}
+.cmp h4{margin:0 0 .35rem;font-size:.92rem}.cmp small{color:var(--mut);font-weight:400}.cmp .meta{margin:0}
+.puces{display:flex;flex-wrap:wrap;gap:.3rem}.puce{background:var(--panel2);border:1px solid var(--line);border-radius:.5rem;padding:.15rem .5rem;font-size:.85rem}
+.cmp summary{color:var(--gem);cursor:pointer;font-size:.85rem;padding:.4rem 0}

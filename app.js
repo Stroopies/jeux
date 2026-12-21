@@ -340,14 +340,53 @@ function action(id, act) {
   changer(id, { statut: act }, `${titreDe(id)} → ${STATUTS[act]}`);
 }
 
+// Repères de notation : on note le plaisir pris, pas la qualité « objective ». À partir de 8, un jeu guide les suggestions.
+const REPERES = {
+  10: ["Inoubliable", "Un de mes jeux préférés, toutes époques confondues."],
+  9: ["Exceptionnel", "Il m'a marqué et j'y repense encore."],
+  8: ["Excellent", "Un vrai coup de cœur, savouré jusqu'au bout."],
+  7: ["Très bon", "Beaucoup de plaisir, mais pas l'élan pour tout finir."],
+  6: ["Bon", "De vraies qualités, mais pas mon style."],
+  5: ["Mitigé", "Je n'ai pas été convaincu."],
+  4: ["Décevant", "Quelques bonnes idées, trop peu de plaisir."],
+  3: ["Laborieux", "Je me suis plus forcé qu'amusé."],
+  2: ["Pénible", "Presque rien ne m'a plu."],
+  1: ["Raté", "Je regrette le temps passé dessus."],
+  0: ["À fuir", "Rien à sauver."],
+};
+// Jeux déjà notés n+1, n et n-1 (sans le jeu en cours), les derniers notés d'abord
+function comparables(id, n) {
+  const notes = notesActuelles().filter(x => x.id !== id).reverse()
+    .sort((a, b) => ((S.etat.jeux[b.id] || {}).maj || 0) - ((S.etat.jeux[a.id] || {}).maj || 0));
+  return [n + 1, n, n - 1].filter(v => v >= 0 && v <= 10).map(v => ({ v, jeux: notes.filter(x => Math.round(x.note) === v) }));
+}
+function aideNote(id, n) {
+  if (n == null) return `<ul class="echelle">${Object.keys(REPERES).reverse().map(v => `<li><b>${v}</b><span><strong>${REPERES[v][0]}</strong> ${REPERES[v][1]}</span></li>`).join("")}</ul>`;
+  const puces = l => l.map(x => `<span class="puce">${esc(x.title)}</span>`).join("");
+  return `<p class="repere"><strong>${n} · ${REPERES[n][0]}</strong><br>${REPERES[n][1]}</p>` +
+    comparables(id, n).map(({ v, jeux }) => `<section class="cmp${v === n ? " ici" : ""}"><h4>Tes ${v} <small>${jeux.length}</small></h4>` +
+      (jeux.length ? `<div class="puces">${puces(jeux.slice(0, jeux.length > 9 ? 8 : 9))}</div>` + (jeux.length > 9 ? `<details><summary>Voir les ${jeux.length - 8} autres</summary><div class="puces">${puces(jeux.slice(8))}</div></details>` : "")
+        : `<p class="meta">Aucun jeu pour l'instant.</p>`) + `</section>`).join("");
+}
+
 function demanderNote(id) {
   const dlg = $("#noteDlg"), i = infoDe(id);
-  $("#noteTitle").textContent = `Tu as fini ${titreDe(id)} ?`;
-  $("#noteBtns").innerHTML = Array.from({ length: 11 }, (_, n) => `<button value="${n}" class="nbtn${i && i.note === n ? " on" : ""}">${n}</button>`).join("");
+  let choix = null;
+  const choisir = n => {
+    choix = n;
+    $$("#noteBtns .nbtn").forEach(b => { const on = +b.dataset.n === n; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); });
+    $("#noteAide").innerHTML = aideNote(id, n);
+    $("#noteAide").scrollTop = 0;
+    $("#noteOk").disabled = n == null;
+    $("#noteOk").textContent = n == null ? "Choisis une note" : `Enregistrer ${n}/10`;
+  };
+  $("#noteTitle").textContent = `Quelle note pour ${titreDe(id)} ?`;
+  $("#noteBtns").innerHTML = Array.from({ length: 11 }, (_, n) => `<button type="button" data-n="${n}" class="nbtn" title="${REPERES[n][0]}">${n}</button>`).join("");
+  $("#noteBtns").onclick = e => { const b = e.target.closest("[data-n]"); if (b) choisir(+b.dataset.n); };
+  choisir(i && typeof i.note === "number" ? Math.round(i.note) : null);
   dlg.returnValue = "";
   dlg.onclose = () => {
-    const n = parseInt(dlg.returnValue, 10);
-    if (!isNaN(n)) changer(id, { statut: "fini", note: n, reprendre: false }, `${titreDe(id)} noté ${n}/10`);
+    if (dlg.returnValue === "ok" && choix != null) changer(id, { statut: "fini", note: choix, reprendre: false }, `${titreDe(id)} noté ${choix}/10`);
   };
   dlg.showModal();
 }
