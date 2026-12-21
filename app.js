@@ -78,16 +78,23 @@ async function charger(path, defaut) {
 // ---------- données ----------
 async function init() {
   S.etat = chargerEtat();
-  const [sheet, links, steam, played, pSteam, up, status, taxo, cat] = await Promise.all([
+  const [sheet, links, steam, played, pSteam, up, status, taxo, cat, manuels] = await Promise.all([
     charger("data/sheet_games.json", { games: [] }), charger("data/sheet_steam.json", {}),
     charger("data/steam_games.json", { games: [] }), charger("data/played.json", { played: [] }),
     charger("data/played_steam.json", {}), charger("data/upcoming.json", { upcoming: [] }),
     charger("data/robot_status.json", null), charger("data/taxo.json", null),
-    charger("data/catalogue_games.json", { games: [] }),
+    charger("data/catalogue_games.json", { games: [] }), charger("data/appid_overrides.json", {}),
   ]);
   if (taxo) S.taxo = taxo;
   S.status = status; S.upcoming = up.upcoming || [];
   const sur = l => l && l.appid && (l.confidence === "sur" || l.confidence === "manuel");
+
+  // Corrections manuelles : valables tout de suite, sans attendre le prochain passage du robot
+  for (const [t, o] of Object.entries(manuels)) {
+    if (t.startsWith("_")) continue;
+    const m = o && typeof o === "object" ? o : { appid: o };
+    for (const l of [links, pSteam]) if (l[t] && (l[t].confidence !== "manuel" || l[t].appid !== m.appid || l[t].nom !== m.nom)) l[t] = { ...m, confidence: "manuel" };
+  }
 
   const ajouter = g => { if (!S.parId.has(g.id)) { S.parId.set(g.id, g); S.jeux.push(g); } };
   for (const g0 of sheet.games) {
@@ -96,13 +103,18 @@ async function init() {
       g.appid = l.appid; g.image = g.image || l.image;
       if (!g.metacritic && l.steamdb) { g.steamdb = l.steamdb; g.steamdbN = l.steamdbN; }
     }
+    if (l && l.nom) g.title = l.nom;
     g.id = idDe(g.title, g.appid);
     ajouter(g);
   }
   for (const s of steam.games) {
     const g = { ...s, tags: Scoring.normTags(s.tags), id: idDe(s.title, s.appid), recent: true };
     const deja = S.parId.get(g.id) || S.jeux.find(x => norm(x.title) === norm(g.title));
-    if (deja) { deja.recent = true; continue; }
+    if (deja) {
+      deja.recent = true; deja.image = deja.image || g.image;
+      if (g.steamdb && deja.appid === g.appid) { deja.steamdb = g.steamdb; deja.steamdbN = g.steamdbN; }
+      continue;
+    }
     ajouter(g);
   }
   // Catalogue complet : bons jeux plus anciens trouvés par le robot
