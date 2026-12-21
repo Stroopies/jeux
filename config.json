@@ -1,15 +1,27 @@
 {
   "nouveautes": {
     "jours": 60,
-    "pages_max": 40,
+    "pages_max": 150,
     "avis_min": 50,
     "pourcentage_min": 75,
     "note_steamdb_min": 78,
-    "suivi_jours": 120
+    "suivi_jours": 120,
+    "marge_estimation": 1.5,
+    "suivi_quotidien_jours": 14,
+    "suivi_hebdo_jours": 7
   },
   "jeux_du_sheet": {
     "recherches_par_jour": 250,
-    "rafraichissements_par_jour": 600,
-    "rafraichir_tous_les_jours": 7
-  }
+    "rafraichissements_par_jour": 60,
+    "rafraichir_tous_les_jours": 30
+  },
+  "catalogue": {
+    "pages_par_jour": 6,
+    "avis_min": 100,
+    "ratio_min": 0.9,
+    "note_steamdb_min": 85,
+    "nouveaux_par_jour": 150,
+    "minutes_max": 45
+  },
+  "calibration_alerte": 1.5
 }

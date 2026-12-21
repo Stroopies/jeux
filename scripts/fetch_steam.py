@@ -1,24 +1,25 @@
-"""Robot quotidien : récupère les nouvelles sorties Steam bien notées.
+"""Robot quotidien de Pioche.
 
-Sources (pas de SteamDB : son site interdit le scraping) :
-  - recherche du store Steam triée par date de sortie  -> liste des sorties récentes
-  - IUserReviewsService/GetAppReviews (API Steam)      -> avis positifs / négatifs -> note SteamDB recalculée
-    (l'ancienne adresse store.steampowered.com/appreviews a été coupée le 22/10/2026)
-  - appdetails (Steam)                                  -> date de sortie, genres, image
-  - SteamSpy, ou à défaut la page store                 -> tags joueurs, dans l'ordre des votes
+Étapes (chacune isolée : si une source tombe, les autres continuent et le bilan le dit) :
+  1. nouveautes : sorties Steam des 60 derniers jours (recherche du store triée par date).
+     La note est d'abord estimée à partir de la ligne de recherche (% et nombre d'avis) ;
+     l'appel exact IUserReviewsService n'est fait que pour un jeu qui entre, un jeu de moins de 14 jours,
+     ou une fois par semaine ensuite.
+  2. sheet : relie les jeux du Google Sheet et les jeux notés à leur appid Steam, rafraîchit leur note tous les 30 jours.
+  3. catalogue : parcourt tout le catalogue Steam via SteamSpy (une page de 1 000 jeux par minute, quelques pages par jour)
+     pour garder les bons jeux plus anciens que Gaylor a pu rater (≥ 100 avis, ≥ 90 % positifs ou SteamDB ≥ 85).
 
-Il relie aussi les jeux PC du Google Sheet à leur identifiant Steam (data/sheet_steam.json)
-et rafraîchit la note des plus récents, sans jamais écraser une note qui diverge trop.
+Sources (pas de SteamDB : son site interdit le scraping) : recherche du store Steam, IUserReviewsService/GetAppReviews,
+store appdetails (date, image, catégories coop, metacritic), SteamSpy (tags, temps de jeu médian, catalogue).
 
-Chaque passage écrit un bilan lisible : data/robot_status.json (+ résumé sur la page du run GitHub).
-Le passage échoue (mail de GitHub) si rien n'a pu être récupéré.
+Chaque passage écrit data/robot_status.json (+ résumé sur la page du run GitHub) et échoue s'il n'a rien pu récupérer.
 
 Usage :
   python scripts/fetch_steam.py                    # passage complet
   python scripts/fetch_steam.py --dry-run          # n'écrit rien dans data/
   python scripts/fetch_steam.py --limit 5          # 5 jeux maximum par étape
   python scripts/fetch_steam.py --appid 1145360    # teste un seul jeu et affiche le résultat
-  python scripts/fetch_steam.py --only sheet       # seulement les jeux du sheet
+  python scripts/fetch_steam.py --only catalogue   # une seule étape (nouveautes, sheet, catalogue)
 """
 import argparse
 import datetime as dt
@@ -39,28 +40,36 @@ DATA = ROOT / "data"
 CONFIG = json.loads((ROOT / "config.json").read_text(encoding="utf-8"))
 
 S = requests.Session()
-S.headers["User-Agent"] = "jeux-perso/1.1 (usage personnel, github.com/Stroopies/jeux)"
+S.headers["User-Agent"] = "pioche/1.2 (usage personnel, github.com/Stroopies/jeux)"
 S.cookies.update({"birthtime": "0", "lastagecheckage": "1-0-1900", "wants_mature_content": "1"})
 
 TODAY = dt.date.today()
+T0 = time.time()
 ARGS = argparse.Namespace(dry_run=False, limit=None)
 STATUS = {
     "started": None, "finished": None, "ok": False, "dry_run": False,
     "search_pages": 0, "recent_releases": 0, "candidates": 0,
-    "new_games_added": 0, "new_games_updated": 0,
+    "new_games_added": 0, "new_games_updated": 0, "estimated_only": 0,
     "reviews_ok": 0, "reviews_failed": 0,
     "sheet_linked": 0, "sheet_not_found": 0, "sheet_doubtful": 0,
     "sheet_refreshed": 0, "played_linked": 0, "played_with_rating": 0,
-    "calibration": None, "http_errors": {}, "problems": [],
+    "catalogue_pages": 0, "catalogue_next_page": None, "catalogue_games": 0, "catalogue_added": 0,
+    "calibration": None, "sources": {}, "http_errors": {}, "problems": [],
 }
 _last_call = {}
 
 
 # ---------- utilitaires ----------
 
+def source(nom, ok):
+    s = STATUS["sources"].setdefault(nom, {"ok": 0, "echecs": 0})
+    s["ok" if ok else "echecs"] += 1
+
+
 def get(url, params=None, host_delay=1.5, as_json=True, tries=4):
     """GET poli. Renvoie None en cas d'échec (et le compte dans le bilan)."""
     host = url.split("/")[2]
+    r = None
     for attempt in range(tries):
         wait = host_delay - (time.time() - _last_call.get(host, 0))
         if wait > 0:
@@ -84,7 +93,7 @@ def get(url, params=None, host_delay=1.5, as_json=True, tries=4):
             return r.json()
         except ValueError:
             break
-    key = f"{host} {r.status_code if 'r' in locals() else 'réseau'}"
+    key = f"{host} {r.status_code if r is not None else 'réseau'}"
     STATUS["http_errors"][key] = STATUS["http_errors"].get(key, 0) + 1
     return None
 
@@ -106,12 +115,24 @@ def limited(seq):
     return seq[:ARGS.limit] if ARGS.limit else seq
 
 
+def elapsed_min():
+    return (time.time() - T0) / 60
+
+
 def steamdb_rating(pos, neg):
     total = pos + neg
     if not total:
         return None
     avg = pos / total
     return round(100 * (avg - (avg - 0.5) * 2 ** (-math.log10(total + 1))), 2)
+
+
+def estimate(pct, n):
+    """Note SteamDB approchée depuis la ligne de recherche (pourcentage arrondi et nombre d'avis)."""
+    if not n or pct is None:
+        return None
+    pos = round(pct * n / 100)
+    return steamdb_rating(pos, n - pos)
 
 
 def parse_date(s):
@@ -122,6 +143,13 @@ def parse_date(s):
         except ValueError:
             pass
     return None
+
+
+def days_since(iso):
+    try:
+        return (TODAY - dt.date.fromisoformat(iso)).days
+    except (TypeError, ValueError):
+        return 10 ** 6
 
 
 # ---------- appariement titre -> appid ----------
@@ -150,13 +178,12 @@ def match(title, items):
     for i in items:
         n = norm_title(i["name"])
         extra = n[len(want):] if n.startswith(want) else want[len(n):] if want.startswith(n) else None
-        # Un chiffre en plus (« 2 », « ii ») = une suite : on refuse.
-        if extra and not re.search(r"\d|^i+$|^iv|^v", extra):
+        if extra and not re.search(r"\d|^i+$|^iv|^v", extra):   # un chiffre en plus = une suite : refusé
             return i, "doute"
     return None, None
 
 
-# ---------- Steam ----------
+# ---------- Steam / SteamSpy ----------
 
 def reviews(appid):
     """Totaux d'avis (toutes langues, tous types d'achat, comme SteamDB). None si échec."""
@@ -167,21 +194,41 @@ def reviews(appid):
     q = ((d or {}).get("response", d) or {}).get("query_summary") or {}
     if "total_positive" not in q:
         STATUS["reviews_failed"] += 1
+        source("reviews", False)
         return None
     STATUS["reviews_ok"] += 1
+    source("reviews", True)
     return int(q.get("total_positive", 0)), int(q.get("total_negative", 0))
 
 
 def details(appid):
     d = get("https://store.steampowered.com/api/appdetails", {"appids": appid, "cc": "fr", "l": "english"})
-    if not d or not d.get(str(appid), {}).get("success"):
-        return None
-    return d[str(appid)]["data"]
+    ok = bool(d and d.get(str(appid), {}).get("success"))
+    source("appdetails", ok)
+    return d[str(appid)]["data"] if ok else None
 
 
-def tags_steamspy(appid):
+def coop_flags(info):
+    """Drapeaux coop à partir des catégories Steam (gratuit : déjà dans appdetails)."""
+    cats = {c.get("description", "").lower() for c in (info or {}).get("categories", [])}
+    flags = {
+        "coopOnline": any("online co-op" in c for c in cats),
+        "coopLocal": any("split screen co-op" in c or "shared/split" in c for c in cats),
+        "coopLAN": any("lan co-op" in c for c in cats),
+        "remotePlay": any("remote play together" in c for c in cats),
+    }
+    flags["coop"] = any(flags.values()) or any(c == "co-op" for c in cats)
+    return flags
+
+
+def steamspy_app(appid):
     d = get("https://steamspy.com/api.php", {"request": "appdetails", "appid": appid}, host_delay=1.2)
-    t = (d or {}).get("tags")
+    source("steamspy", bool(d))
+    return d or {}
+
+
+def tags_from_spy(spy):
+    t = spy.get("tags")
     if isinstance(t, dict) and t:
         return [k.lower() for k, _ in sorted(t.items(), key=lambda kv: -kv[1])][:20]
     return []
@@ -201,8 +248,28 @@ def tags_store(appid):
     return [html.unescape(t).strip().lower() for t in re.findall(r'class="app_tag"[^>]*>\s*([^<]+?)\s*<', page)][:20]
 
 
-def tags(appid):
-    return tags_steamspy(appid) or tags_store(appid)
+def enrich(e, appid):
+    """Complète une fiche une seule fois : date, image, genres, coop, metacritic, tags, durée médiane."""
+    info = details(appid) or {}
+    if info:
+        rd = parse_date((info.get("release_date") or {}).get("date"))
+        e["releaseDate"] = rd.isoformat() if rd else e.get("releaseDate")
+        if rd:
+            e["year"], e["month"] = rd.year, rd.month
+        e["genres"] = [g["description"].lower() for g in info.get("genres", [])]
+        e["image"] = info.get("header_image") or e.get("image")
+        e.update(coop_flags(info))
+        if info.get("metacritic"):
+            e["metacriticSteam"] = info["metacritic"].get("score")
+        e["type"] = info.get("type")
+    spy = steamspy_app(appid)
+    if not e.get("tags"):
+        e["tags"] = tags_from_spy(spy) or tags_store(appid)
+    med = spy.get("median_forever")
+    if med:
+        e["dureeMed"] = round(med / 60, 1)
+    e["enriched"] = TODAY.isoformat()
+    return info
 
 
 def parse_search_rows(results_html):
@@ -229,6 +296,7 @@ def recent_releases(days, max_pages):
                 {"sort_by": "Released_DESC", "category1": 998, "infinite": 1, "start": start,
                  "count": 100, "cc": "us", "l": "english", "ndl": 1})
         rows = parse_search_rows((d or {}).get("results_html") or "")
+        source("search", bool(rows))
         if not rows:
             break
         STATUS["search_pages"] += 1
@@ -240,24 +308,16 @@ def recent_releases(days, max_pages):
     return [f for f in found if f["date"] and limit <= f["date"] <= TODAY]
 
 
-def build_entry(appid, title, pos, neg, old=None):
-    e = dict(old or {})
-    e.update({"appid": appid, "title": title, "platform": "PC", "source": "steam",
-              "positive": pos, "negative": neg, "steamdbN": pos + neg,
-              "steamdb": steamdb_rating(pos, neg), "checked": TODAY.isoformat()})
-    if not e.get("releaseDate"):
-        info = details(appid) or {}
-        rd = parse_date((info.get("release_date") or {}).get("date"))
-        e["releaseDate"] = rd.isoformat() if rd else None
-        e["year"], e["month"] = (rd.year, rd.month) if rd else (None, None)
-        e["genres"] = [g["description"].lower() for g in info.get("genres", [])]
-        e["image"] = info.get("header_image")
-    if not e.get("tags"):
-        e["tags"] = tags(appid)
-    return e
+def set_rating(e, pos, neg, exact=True):
+    e.update({"positive": pos, "negative": neg, "steamdbN": pos + neg, "steamdb": steamdb_rating(pos, neg)})
+    if exact:
+        e["checked"] = TODAY.isoformat()
+        e.pop("estime", None)
+    else:
+        e["estime"] = True
 
 
-# ---------- étapes ----------
+# ---------- étape 1 : nouveautés ----------
 
 def update_new_releases():
     cfg = CONFIG["nouveautes"]
@@ -269,31 +329,55 @@ def update_new_releases():
     if not STATUS["search_pages"]:
         STATUS["problems"].append("La recherche Steam n'a renvoyé aucune page.")
 
-    cand = {r["appid"]: r for r in recent
-            if r["n"] >= cfg["avis_min"] and (r["pct"] or 0) >= cfg["pourcentage_min"]}
-    limit = TODAY - dt.timedelta(days=cfg["suivi_jours"])
-    for g in store.values():
-        rd = g.get("releaseDate")
-        if rd and dt.date.fromisoformat(rd) >= limit and g["appid"] not in cand:
-            cand[g["appid"]] = {"appid": g["appid"], "title": g["title"]}
-    STATUS["candidates"] = len(cand)
-    print(f"  {len(cand)} candidats à vérifier")
+    seuil, marge = cfg["note_steamdb_min"], cfg["marge_estimation"]
+    rows = {r["appid"]: r for r in recent}
+    todo = []
+    for r in recent:
+        est = estimate(r["pct"], r["n"])
+        if r["appid"] in store or (r["n"] >= cfg["avis_min"] and est and est >= seuil - marge):
+            todo.append((r["appid"], r["title"], est, r))
+    # Jeux déjà gardés, sortis de la fenêtre de recherche mais encore suivis
+    for appid, g in store.items():
+        if appid not in rows and days_since(g.get("releaseDate")) <= cfg["suivi_jours"]:
+            todo.append((appid, g["title"], None, None))
+    STATUS["candidates"] = len(todo)
+    print(f"  {len(todo)} candidats")
 
-    for appid, c in limited(cand.items()):
-        rv = reviews(appid)
-        if not rv:
-            continue
-        pos, neg = rv
+    for appid, title, est, row in limited(todo):
+        old = store.get(appid)
+        age = days_since((old or {}).get("releaseDate") or (row["date"].isoformat() if row and row["date"] else None))
+        exact = (old is None or age <= cfg["suivi_quotidien_jours"] or row is None or row["pct"] is None
+                 or days_since(old.get("checked")) >= cfg["suivi_hebdo_jours"])
+        if exact:
+            rv = reviews(appid)
+            if not rv:
+                continue
+            pos, neg = rv
+        else:
+            pos = round(row["pct"] * row["n"] / 100)
+            neg = row["n"] - pos
         rating = steamdb_rating(pos, neg)
-        known = appid in store
-        if known or (rating and rating >= cfg["note_steamdb_min"] and pos + neg >= cfg["avis_min"]):
-            store[appid] = build_entry(appid, c["title"], pos, neg, store.get(appid))
-            STATUS["new_games_updated" if known else "new_games_added"] += 1
-            print(f"  {'~' if known else '+'} {c['title']}: {rating} ({pos + neg} avis)")
+        if old is None:
+            if not rating or rating < seuil or pos + neg < cfg["avis_min"]:
+                continue
+            e = {"appid": appid, "title": title, "platform": "PC", "source": "steam", "firstSeen": TODAY.isoformat()}
+            set_rating(e, pos, neg, exact)
+            enrich(e, appid)
+            store[appid] = e
+            STATUS["new_games_added"] += 1
+            print(f"  + {title}: {rating} ({pos + neg} avis)")
+        else:
+            set_rating(old, pos, neg, exact)
+            old.setdefault("firstSeen", old.get("releaseDate") or TODAY.isoformat())
+            if not old.get("enriched"):
+                enrich(old, appid)
+            STATUS["new_games_updated" if exact else "estimated_only"] += 1
 
     games = sorted(store.values(), key=lambda g: g.get("releaseDate") or "", reverse=True)
-    save("steam_games.json", {"updated": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%MZ"), "games": games})
+    save("steam_games.json", {"updated": now_iso(), "games": games})
 
+
+# ---------- étape 2 : jeux du sheet et jeux notés ----------
 
 def link_titles(titles, links, overrides, budget):
     """Relie des titres à leur appid Steam (recherche du store), sans accepter suites ni démos."""
@@ -339,8 +423,8 @@ def link_titles(titles, links, overrides, budget):
 
 
 def refresh_links(links, reference, with_dates=False):
-    """Rafraîchit la note SteamDB de tous les liens sûrs (une fois par semaine).
-    reference = notes SteamDB relevées à la main, seulement pour mesurer l'écart (rien n'est protégé)."""
+    """Rafraîchit la note SteamDB des liens sûrs (tous les N jours).
+    reference = anciens relevés SteamDB du sheet, seulement pour mesurer l'écart (rien n'est protégé)."""
     cfg = CONFIG["jeux_du_sheet"]
     stale = (TODAY - dt.timedelta(days=cfg["rafraichir_tous_les_jours"])).isoformat()
     todo = [(t, l) for t, l in links.items()
@@ -350,9 +434,7 @@ def refresh_links(links, reference, with_dates=False):
         rv = reviews(l["appid"])
         if not rv:
             continue
-        l["positive"], l["negative"] = rv
-        l["steamdb"], l["steamdbN"] = steamdb_rating(*rv), sum(rv)
-        l["checked"] = TODAY.isoformat()
+        set_rating(l, *rv)
         STATUS["sheet_refreshed"] += 1
         if with_dates and not l.get("year"):
             rd = parse_date(((details(l["appid"]) or {}).get("release_date") or {}).get("date"))
@@ -385,7 +467,6 @@ def update_sheet_games():
         STATUS["sheet_doubtful"] += c == "doute"
     save("sheet_steam.json", links)
 
-    # Données publiques des jeux que Gaylor a notés : base pour construire et valider le futur score
     plinks = load("played_steam.json", {})
     print("Jeux notés…")
     link_titles([p["title"] for p in played], plinks, overrides, cfg["recherches_par_jour"])
@@ -395,20 +476,92 @@ def update_sheet_games():
     save("played_steam.json", plinks)
 
 
+# ---------- étape 3 : catalogue complet (bons jeux plus anciens) ----------
+
+def catalogue_keep(pos, neg, cfg):
+    tot = pos + neg
+    if tot < cfg["avis_min"]:
+        return False
+    return pos / tot >= cfg["ratio_min"] or (steamdb_rating(pos, neg) or 0) >= cfg["note_steamdb_min"]
+
+
+def update_catalogue():
+    cfg = CONFIG["catalogue"]
+    state = load("catalogue_state.json", {"page": 0, "tours": 0})
+    cat = {g["appid"]: g for g in load("catalogue_games.json", {"games": []})["games"]}
+    ailleurs = {g["appid"] for g in load("steam_games.json", {"games": []})["games"]}
+    ailleurs |= {l["appid"] for f in ("sheet_steam.json", "played_steam.json")
+                 for l in load(f, {}).values() if l.get("appid")}
+    print(f"Catalogue SteamSpy à partir de la page {state['page']}…")
+    todo, sans_avis = [], 0
+    for _ in range(cfg["pages_par_jour"]):
+        if elapsed_min() > cfg["minutes_max"]:
+            break
+        d = get("https://steamspy.com/api.php", {"request": "all", "page": state["page"]}, host_delay=61)
+        source("steamspy_all", d is not None)
+        if d is None:
+            STATUS["problems"].append(f"SteamSpy n'a pas répondu (page {state['page']}).")
+            break
+        if not d:  # page vide : tour du catalogue terminé, on recommence
+            state["page"], state["tours"] = 0, state.get("tours", 0) + 1
+            break
+        STATUS["catalogue_pages"] += 1
+        for k, e in d.items():
+            pos, neg = e.get("positive"), e.get("negative")
+            if pos is None or neg is None:
+                sans_avis += 1
+                continue
+            appid = int(e.get("appid") or k)
+            if appid in cat:
+                set_rating(cat[appid], int(pos), int(neg), exact=False)
+                continue
+            if appid not in ailleurs and catalogue_keep(int(pos), int(neg), cfg):
+                todo.append((appid, e))
+        state["page"] += 1
+    if sans_avis and not todo and STATUS["catalogue_pages"]:
+        STATUS["problems"].append("SteamSpy ne fournit plus les avis positifs/négatifs dans le catalogue.")
+
+    todo.sort(key=lambda x: -(int(x[1].get("positive", 0)) + int(x[1].get("negative", 0))))
+    for appid, e in limited(todo)[:cfg["nouveaux_par_jour"]]:
+        if elapsed_min() > cfg["minutes_max"]:
+            break
+        g = {"appid": appid, "title": e.get("name") or str(appid), "platform": "PC", "source": "catalogue",
+             "firstSeen": TODAY.isoformat()}
+        set_rating(g, int(e["positive"]), int(e["negative"]), exact=False)
+        info = enrich(g, appid)
+        if info and info.get("type") not in (None, "game"):
+            continue  # DLC, logiciel, bande-son…
+        cat[appid] = g
+        STATUS["catalogue_added"] += 1
+        print(f"  + {g['title']} ({g.get('year')}): {g['steamdb']} ({g['steamdbN']} avis)")
+    STATUS["catalogue_games"] = len(cat)
+    STATUS["catalogue_next_page"] = state["page"]
+    games = sorted(cat.values(), key=lambda g: -(g.get("steamdbN") or 0))
+    save("catalogue_games.json", {"updated": now_iso(), "games": games})
+    save("catalogue_state.json", state)
+
+
 # ---------- bilan ----------
 
-def finish(t0):
-    STATUS["finished"] = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%MZ")
-    STATUS["duration_min"] = round((time.time() - t0) / 60, 1)
+def now_iso():
+    return dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%MZ")
+
+
+def finish():
+    STATUS["finished"] = now_iso()
+    STATUS["duration_min"] = round(elapsed_min(), 1)
     tried = STATUS["reviews_ok"] + STATUS["reviews_failed"]
     if tried and STATUS["reviews_failed"] / tried > 0.3:
         STATUS["problems"].append(f"{STATUS['reviews_failed']} appels d'avis sur {tried} ont échoué.")
     if tried and not STATUS["reviews_ok"]:
         STATUS["problems"].append("Aucun avis Steam récupéré : l'API a peut-être changé.")
+    cal = STATUS.get("calibration")
+    if cal and cal["ecart_absolu_moyen"] > CONFIG.get("calibration_alerte", 1.5):
+        STATUS["problems"].append(f"Écart moyen de {cal['ecart_absolu_moyen']} pt avec les anciens relevés SteamDB.")
     STATUS["ok"] = not STATUS["problems"]
     save("robot_status.json", STATUS)
     lines = [f"## Robot Steam — {'OK' if STATUS['ok'] else 'PROBLÈME'}", ""]
-    lines += [f"- {k} : {v}" for k, v in STATUS.items() if k not in ("problems",)]
+    lines += [f"- {k} : {v}" for k, v in STATUS.items() if k != "problems"]
     lines += [f"- **{p}**" for p in STATUS["problems"]]
     text = "\n".join(lines)
     print(text)
@@ -423,22 +576,28 @@ def main(argv=None):
     p.add_argument("--dry-run", action="store_true", help="n'écrit rien dans data/")
     p.add_argument("--limit", type=int, help="nombre maximum de jeux par étape")
     p.add_argument("--appid", type=int, help="teste un seul jeu et affiche le résultat")
-    p.add_argument("--only", choices=["nouveautes", "sheet"], help="une seule étape")
+    p.add_argument("--only", choices=["nouveautes", "sheet", "catalogue"], help="une seule étape")
     a = p.parse_args(argv)
     ARGS.dry_run, ARGS.limit = a.dry_run, a.limit
     STATUS["dry_run"] = a.dry_run
-    STATUS["started"] = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%MZ")
-    t0 = time.time()
+    STATUS["started"] = now_iso()
     if a.appid:
         rv = reviews(a.appid)
-        e = build_entry(a.appid, str(a.appid), *rv) if rv else None
+        e = {"appid": a.appid}
+        if rv:
+            set_rating(e, *rv)
+        enrich(e, a.appid)
         print(json.dumps(e, ensure_ascii=False, indent=1))
-        return 0 if e else 1
-    if a.only in (None, "nouveautes"):
-        update_new_releases()
-    if a.only in (None, "sheet"):
-        update_sheet_games()
-    return finish(t0)
+        return 0 if rv else 1
+    steps = {"nouveautes": update_new_releases, "sheet": update_sheet_games, "catalogue": update_catalogue}
+    for name, fn in steps.items():
+        if a.only in (None, name):
+            try:
+                fn()
+            except Exception as ex:  # une étape qui plante n'empêche pas les autres
+                STATUS["problems"].append(f"Étape {name} : {type(ex).__name__}: {ex}")
+                print(f"  !! étape {name} : {ex}")
+    return finish()
 
 
 if __name__ == "__main__":

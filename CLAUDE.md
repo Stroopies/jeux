@@ -10,13 +10,14 @@ Appli perso de suggestions de jeux pour Gaylor (et peut-être quelques proches).
 | `index.html`, `style.css` | page et thème (sombre, « mine » : roche, cuivre, pépite) |
 | `app.js` | données, état utilisateur (localStorage `pioche.v1`), rendu des 3 onglets, actions |
 | `scoring.js` | score v2 (PUR, aucun DOM) : qualité par tranche d'avis + ressemblance, plafond par genre |
-| `data/*.json` | rempli par le robot (`steam_games`, `sheet_steam`, `played_steam`, `robot_status`) ou importé du sheet (`sheet_games`, `played`, `upcoming`) ; `taxo.json` = genres + filtre adulte |
+| `data/*.json` | rempli par le robot (`steam_games` = sorties 60 j, `catalogue_games` + `catalogue_state` = bons jeux plus anciens via SteamSpy, `sheet_steam`, `played_steam`, `robot_status`) ou importé du sheet (`sheet_games`, `played`, `upcoming`) ; `taxo.json` = genres + filtre adulte |
 | `scripts/fetch_steam.py` | robot ; `config.json` = ses seuils ; `data/appid_overrides.json` = corrections manuelles |
 | `tests/` | `test_robot.py` (pytest, fixtures) ; `js/*.test.js` (node --test) |
 
 ## Commandes
 - Tests JS : `node --test tests/js/*.test.js` (< 1 s, hors ligne)
 - Tests robot : `python -m pytest -q` (hors ligne, fixtures)
+- Le robot se relance tout seul quand `scripts/fetch_steam.py` ou `config.json` changent (push sur main).
 - Robot en essai : `python scripts/fetch_steam.py --limit 5 --dry-run` (l'espace de travail de Claude n'a pas accès à Steam : on teste sur fixtures)
 - Aperçu : `python3 -m http.server 8000` + captures Playwright 390 px et 1280 px, seulement si une vue a changé
 - Bilan du robot : `git fetch -q origin main && git merge -q --ff-only origin/main && python3 -c "import json;print(json.load(open('data/robot_status.json')))"`

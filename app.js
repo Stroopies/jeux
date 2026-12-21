@@ -42,11 +42,12 @@ async function charger(path, defaut) {
 // ---------- données ----------
 async function init() {
   S.etat = chargerEtat();
-  const [sheet, links, steam, played, pSteam, up, status, taxo] = await Promise.all([
+  const [sheet, links, steam, played, pSteam, up, status, taxo, cat] = await Promise.all([
     charger("data/sheet_games.json", { games: [] }), charger("data/sheet_steam.json", {}),
     charger("data/steam_games.json", { games: [] }), charger("data/played.json", { played: [] }),
     charger("data/played_steam.json", {}), charger("data/upcoming.json", { upcoming: [] }),
     charger("data/robot_status.json", null), charger("data/taxo.json", null),
+    charger("data/catalogue_games.json", { games: [] }),
   ]);
   if (taxo) S.taxo = taxo;
   S.status = status; S.upcoming = up.upcoming || [];
@@ -67,6 +68,11 @@ async function init() {
     const deja = S.parId.get(g.id) || S.jeux.find(x => norm(x.title) === norm(g.title));
     if (deja) { deja.recent = true; continue; }
     ajouter(g);
+  }
+  // Catalogue complet : bons jeux plus anciens trouvés par le robot
+  for (const c of cat.games) {
+    const g = { ...c, tags: Scoring.normTags(c.tags), id: idDe(c.title, c.appid) };
+    if (!S.parId.has(g.id) && !S.jeux.some(x => x.appid === g.appid)) ajouter(g);
   }
   // Jeux notés (base du sheet) : identifiés par leur appid quand le robot l'a trouvé
   for (const p of played.played) {
@@ -118,11 +124,12 @@ function notesActuelles() {
 // ---------- filtres ----------
 const tete = g => g.tags.slice(0, 8);
 const estAdulte = g => tete(g).some(t => S.taxo.adulte.tags.includes(t));
-const estCoop = g => g.tags.some(t => /co-op|coop/.test(t));
+const estCoop = g => g.coop || g.tags.some(t => /co-op|coop/.test(t));
 const genreDe = x => { for (const t of x.g.tags) if (S.taxo.genres[t]) return S.taxo.genres[t]; return null; };
 const exclus = () => Scoring.normTags(S.etat.reglages.exclus || "");
 const estExclu = g => { const ex = exclus(); return ex.length && tete(g).some(t => ex.includes(t)); };
-const duree = g => g.hltb || null;
+const duree = g => g.hltb || g.dureeMed || null;
+const dureeTxt = g => g.hltb ? fmt(g.hltb) + " h" : g.dureeMed ? "~" + fmt(g.dureeMed) + " h joué" : "";
 
 function calculer() {
   const notes = notesActuelles();
@@ -154,7 +161,7 @@ function carte(x, rang) {
     <div class="thumb">${img ? `<img loading="lazy" src="${esc(img)}" alt="" onerror="this.remove()">` : ""}<div class="ph">${esc(g.title[0] || "?")}</div></div>
     <div class="body">
       <div class="title">${esc(g.title)}${S.nouveauxIds.has(g.id) ? ' <span class="badge">nouveau</span>' : ""}${estAdulte(g) ? ' <span class="badge gray">18+</span>' : ""}${st && st !== "fini" ? ` <span class="badge st">${STATUTS[st]}</span>` : ""}</div>
-      <div class="sub">${esc([g.platform, g.year, duree(g) ? fmt(duree(g)) + " h" : "", note, avis].filter(Boolean).join(" · "))} · <span class="noto">${Scoring.notoriete(g)}</span></div>
+      <div class="sub">${esc([g.platform, g.year, dureeTxt(g), note, avis].filter(Boolean).join(" · "))} · <span class="noto">${Scoring.notoriete(g)}</span></div>
       <div class="why">${pourquoi(x)}</div>
       <details><summary>Détail</summary>
         <div class="detail">
@@ -219,6 +226,7 @@ function renderRobot() {
   if (!st) { el.textContent = "Le robot n'a pas encore écrit de bilan."; return; }
   const h = Math.round((Date.now() - Date.parse(st.finished)) / 36e5), bad = !st.ok || h > 36;
   el.innerHTML = `<span class="dot ${bad ? "bad" : "good"}"></span> Robot : il y a ${h} h · +${st.new_games_added} sorties, ${st.sheet_refreshed} notes rafraîchies`
+    + (st.catalogue_games ? ` · catalogue : ${fmtInt(st.catalogue_games)} bons jeux plus anciens (+${st.catalogue_added})` : "")
     + (st.problems && st.problems.length ? ` · <b>${st.problems.map(esc).join(" ; ")}</b>` : "");
 }
 

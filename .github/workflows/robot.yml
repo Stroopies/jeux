@@ -3,6 +3,9 @@ name: Robot Steam
 on:
   schedule:
     - cron: "17 4 * * *"   # tous les jours vers 5h17 (heure de Paris en hiver)
+  push:                      # se relance tout seul quand le code du robot change
+    branches: [main]
+    paths: ["scripts/fetch_steam.py", "config.json"]
   workflow_dispatch:         # bouton "Run workflow" pour le lancer à la main
     inputs:
       limit:
@@ -27,7 +30,7 @@ env:
 jobs:
   collecte:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 70
     steps:
       - uses: actions/checkout@v5
         with:

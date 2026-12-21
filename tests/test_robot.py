@@ -65,7 +65,7 @@ def test_match_doubtful_prefix():
 def test_status_fails_when_nothing_fetched(tmp_path, monkeypatch):
     monkeypatch.setattr(f, "DATA", tmp_path)
     f.STATUS.update(reviews_ok=0, reviews_failed=5, problems=[])
-    assert f.finish(0) == 1
+    assert f.finish() == 1
     assert json.loads((tmp_path / "robot_status.json").read_text())["ok"] is False
 
 
@@ -84,3 +84,50 @@ def test_link_titles_and_refresh(monkeypatch):
     diffs = f.refresh_links(links, {"Celeste": 95.0}, with_dates=True)
     assert links["Celeste"]["steamdb"] == 95.88 and links["Celeste"]["year"] == 2018
     assert round(diffs[0], 2) == 0.88
+
+
+def test_estimation_depuis_la_recherche():
+    assert f.estimate(92, 1234) == f.steamdb_rating(1135, 99)
+    assert f.estimate(None, 10) is None and f.estimate(90, 0) is None
+
+
+def test_drapeaux_coop():
+    flags = f.coop_flags(fixture("appdetails_coop.json"))
+    assert flags["coop"] and flags["coopOnline"] and flags["coopLocal"] and flags["remotePlay"]
+    assert not f.coop_flags({"categories": [{"description": "Single-player"}]})["coop"]
+
+
+def test_catalogue(monkeypatch, tmp_path):
+    monkeypatch.setattr(f, "DATA", tmp_path)
+    pages = [fixture("steamspy_all.json"), {}]
+
+    def fake_get(url, params=None, **k):
+        return pages.pop(0) if params and params.get("request") == "all" else None
+    monkeypatch.setattr(f, "get", fake_get)
+
+    def fake_enrich(e, appid):
+        e["tags"] = ["indie"]
+        return {"type": "dlc" if appid == 50 else "game"}
+    monkeypatch.setattr(f, "enrich", fake_enrich)
+    f.STATUS.update(problems=[], catalogue_added=0, catalogue_pages=0)
+    f.update_catalogue()
+    cat = json.loads((tmp_path / "catalogue_games.json").read_text())["games"]
+    assert {g["appid"] for g in cat} == {10, 20}            # moyen, trop peu d'avis et DLC écartés
+    state = json.loads((tmp_path / "catalogue_state.json").read_text())
+    assert state == {"page": 0, "tours": 1}                  # page vide : le tour recommence
+
+
+def test_nouveautes_estimation_sans_appel(monkeypatch, tmp_path):
+    import datetime as dt
+    monkeypatch.setattr(f, "DATA", tmp_path)
+    vieux = (f.TODAY - dt.timedelta(days=30)).isoformat()
+    (tmp_path / "steam_games.json").write_text(json.dumps({"games": [
+        {"appid": 123, "title": "Muri & Co", "releaseDate": vieux, "checked": f.TODAY.isoformat(), "enriched": "x", "tags": ["a"]}]}))
+    row = {"appid": 123, "title": "Muri & Co", "date": f.TODAY - dt.timedelta(days=30), "pct": 92, "n": 1234}
+    monkeypatch.setattr(f, "recent_releases", lambda d, p: [row])
+    appels = []
+    monkeypatch.setattr(f, "reviews", lambda a: appels.append(a) or (1, 1))
+    f.STATUS.update(search_pages=1, problems=[], estimated_only=0)
+    f.update_new_releases()
+    g = json.loads((tmp_path / "steam_games.json").read_text())["games"][0]
+    assert appels == [] and g["estime"] and g["steamdbN"] == 1234  # vérifié hier : estimation, pas d'appel

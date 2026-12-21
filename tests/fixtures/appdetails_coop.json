@@ -1,0 +1,4 @@
+{"type": "game", "release_date": {"date": "12 Mar, 2019"}, "header_image": "https://x/h.jpg",
+ "genres": [{"description": "Adventure"}],
+ "categories": [{"id": 2, "description": "Single-player"}, {"id": 38, "description": "Online Co-op"}, {"id": 39, "description": "Shared/Split Screen Co-op"}, {"id": 44, "description": "Remote Play Together"}],
+ "metacritic": {"score": 88}}
