@@ -1,10 +1,88 @@
 {
- "_aide": "Titre exact du sheet -> appid Steam (nombre), ou null si le jeu n'est pas sur Steam. Prioritaire sur la recherche automatique.",
+ "_aide": "Titre exact du sheet -> appid Steam (nombre), null si le jeu n'est pas sur Steam, ou {appid, nom} pour corriger aussi le nom affiché. Prioritaire sur la recherche automatique.",
  "Life is Strange": 319630,
  "Batman: Arkham Asylum": 35140,
  "Divinity: Original Sin II": 435150,
  "Ni no Kuni II: Revenant Kingdom": 589360,
  "Horizon Zero Dawn: Complete Edition": 1151640,
  "Horizon Forbidden West: Complete Edition": 2420110,
- "South Park: The Stick of Truth": 213670
+ "South Park: The Stick of Truth": 213670,
+ "Minecraft": null,
+ "Football Manager 2024": 2252570,
+ "The Elder Scrolls V: Skyrim": 72850,
+ "NUTMEG!": 3590560,
+ "Probably Stolen": {
+  "appid": 4348910,
+  "nom": "Probably Stolen - Cyberpunk Shopkeeper Sim"
+ },
+ "The Witcher 3": {
+  "appid": 292030,
+  "nom": "The Witcher 3: Wild Hunt"
+ },
+ "Disco Elysium": {
+  "appid": 632470,
+  "nom": "Disco Elysium - The Final Cut"
+ },
+ "Spiritfarer": 972660,
+ "TOEM": {
+  "appid": 1307580,
+  "nom": "TOEM: A Photo Adventure"
+ },
+ "Symphony Of War": {
+  "appid": 1488200,
+  "nom": "Symphony of War: The Nephilim Saga"
+ },
+ "The Outer Worlds": 578650,
+ "Sea of Stars": 1244090,
+ "Bandle Tale": {
+  "appid": 1759380,
+  "nom": "Bandle Tale: A League of Legends Story"
+ },
+ "Slay the Princess": {
+  "appid": 1989270,
+  "nom": "Slay the Princess — The Pristine Cut"
+ },
+ "BioShock": 7670,
+ "Assassin's Creed II": 33230,
+ "Kingdom Come Delivrance 2": {
+  "appid": 1771300,
+  "nom": "Kingdom Come: Deliverance II"
+ },
+ "Total War: Warhammer 3": {
+  "appid": 1142710,
+  "nom": "Total War: WARHAMMER III"
+ },
+ "Slots and Daggers": {
+  "appid": 3631290,
+  "nom": "Slots & Daggers"
+ },
+ "Wargrove 2": {
+  "appid": 1346020,
+  "nom": "Wargroove 2"
+ },
+ "Zelda Echoes of Wisdom": {
+  "appid": null,
+  "nom": "The Legend of Zelda: Echoes of Wisdom"
+ },
+ "Xenoblade Chronicles X": null,
+ "Pokémon Scarlet & Violet": {
+  "appid": null,
+  "nom": "Pokémon Scarlet and Violet"
+ },
+ "Pokémon Sword and Shield": null,
+ "Xenoblade Chronicles: Definitive Edition": null,
+ "League of Legends": null,
+ "Xenoblade Chronicles 2": null,
+ "Unicorn Overlord": null,
+ "The Legend of Zelda: Tears of the Kingdom": null,
+ "Animal Crossing: New Horizons": null,
+ "Kirby and the Forgotten Land": null,
+ "The Legend of Zelda: Breath of the Wild": null,
+ "Super Mario Bros. Wonder": null,
+ "Fire Emblem: Three Houses": null,
+ "Xenoblade Chronicles 3": null,
+ "The Legend of Zelda: Link's Awakening": null,
+ "Donkey Kong Bananza": null,
+ "Warcraft III": null,
+ "Genshin Impact": null
 }

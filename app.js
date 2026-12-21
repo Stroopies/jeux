@@ -13,7 +13,7 @@ const fmtInt = n => n == null ? "–" : Number(n).toLocaleString("fr-FR");
 const idDe = (title, appid) => appid ? "s" + appid : "t:" + norm(title);
 
 const S = {
-  jeux: [], parId: new Map(), finisBase: new Map(), upcoming: [], status: null, taxo: { genres: {}, adulte: { tags: [], rang_max: 8 } },
+  jeux: [], parId: new Map(), finisBase: new Map(), alias: new Map(), upcoming: [], status: null, taxo: { genres: {}, adulte: { tags: [], rang_max: 8 } },
   plat: "Tous", limite: PAS, nouveauxIds: new Set(), res: [], etat: null,
 };
 
@@ -41,7 +41,7 @@ async function chargerNuage() {
   const m = await import("./nuage.js");
   await m.init({
     lire: () => S.etat,
-    ecrire: e => { S.etat.jeux = e.jeux; S.etat.reglages = { ...S.etat.reglages, ...e.reglages }; sauverLocal(); appliquerReglages(); rendre(); },
+    ecrire: e => { S.etat.jeux = e.jeux; suivreAlias(); S.etat.reglages = { ...S.etat.reglages, ...e.reglages }; sauverLocal(); appliquerReglages(); rendre(); },
     etat: majNuage,
   });
   S.nuage = m;
@@ -60,6 +60,15 @@ function migrerAncien() {
     S.etat.jeux[id] = e.deleted ? { t: e.title, supprime: true } : { t: e.title, statut: "fini", note: e.note, tags: e.tags, maj: Date.now() };
   }
   S.etat.migre = true; sauver();
+}
+
+// Un titre corrigé change l'identifiant du jeu : les modifications enregistrées sous l'ancien suivent (la plus récente gagne)
+function suivreAlias() {
+  for (const [vieux, id] of S.alias) {
+    const e = S.etat.jeux[vieux]; if (!e) continue;
+    if (!S.etat.jeux[id] || (e.maj || 0) > (S.etat.jeux[id].maj || 0)) S.etat.jeux[id] = e;
+    delete S.etat.jeux[vieux];
+  }
 }
 
 async function charger(path, defaut) {
@@ -103,11 +112,13 @@ async function init() {
   }
   // Jeux notés (base du sheet) : identifiés par leur appid quand le robot l'a trouvé
   for (const p of played.played) {
-    const l = pSteam[p.title], appid = sur(l) ? l.appid : null;
-    const id = appid ? "s" + appid : (S.jeux.find(x => norm(x.title) === norm(p.title)) || {}).id || idDe(p.title);
-    S.finisBase.set(id, { id, title: p.title, note: p.note, tags: Scoring.normTags(p.tags), appid });
+    const l = pSteam[p.title], appid = sur(l) ? l.appid : null, titre = (l && l.nom) || p.title;
+    const id = appid ? "s" + appid : (S.jeux.find(x => norm(x.title) === norm(titre)) || {}).id || idDe(titre);
+    if (idDe(p.title) !== id) S.alias.set(idDe(p.title), id);   // ancien identifiant, d'avant la correction du nom
+    S.finisBase.set(id, { id, title: titre, court: p.title, note: p.note, tags: Scoring.normTags(p.tags), appid });
   }
   migrerAncien();
+  suivreAlias();
 
   // « Nouveau depuis ta dernière visite »
   const vus = S.etat.vus ? new Set(S.etat.vus) : null;
@@ -128,6 +139,16 @@ function trouver(title) {
   const n = norm(title);
   return S.jeux.find(g => norm(g.title) === n) || null;
 }
+// Même jeu sous une autre édition (Remastered, Definitive…) : sert à ne pas suggérer un jeu déjà fini
+const sansEdition = t => norm(String(t || "").replace(/[™®©]/g, "").replace(/\b(the final cut|the pristine cut|spacer'?s choice|game of the year|goty|legendary|special|definitive|complete|deluxe|ultimate|enhanced|anniversary|remastered|director'?s cut|edition)\b/gi, " "));
+// Jeux connus dont le nom complet contient les mots tapés (nom raccourci), les plus connus d'abord
+function proches(nom) {
+  const mots = String(nom).normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+  if (mots.join("").length < 3) return [];
+  const tous = new Map([...S.jeux.map(g => [g.id, g]), ...S.finisBase]);
+  return [...tous.values()].filter(g => { const t = " " + g.title.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " "); return mots.every(m => t.includes(" " + m)); })
+    .sort((a, b) => (b.steamdbN || 0) - (a.steamdbN || 0)).slice(0, 5);
+}
 
 // Statut effectif d'un jeu : base du sheet (fini + note) puis modifications locales
 function infoDe(id) {
@@ -145,7 +166,7 @@ function notesActuelles() {
     if (!i || !NOTABLES.includes(i.statut) || typeof i.note !== "number") continue;
     const g = S.parId.get(id), b = S.finisBase.get(id);
     const tags = (b && b.tags.length ? b.tags : null) || (g && g.tags) || Scoring.normTags(i.tags);
-    out.push({ id, title: i.t || (b && b.title) || (g && g.title), note: i.note, statut: i.statut, tags });
+    out.push({ id, title: (b && b.title) || (g && g.title) || i.t, note: i.note, statut: i.statut, tags });
   }
   return out;
 }
@@ -162,7 +183,8 @@ const dureeTxt = g => g.hltb ? fmt(g.hltb) + " h" : g.dureeMed ? "~" + fmt(g.dur
 
 function calculer() {
   const notes = notesActuelles();
-  const pool = S.jeux.filter(g => { const i = infoDe(g.id); return !i || i.statut !== "fini"; });
+  const finis = new Set(notes.filter(n => n.statut === "fini").map(n => sansEdition(n.title)));
+  const pool = S.jeux.filter(g => { const i = infoDe(g.id); return i ? i.statut !== "fini" : !finis.has(sansEdition(g.title)); });
   S.res = Scoring.classer(pool, notes);
   S.parRes = new Map(S.res.map(x => [x.g.id, x]));
   S.nbNotes = notes.length;
@@ -261,7 +283,7 @@ function renderRobot() {
 
 function ligne(id, extra = "") {
   const i = infoDe(id), g = S.parId.get(id), b = S.finisBase.get(id);
-  const titre = (g && g.title) || (i && i.t) || (b && b.title);
+  const titre = (g && g.title) || (b && b.title) || (i && i.t);
   return `<li class="lrow" data-id="${esc(id)}"><span>${esc(titre)}</span><span class="lacts">${extra}</span></li>`;
 }
 
@@ -298,7 +320,7 @@ $("#toast").addEventListener("click", e => {
   if (e.target.id === "undo" && annuler) { annuler(); annuler = null; $("#toast").classList.remove("on"); }
 });
 
-function titreDe(id) { const g = S.parId.get(id), i = infoDe(id), b = S.finisBase.get(id); return (g && g.title) || (i && i.t) || (b && b.title) || id; }
+function titreDe(id) { const g = S.parId.get(id), i = infoDe(id), b = S.finisBase.get(id); return (g && g.title) || (b && b.title) || (i && i.t) || id; }
 
 function changer(id, maj, msg) {
   const avant = S.etat.jeux[id] ? { ...S.etat.jeux[id] } : undefined;
@@ -430,16 +452,35 @@ $("#cloudBtn").addEventListener("click", async () => {
 $("#searchFinis").addEventListener("input", renderPile);
 $("#more").addEventListener("click", () => { S.limite += PAS; rendre(); });
 
-$("#addGame").addEventListener("click", () => { $("#addForm").reset(); $("#addDlg").showModal(); });
+$("#addGame").addEventListener("click", () => { $("#addForm").reset(); choixAjout = null; forcerAjout = false; $("#addProches").innerHTML = ""; $("#addDlg").showModal(); });
+// Un nom inconnu n'est pas ajouté tel quel : on propose les jeux qui y ressemblent, ou de confirmer le nom exact
+let choixAjout = null, forcerAjout = false;
+$("#addName").addEventListener("input", () => { choixAjout = null; forcerAjout = false; $("#addProches").innerHTML = ""; });
+$("#addProches").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.id) { choixAjout = b.dataset.id; $("#addName").value = titreDe(choixAjout); } else forcerAjout = true;
+  $$("#addProches button").forEach(x => x.classList.toggle("on", x === b));
+});
+const baseNommee = nom => [...S.finisBase.values()].find(p => norm(p.title) === norm(nom) || norm(p.court) === norm(nom));
+$("#addForm").addEventListener("submit", e => {
+  if (e.submitter && e.submitter.value !== "ok") return;
+  const nom = $("#addName").value.trim();
+  if (choixAjout || forcerAjout || trouver(nom) || baseNommee(nom)) return;
+  e.preventDefault();
+  const l = proches(nom);
+  $("#addProches").innerHTML = `<p class="meta">${l.length ? "Quel jeu veux-tu dire ?" : "Pioche ne connaît pas ce nom. Vérifie qu'il est complet, sans faute."}</p><div class="puces">`
+    + l.map(g => `<button type="button" class="chip" data-id="${esc(g.id)}">${esc(g.title)}</button>`).join("")
+    + `<button type="button" class="chip">« ${esc(nom)} » est le nom exact</button></div>`;
+});
 $("#addDlg").addEventListener("close", () => {
   if ($("#addDlg").returnValue !== "ok") return;
   const nom = $("#addName").value.trim(); if (!nom) return;
-  const g = trouver(nom), base = [...S.finisBase.values()].find(p => norm(p.title) === norm(nom));
-  const id = g ? g.id : base ? base.id : idDe(nom);
+  const g = choixAjout ? S.parId.get(choixAjout) : trouver(nom), base = choixAjout ? S.finisBase.get(choixAjout) : baseNommee(nom);
+  const id = choixAjout || (g ? g.id : base ? base.id : idDe(nom));
   const statut = $("#addStatut").value, note = parseInt($("#addNote").value, 10);
-  const maj = { statut, t: g ? g.title : nom };
+  const maj = { statut, t: g ? g.title : base ? base.title : nom };
   if (["fini", "pause"].includes(statut) && !isNaN(note)) maj.note = note;
-  if (!g && $("#addTags").value.trim()) maj.tags = Scoring.normTags($("#addTags").value);
+  if (!g && !base && $("#addTags").value.trim()) maj.tags = Scoring.normTags($("#addTags").value);
   changer(id, maj, `${maj.t} ajouté (${STATUTS[statut]})`);
 });
 

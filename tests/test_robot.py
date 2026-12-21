@@ -145,3 +145,16 @@ def test_catalogue_page_illisible_non_bloquante(monkeypatch, tmp_path):
     f.update_catalogue()
     etat = json.loads((tmp_path / "catalogue_state.json").read_text())
     assert etat["page"] == 1 and etat["echecs"] == 0 and "sautée" in f.STATUS["warnings"][-1]
+
+
+def test_liens_manuels_nom_corrige_et_verifie(monkeypatch):
+    monkeypatch.setattr(f, "reviews", lambda appid: (0, 0) if appid == 4029400 else (95, 5))
+    monkeypatch.setattr(f, "details", lambda appid: {"name": {1346020: "Wargroove 2"}.get(appid, "Tout autre chose")})
+    f.STATUS.update(warnings=[])
+    links = {"BioShock": {"appid": 4029400, "name": "BioShock", "confidence": "sur", "year": 2028}}
+    f.link_titles(["Wargrove 2", "Celeste"], links, {"Wargrove 2": {"appid": 1346020, "nom": "Wargroove 2"}, "Celeste": 99}, 0)
+    assert links["Wargrove 2"]["nom"] == "Wargroove 2"
+    f.refresh_links(links, {}, with_dates=True)
+    assert links["Wargrove 2"]["name"] == "Wargroove 2"
+    assert links["BioShock"]["confidence"] == "doute"                       # homonyme sans avis
+    assert len(f.STATUS["warnings"]) == 2 and "Celeste" in "".join(f.STATUS["warnings"])

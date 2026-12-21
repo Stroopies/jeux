@@ -387,9 +387,12 @@ def link_titles(titles, links, overrides, budget):
     todo = []
     for t in titles:
         if t in overrides:
-            l = links.get(t) or {}
-            if l.get("confidence") != "manuel" or l.get("appid") != overrides[t]:
-                links[t] = {"appid": overrides[t], "name": None, "confidence": "manuel"}
+            l, o = links.get(t) or {}, overrides[t]
+            o = o if isinstance(o, dict) else {"appid": o}   # nombre, null, ou {appid, nom} pour corriger aussi le nom affiché
+            if l.get("confidence") != "manuel" or l.get("appid") != o["appid"] or l.get("nom") != o.get("nom"):
+                links[t] = {"appid": o["appid"], "name": None, "confidence": "manuel"}
+                if o.get("nom"):
+                    links[t]["nom"] = o["nom"]
             continue
         l = links.get(t)
         if l and l.get("confidence") in ("sur", "doute"):
@@ -424,13 +427,20 @@ def link_titles(titles, links, overrides, budget):
         print(f"  lien {t} -> {links[t]['name']} ({links[t]['confidence']})")
 
 
+def same_game(title, name):
+    """Un mot significatif en commun : garde-fou contre un appid saisi de travers."""
+    mots = lambda t: {m for m in re.split(r"[^a-z0-9]+", unicodedata.normalize("NFKD", t or "").encode("ascii", "ignore").decode().lower())
+                      if len(m) > 2 and m not in ("the", "and")}
+    return bool(mots(title) & mots(name)) or norm_title(title) == norm_title(name)
+
+
 def refresh_links(links, reference, with_dates=False):
     """Rafraîchit la note SteamDB des liens sûrs (tous les N jours).
     reference = anciens relevés SteamDB du sheet, seulement pour mesurer l'écart (rien n'est protégé)."""
     cfg = CONFIG["jeux_du_sheet"]
     stale = (TODAY - dt.timedelta(days=cfg["rafraichir_tous_les_jours"])).isoformat()
     todo = [(t, l) for t, l in links.items()
-            if l.get("appid") and l.get("confidence") in ("sur", "manuel") and (l.get("checked") or "") < stale]
+            if l.get("appid") and l.get("confidence") in ("sur", "manuel") and ((l.get("checked") or "") < stale or (l["confidence"] == "manuel" and not l.get("name")))]
     diffs = []
     for t, l in limited(todo)[:cfg["rafraichissements_par_jour"]]:
         rv = reviews(l["appid"])
@@ -438,8 +448,17 @@ def refresh_links(links, reference, with_dates=False):
             continue
         set_rating(l, *rv)
         STATUS["sheet_refreshed"] += 1
-        if with_dates and not l.get("year"):
-            rd = parse_date(((details(l["appid"]) or {}).get("release_date") or {}).get("date"))
+        if with_dates and l["confidence"] == "sur" and not sum(rv):   # noté par Gaylor mais aucun avis : homonyme pas encore sorti
+            l["confidence"] = "doute"
+            STATUS["warnings"].append(f"« {t} » relié à un jeu sans aucun avis ({l['appid']}) : lien à corriger.")
+        verifier = l["confidence"] == "manuel" and not l.get("name")
+        if verifier or (with_dates and not l.get("year")):
+            info = details(l["appid"]) or {}
+            if verifier and info.get("name"):
+                l["name"] = info["name"]
+                if not same_game(l.get("nom") or t, l["name"]):
+                    STATUS["warnings"].append(f"« {t} » relié à la main à « {l['name']} » ({l['appid']}) : à vérifier.")
+            rd = parse_date((info.get("release_date") or {}).get("date")) if with_dates else None
             if rd:
                 l["year"], l["month"] = rd.year, rd.month
         ref = reference.get(t)
