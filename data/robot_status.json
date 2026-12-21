@@ -1,27 +1,54 @@
 {
- "started": "2026-12-21T10:58Z",
- "finished": "2026-12-21T11:21Z",
- "ok": true,
+ "started": "2026-12-21T18:46Z",
+ "finished": "2026-12-21T19:17Z",
+ "ok": false,
  "dry_run": false,
- "search_pages": 40,
- "recent_releases": 4000,
- "candidates": 257,
- "new_games_added": 0,
- "new_games_updated": 183,
- "reviews_ok": 625,
+ "search_pages": 113,
+ "recent_releases": 11270,
+ "candidates": 669,
+ "new_games_added": 460,
+ "new_games_updated": 89,
+ "estimated_only": 94,
+ "reviews_ok": 575,
  "reviews_failed": 0,
  "sheet_linked": 331,
  "sheet_not_found": 2,
  "sheet_doubtful": 4,
- "sheet_refreshed": 368,
+ "sheet_refreshed": 0,
  "played_linked": 170,
  "played_with_rating": 169,
- "calibration": {
-  "jeux": 198,
-  "ecart_moyen": 0.23,
-  "ecart_absolu_moyen": 0.86
+ "catalogue_pages": 2,
+ "catalogue_next_page": 2,
+ "catalogue_games": 150,
+ "catalogue_added": 150,
+ "calibration": null,
+ "sources": {
+  "search": {
+   "ok": 113,
+   "echecs": 0
+  },
+  "reviews": {
+   "ok": 575,
+   "echecs": 0
+  },
+  "appdetails": {
+   "ok": 793,
+   "echecs": 0
+  },
+  "steamspy": {
+   "ok": 793,
+   "echecs": 0
+  },
+  "steamspy_all": {
+   "ok": 2,
+   "echecs": 1
+  }
  },
- "http_errors": {},
- "problems": [],
- "duration_min": 23.3
+ "http_errors": {
+  "steamspy.com 200": 1
+ },
+ "problems": [
+  "SteamSpy n'a pas répondu (page 2)."
+ ],
+ "duration_min": 30.2
 }
