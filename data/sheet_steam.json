@@ -2,132 +2,262 @@
  "Persona 5 Royal": {
   "appid": 1687950,
   "name": "Persona 5 Royal",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 140268,
+  "negative": 5367,
+  "steamdb": 95.02,
+  "steamdbN": 145635,
+  "checked": "2026-12-21"
  },
  "BioShock Infinite": {
   "appid": 8870,
   "name": "BioShock Infinite: Legacy Edition",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 137117,
+  "negative": 9770,
+  "steamdb": 92.14,
+  "steamdbN": 146887,
+  "checked": "2026-12-21"
  },
  "Undertale": {
   "appid": 391540,
   "name": "Undertale",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 339112,
+  "negative": 12242,
+  "steamdb": 95.52,
+  "steamdbN": 351354,
+  "checked": "2026-12-21"
  },
  "Okami HD": {
   "appid": 587620,
   "name": "Okami HD",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 10027,
+  "negative": 878,
+  "steamdb": 89.39,
+  "steamdbN": 10905,
+  "checked": "2026-12-21"
  },
  "Batman: Arkham City": {
   "appid": 200260,
   "name": "Batman: Arkham City - Game of the Year Edition",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 76996,
+  "negative": 3052,
+  "steamdb": 94.64,
+  "steamdbN": 80048,
+  "checked": "2026-12-21"
  },
  "Metal Gear Solid V: The Phantom Pain": {
   "appid": 287700,
   "name": "METAL GEAR SOLID V: THE PHANTOM PAIN",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 100420,
+  "negative": 8991,
+  "steamdb": 90.51,
+  "steamdbN": 109411,
+  "checked": "2026-12-21"
  },
  "Mark of the Ninja": {
   "appid": 214560,
   "name": "Mark of the Ninja",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 15398,
+  "negative": 472,
+  "steamdb": 94.47,
+  "steamdbN": 15870,
+  "checked": "2026-12-21"
  },
  "Dishonored": {
   "appid": 205100,
   "name": "Dishonored",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 87370,
+  "negative": 2101,
+  "steamdb": 96.11,
+  "steamdbN": 89471,
+  "checked": "2026-12-21"
  },
  "Into the Breach": {
   "appid": 590380,
   "name": "Into the Breach",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 21340,
+  "negative": 1330,
+  "steamdb": 91.98,
+  "steamdbN": 22670,
+  "checked": "2026-12-21"
  },
  "Brothers: A Tale of Two Sons": {
   "appid": 225080,
   "name": "Brothers - A Tale of Two Sons",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 38975,
+  "negative": 2322,
+  "steamdb": 92.57,
+  "steamdbN": 41297,
+  "checked": "2026-12-21"
  },
  "Dead Cells": {
   "appid": 588650,
   "name": "Dead Cells",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 180386,
+  "negative": 5569,
+  "steamdb": 95.79,
+  "steamdbN": 185955,
+  "checked": "2026-12-21"
  },
  "Psychonauts 2": {
   "appid": 607080,
   "name": "Psychonauts 2",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 14128,
+  "negative": 674,
+  "steamdb": 92.92,
+  "steamdbN": 14802,
+  "checked": "2026-12-21"
  },
  "Devil May Cry 5": {
   "appid": 601150,
   "name": "Devil May Cry 5",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 166594,
+  "negative": 6949,
+  "steamdb": 94.78,
+  "steamdbN": 173543,
+  "checked": "2026-12-21"
  },
  "LIMBO": {
   "appid": 48000,
   "name": "LIMBO",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 57870,
+  "negative": 4943,
+  "steamdb": 90.62,
+  "steamdbN": 62813,
+  "checked": "2026-12-21"
  },
  "Monster Hunter: World": {
   "appid": 582010,
   "name": "Monster Hunter: World",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 464327,
+  "negative": 58382,
+  "steamdb": 88.09,
+  "steamdbN": 522709,
+  "checked": "2026-12-21"
  },
  "Night in the Woods": {
   "appid": 481510,
   "name": "Night in the Woods",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 19582,
+  "negative": 1075,
+  "steamdb": 92.55,
+  "steamdbN": 20657,
+  "checked": "2026-12-21"
  },
  "Pentiment": {
   "appid": 1205520,
   "name": "Pentiment",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 9722,
+  "negative": 508,
+  "steamdb": 92.24,
+  "steamdbN": 10230,
+  "checked": "2026-12-21"
  },
  "Steins;Gate (Steam)": {
   "appid": 412830,
   "name": "STEINS;GATE",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 26943,
+  "negative": 808,
+  "steamdb": 94.92,
+  "steamdbN": 27751,
+  "checked": "2026-12-21"
  },
  "Crypt of the NecroDancer (Steam)": {
   "appid": 247080,
   "name": "Crypt of the NecroDancer",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 25428,
+  "negative": 1222,
+  "steamdb": 93.3,
+  "steamdbN": 26650,
+  "checked": "2026-12-21"
  },
  "Persona 4 Golden": {
   "appid": 1113000,
   "name": "Persona 4 Golden",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 86242,
+  "negative": 2620,
+  "steamdb": 95.53,
+  "steamdbN": 88862,
+  "checked": "2026-12-21"
  },
  "Dishonored 2": {
   "appid": 403640,
   "name": "Dishonored 2",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 60594,
+  "negative": 6924,
+  "steamdb": 88.35,
+  "steamdbN": 67518,
+  "checked": "2026-12-21"
  },
  "CrossCode": {
   "appid": 368340,
   "name": "CrossCode",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 17242,
+  "negative": 1451,
+  "steamdb": 90.05,
+  "steamdbN": 18693,
+  "checked": "2026-12-21"
  },
  "Bug Fables: The Everlasting Sapling": {
   "appid": 1082710,
   "name": "Bug Fables: The Everlasting Sapling",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 5978,
+  "negative": 186,
+  "steamdb": 93.59,
+  "steamdbN": 6164,
+  "checked": "2026-12-21"
  },
  "Yakuza 0": {
   "appid": 2988580,
   "name": "Yakuza 0 Director's Cut",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 2528,
+  "negative": 403,
+  "steamdb": 82.97,
+  "steamdbN": 2931,
+  "checked": "2026-12-21"
  },
  "Hotline Miami": {
   "appid": 219150,
   "name": "Hotline Miami",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 126737,
+  "negative": 4225,
+  "steamdb": 95.43,
+  "steamdbN": 130962,
+  "checked": "2026-12-21"
  },
  "Manifold Garden": {
   "appid": 473950,
   "name": "Manifold Garden",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 8331,
+  "negative": 420,
+  "steamdb": 92.26,
+  "steamdbN": 8751,
+  "checked": "2026-12-21"
  },
  "Shovel Knight": {
   "appid": 250760,
@@ -137,212 +267,422 @@
  "Metro Exodus": {
   "appid": 412020,
   "name": "Metro Exodus",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 125096,
+  "negative": 14059,
+  "steamdb": 88.77,
+  "steamdbN": 139155,
+  "checked": "2026-12-21"
  },
  "Death's Door": {
   "appid": 894020,
   "name": "Death's Door",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 22406,
+  "negative": 1727,
+  "steamdb": 90.79,
+  "steamdbN": 24133,
+  "checked": "2026-12-21"
  },
  "Ratchet & Clank: Rift Apart": {
   "appid": 1895880,
   "name": "Ratchet & Clank: Rift Apart",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 16950,
+  "negative": 1747,
+  "steamdb": 88.55,
+  "steamdbN": 18697,
+  "checked": "2026-12-21"
  },
  "Frostpunk": {
   "appid": 323190,
   "name": "Frostpunk",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 129459,
+  "negative": 10118,
+  "steamdb": 91.54,
+  "steamdbN": 139577,
+  "checked": "2026-12-21"
  },
  "Rakuen": {
   "appid": 559210,
   "name": "Rakuen",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 5713,
+  "negative": 232,
+  "steamdb": 92.73,
+  "steamdbN": 5945,
+  "checked": "2026-12-21"
  },
  "Hyper Light Drifter": {
   "appid": 257850,
   "name": "Hyper Light Drifter",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 18061,
+  "negative": 1381,
+  "steamdb": 90.7,
+  "steamdbN": 19442,
+  "checked": "2026-12-21"
  },
  "GRIS (Steam)": {
   "appid": 683320,
   "name": "GRIS",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 93651,
+  "negative": 3887,
+  "steamdb": 94.57,
+  "steamdbN": 97538,
+  "checked": "2026-12-21"
  },
  "Tales of Arise": {
   "appid": 740130,
   "name": "Tales of ARISE",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 31981,
+  "negative": 5022,
+  "steamdb": 84.89,
+  "steamdbN": 37003,
+  "checked": "2026-12-21"
  },
  "Unpacking": {
   "appid": 1135690,
   "name": "Unpacking",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 38705,
+  "negative": 2811,
+  "steamdb": 91.47,
+  "steamdbN": 41516,
+  "checked": "2026-12-21"
  },
  "Danganronpa 2: Goodbye Despair": {
   "appid": 413420,
   "name": "Danganronpa 2: Goodbye Despair",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 32550,
+  "negative": 1444,
+  "steamdb": 93.77,
+  "steamdbN": 33994,
+  "checked": "2026-12-21"
  },
  "Katana ZERO": {
   "appid": 460950,
   "name": "Katana ZERO",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 75234,
+  "negative": 1627,
+  "steamdb": 96.26,
+  "steamdbN": 76861,
+  "checked": "2026-12-21"
  },
  "Beacon Pines": {
   "appid": 1269640,
   "name": "Beacon Pines",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 4523,
+  "negative": 114,
+  "steamdb": 93.8,
+  "steamdbN": 4637,
+  "checked": "2026-12-21"
  },
  "The Great Ace Attorney Chronicles": {
   "appid": 1158850,
   "name": "The Great Ace Attorney Chronicles",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 9155,
+  "negative": 552,
+  "steamdb": 91.52,
+  "steamdbN": 9707,
+  "checked": "2026-12-21"
  },
  "Kena: Bridge of Spirits": {
   "appid": 1954200,
   "name": "Kena: Bridge of Spirits",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 16423,
+  "negative": 1437,
+  "steamdb": 89.75,
+  "steamdbN": 17860,
+  "checked": "2026-12-21"
  },
  "Danganronpa: Trigger Happy Havoc": {
   "appid": 413410,
   "name": "Danganronpa: Trigger Happy Havoc",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 39232,
+  "negative": 1668,
+  "steamdb": 94.04,
+  "steamdbN": 40900,
+  "checked": "2026-12-21"
  },
  "Pyre": {
   "appid": 462770,
   "name": "Pyre",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 8498,
+  "negative": 905,
+  "steamdb": 87.8,
+  "steamdbN": 9403,
+  "checked": "2026-12-21"
  },
  "Roadwarden": {
   "appid": 1155970,
   "name": "Roadwarden",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 5010,
+  "negative": 321,
+  "steamdb": 90.66,
+  "steamdbN": 5331,
+  "checked": "2026-12-21"
  },
  "Citizen Sleeper": {
   "appid": 1578650,
   "name": "Citizen Sleeper",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 10131,
+  "negative": 845,
+  "steamdb": 89.73,
+  "steamdbN": 10976,
+  "checked": "2026-12-21"
  },
  "Paranormasight: The Seven Mysteries of Honjo": {
   "appid": 2106840,
   "name": "PARANORMASIGHT: The Seven Mysteries of Honjo",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 7255,
+  "negative": 347,
+  "steamdb": 92.35,
+  "steamdbN": 7602,
+  "checked": "2026-12-21"
  },
  "Stray": {
   "appid": 1332010,
   "name": "Stray",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 176841,
+  "negative": 5067,
+  "steamdb": 95.98,
+  "steamdbN": 181908,
+  "checked": "2026-12-21"
  },
  "Lost in Play": {
   "appid": 1328840,
   "name": "Lost in Play",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 9685,
+  "negative": 197,
+  "steamdb": 95.0,
+  "steamdbN": 9882,
+  "checked": "2026-12-21"
  },
  "A Plague Tale: Requiem": {
   "appid": 1182900,
   "name": "A Plague Tale: Requiem",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 26017,
+  "negative": 2682,
+  "steamdb": 88.8,
+  "steamdbN": 28699,
+  "checked": "2026-12-21"
  },
  "Cult of the Lamb": {
   "appid": 1313140,
   "name": "Cult of the Lamb",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 128428,
+  "negative": 5414,
+  "steamdb": 94.64,
+  "steamdbN": 133842,
+  "checked": "2026-12-21"
  },
  "A Plague Tale: Innocence": {
   "appid": 752590,
   "name": "A Plague Tale: Innocence",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 69659,
+  "negative": 5155,
+  "steamdb": 91.64,
+  "steamdbN": 74814,
+  "checked": "2026-12-21"
  },
  "Signalis": {
   "appid": 1262350,
   "name": "SIGNALIS",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 34871,
+  "negative": 1242,
+  "steamdb": 94.58,
+  "steamdbN": 36113,
+  "checked": "2026-12-21"
  },
  "Journey": {
   "appid": 638230,
   "name": "Journey",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 36877,
+  "negative": 2337,
+  "steamdb": 92.22,
+  "steamdbN": 39214,
+  "checked": "2026-12-21"
  },
  "Sayonara Wild Hearts": {
   "appid": 1122720,
   "name": "Sayonara Wild Hearts",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 8681,
+  "negative": 310,
+  "steamdb": 93.55,
+  "steamdbN": 8991,
+  "checked": "2026-12-21"
  },
  "A Hat in Time": {
   "appid": 253230,
   "name": "A Hat in Time",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 52559,
+  "negative": 1196,
+  "steamdb": 95.98,
+  "steamdbN": 53755,
+  "checked": "2026-12-21"
  },
  "Doki Doki Literature Club": {
   "appid": 698780,
   "name": "Doki Doki Literature Club!",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 228222,
+  "negative": 8264,
+  "steamdb": 95.38,
+  "steamdbN": 236486,
+  "checked": "2026-12-21"
  },
  "Ruined King: A League of Legends Story (Steam)": {
   "appid": 1276790,
   "name": "Ruined King: A League of Legends Story™",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 10123,
+  "negative": 1268,
+  "steamdb": 86.53,
+  "steamdbN": 11391,
+  "checked": "2026-12-21"
  },
  "Sifu": {
   "appid": 2138710,
   "name": "Sifu",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 28026,
+  "negative": 2547,
+  "steamdb": 89.81,
+  "steamdbN": 30573,
+  "checked": "2026-12-21"
  },
  "Star Ocean: The Second Story R": {
   "appid": 2238900,
   "name": "STAR OCEAN THE SECOND STORY R",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 3799,
+  "negative": 288,
+  "steamdb": 89.44,
+  "steamdbN": 4087,
+  "checked": "2026-12-21"
  },
  "My Time at Sandrock": {
   "appid": 1084600,
   "name": "My Time at Sandrock",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 25925,
+  "negative": 3511,
+  "steamdb": 86.35,
+  "steamdbN": 29436,
+  "checked": "2026-12-21"
  },
  "American Arcadia": {
   "appid": 1249040,
   "name": "American Arcadia",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 4119,
+  "negative": 273,
+  "steamdb": 90.28,
+  "steamdbN": 4392,
+  "checked": "2026-12-21"
  },
  "Wartales": {
   "appid": 1527950,
   "name": "Wartales",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 31240,
+  "negative": 5607,
+  "steamdb": 83.31,
+  "steamdbN": 36847,
+  "checked": "2026-12-21"
  },
  "In Stars And Time": {
   "appid": 1677310,
   "name": "In Stars And Time",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 8977,
+  "negative": 301,
+  "steamdb": 93.77,
+  "steamdbN": 9278,
+  "checked": "2026-12-21"
  },
  "Laika: Aged Through Blood": {
   "appid": 1796220,
   "name": "Laika: Aged Through Blood",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 6455,
+  "negative": 617,
+  "steamdb": 88.41,
+  "steamdbN": 7072,
+  "checked": "2026-12-21"
  },
  "The Last Spell": {
   "appid": 1105670,
   "name": "The Last Spell",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 12760,
+  "negative": 1200,
+  "steamdb": 89.06,
+  "steamdbN": 13960,
+  "checked": "2026-12-21"
  },
  "Have a Nice Death": {
   "appid": 1740720,
   "name": "Have a Nice Death",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 9399,
+  "negative": 1557,
+  "steamdb": 83.61,
+  "steamdbN": 10956,
+  "checked": "2026-12-21"
  },
  "My Friendly Neighborhood": {
   "appid": 1574260,
   "name": "My Friendly Neighborhood",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 3374,
+  "negative": 172,
+  "steamdb": 91.29,
+  "steamdbN": 3546,
+  "checked": "2026-12-21"
  },
  "Planet of Lana": {
   "appid": 1608230,
   "name": "Planet of Lana",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 10473,
+  "negative": 789,
+  "steamdb": 90.4,
+  "steamdbN": 11262,
+  "checked": "2026-12-21"
  },
  "Roots of Pacha": {
   "appid": 1245560,
   "name": "Roots of Pacha",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 4335,
+  "negative": 295,
+  "steamdb": 90.19,
+  "steamdbN": 4630,
+  "checked": "2026-12-21"
  },
  "Momodora: Moonlit Farewell": {
   "appid": 1747760,
@@ -377,37 +717,72 @@
  "The Wolf Among Us": {
   "appid": 250320,
   "name": "The Wolf Among Us",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 39713,
+  "negative": 869,
+  "steamdb": 95.9,
+  "steamdbN": 40582,
+  "checked": "2026-12-21"
  },
  "VA-11 Hall-A: Cyberpunk Bartender Action": {
   "appid": 447530,
   "name": "VA-11 Hall-A: Cyberpunk Bartender Action",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 37946,
+  "negative": 1076,
+  "steamdb": 95.28,
+  "steamdbN": 39022,
+  "checked": "2026-12-21"
  },
  "Finding Paradise": {
   "appid": 337340,
   "name": "Finding Paradise",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 20167,
+  "negative": 458,
+  "steamdb": 95.38,
+  "steamdbN": 20625,
+  "checked": "2026-12-21"
  },
  "Gorogoa": {
   "appid": 557600,
   "name": "Gorogoa",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 20790,
+  "negative": 539,
+  "steamdb": 95.11,
+  "steamdbN": 21329,
+  "checked": "2026-12-21"
  },
  "Lil Gator Game": {
   "appid": 1586800,
   "name": "Lil Gator Game",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 6151,
+  "negative": 93,
+  "steamdb": 95.02,
+  "steamdbN": 6244,
+  "checked": "2026-12-21"
  },
  "To the Moon": {
   "appid": 206440,
   "name": "To the Moon",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 84444,
+  "negative": 3415,
+  "steamdb": 94.61,
+  "steamdbN": 87859,
+  "checked": "2026-12-21"
  },
  "BAD END THEATER": {
   "appid": 1764390,
   "name": "BAD END THEATER",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 9971,
+  "negative": 255,
+  "steamdb": 94.56,
+  "steamdbN": 10226,
+  "checked": "2026-12-21"
  },
  "Another Crab's Treasure": {
   "appid": 1887840,
@@ -452,37 +827,72 @@
  "Lobotomy Corporation": {
   "appid": 568220,
   "name": "Lobotomy Corporation | Monster Management Simulation",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 56155,
+  "negative": 3460,
+  "steamdb": 92.58,
+  "steamdbN": 59615,
+  "checked": "2026-12-21"
  },
  "Fez": {
   "appid": 224760,
   "name": "FEZ",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 15195,
+  "negative": 1216,
+  "steamdb": 90.3,
+  "steamdbN": 16411,
+  "checked": "2026-12-21"
  },
  "ABZU": {
   "appid": 384190,
   "name": "ABZU",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 25848,
+  "negative": 1968,
+  "steamdb": 90.95,
+  "steamdbN": 27816,
+  "checked": "2026-12-21"
  },
  "Firewatch": {
   "appid": 383870,
   "name": "Firewatch",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 91029,
+  "negative": 9497,
+  "steamdb": 89.29,
+  "steamdbN": 100526,
+  "checked": "2026-12-21"
  },
  "Danganronpa V3: Killing Harmony (Steam)": {
   "appid": 567640,
   "name": "Danganronpa V3: Killing Harmony",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 19963,
+  "negative": 4183,
+  "steamdb": 81.11,
+  "steamdbN": 24146,
+  "checked": "2026-12-21"
  },
  "Slay the Spire": {
   "appid": 646570,
   "name": "Slay the Spire",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 215700,
+  "negative": 5679,
+  "steamdb": 96.27,
+  "steamdbN": 221379,
+  "checked": "2026-12-21"
  },
  "Nuclear Throne": {
   "appid": 242680,
   "name": "Nuclear Throne",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 19235,
+  "negative": 811,
+  "steamdb": 93.62,
+  "steamdbN": 20046,
+  "checked": "2026-12-21"
  },
  "Murders on the Yangtze River": {
   "appid": 1746030,
@@ -507,42 +917,82 @@
  "WitchSpring R": {
   "appid": 1958220,
   "name": "WitchSpring R",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 8008,
+  "negative": 353,
+  "steamdb": 92.76,
+  "steamdbN": 8361,
+  "checked": "2026-12-21"
  },
  "Loddlenaut": {
   "appid": 1644940,
   "name": "Loddlenaut",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 6370,
+  "negative": 130,
+  "steamdb": 94.58,
+  "steamdbN": 6500,
+  "checked": "2026-12-21"
  },
  "Yog-Sothoth's Yard": {
   "appid": 2194530,
   "name": "Yog-Sothoth’s Yard",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 13287,
+  "negative": 817,
+  "steamdb": 91.72,
+  "steamdbN": 14104,
+  "checked": "2026-12-21"
  },
  "Viewfinder": {
   "appid": 1382070,
   "name": "Viewfinder",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 13196,
+  "negative": 752,
+  "steamdb": 92.09,
+  "steamdbN": 13948,
+  "checked": "2026-12-21"
  },
  "Killer Frequency": {
   "appid": 1903620,
   "name": "Killer Frequency",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 6001,
+  "negative": 461,
+  "steamdb": 89.81,
+  "steamdbN": 6462,
+  "checked": "2026-12-21"
  },
  "Monument Valley": {
   "appid": 1927720,
   "name": "Monument Valley",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 9031,
+  "negative": 170,
+  "steamdb": 95.07,
+  "steamdbN": 9201,
+  "checked": "2026-12-21"
  },
  "Monster Prom 3: Monster Roadtrip": {
   "appid": 1665190,
   "name": "Monster Prom 3: Monster Roadtrip",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 3240,
+  "negative": 102,
+  "steamdb": 92.87,
+  "steamdbN": 3342,
+  "checked": "2026-12-21"
  },
  "Tinykin": {
   "appid": 1599020,
   "name": "Tinykin",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 4363,
+  "negative": 98,
+  "steamdb": 93.99,
+  "steamdbN": 4461,
+  "checked": "2026-12-21"
  },
  "Ghost of Tsushima DIRECTOR’S CUT": {
   "appid": 2215430,
@@ -577,212 +1027,422 @@
  "Atomic Heart": {
   "appid": 668580,
   "name": "Atomic Heart",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 50734,
+  "negative": 11580,
+  "steamdb": 80.28,
+  "steamdbN": 62314,
+  "checked": "2026-12-21"
  },
  "Sanfu": {
   "appid": 1880330,
   "name": "Sanfu",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 14854,
+  "negative": 3065,
+  "steamdb": 81.17,
+  "steamdbN": 17919,
+  "checked": "2026-12-21"
  },
  "Song of Nunu: A League of Legends Story": {
   "appid": 1333200,
   "name": "Song of Nunu: A League of Legends Story",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 2978,
+  "negative": 182,
+  "steamdb": 90.33,
+  "steamdbN": 3160,
+  "checked": "2026-12-21"
  },
  "Let's School": {
   "appid": 1937500,
   "name": "Let's School",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 7013,
+  "negative": 552,
+  "steamdb": 89.8,
+  "steamdbN": 7565,
+  "checked": "2026-12-21"
  },
  "Love Delivery": {
   "appid": 1817940,
   "name": "Love Delivery",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 2516,
+  "negative": 109,
+  "steamdb": 91.56,
+  "steamdbN": 2625,
+  "checked": "2026-12-21"
  },
  "Ravenous Devils": {
   "appid": 1615290,
   "name": "Ravenous Devils",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 9347,
+  "negative": 763,
+  "steamdb": 89.81,
+  "steamdbN": 10110,
+  "checked": "2026-12-21"
  },
  "Soda Crisis": {
   "appid": 1592670,
   "name": "Soda Crisis",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 3017,
+  "negative": 228,
+  "steamdb": 89.21,
+  "steamdbN": 3245,
+  "checked": "2026-12-21"
  },
  "Bendy and the Dark Revival": {
   "appid": 1063660,
   "name": "Bendy and the Dark Revival",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 15549,
+  "negative": 1405,
+  "steamdb": 89.49,
+  "steamdbN": 16954,
+  "checked": "2026-12-21"
  },
  "Hardspace: Shipbreaker": {
   "appid": 1161580,
   "name": "Hardspace: Shipbreaker",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 20241,
+  "negative": 2453,
+  "steamdb": 87.28,
+  "steamdbN": 22694,
+  "checked": "2026-12-21"
  },
  "High On Life": {
   "appid": 1583230,
   "name": "High On Life",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 23342,
+  "negative": 2892,
+  "steamdb": 87.15,
+  "steamdbN": 26234,
+  "checked": "2026-12-21"
  },
  "Peglin": {
   "appid": 1296610,
   "name": "Peglin",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 15029,
+  "negative": 2929,
+  "steamdb": 81.92,
+  "steamdbN": 17958,
+  "checked": "2026-12-21"
  },
  "Persona 5 Strikers": {
   "appid": 1382330,
   "name": "Persona® 5 Strikers",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 16073,
+  "negative": 2557,
+  "steamdb": 84.39,
+  "steamdbN": 18630,
+  "checked": "2026-12-21"
  },
  "Maneater": {
   "appid": 629820,
   "name": "Maneater",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 24264,
+  "negative": 3544,
+  "steamdb": 85.54,
+  "steamdbN": 27808,
+  "checked": "2026-12-21"
  },
  "Tails of Iron": {
   "appid": 1283410,
   "name": "Tails of Iron",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 13715,
+  "negative": 1944,
+  "steamdb": 85.53,
+  "steamdbN": 15659,
+  "checked": "2026-12-21"
  },
  "Gloomhaven": {
   "appid": 780290,
   "name": "Gloomhaven",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 13324,
+  "negative": 2979,
+  "steamdb": 80.02,
+  "steamdbN": 16303,
+  "checked": "2026-12-21"
  },
  "SCARLET NEXUS": {
   "appid": 775500,
   "name": "SCARLET NEXUS",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 14692,
+  "negative": 3627,
+  "steamdb": 78.63,
+  "steamdbN": 18319,
+  "checked": "2026-12-21"
  },
  "Far Away": {
   "appid": 1250760,
   "name": "Far Away",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 7783,
+  "negative": 442,
+  "steamdb": 91.67,
+  "steamdbN": 8225,
+  "checked": "2026-12-21"
  },
  "Scarlet Hollow": {
   "appid": 1609230,
   "name": "Scarlet Hollow",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 5565,
+  "negative": 114,
+  "steamdb": 94.44,
+  "steamdbN": 5679,
+  "checked": "2026-12-21"
  },
  "Behind the Frame: The Finest Scenery": {
   "appid": 1634150,
   "name": "Behind the Frame: The Finest Scenery",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 7354,
+  "negative": 484,
+  "steamdb": 90.88,
+  "steamdbN": 7838,
+  "checked": "2026-12-21"
  },
  "Cloud Gardens": {
   "appid": 1372320,
   "name": "Cloud Gardens",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 2200,
+  "negative": 119,
+  "steamdb": 90.52,
+  "steamdbN": 2319,
+  "checked": "2026-12-21"
  },
  "Superliminal": {
   "appid": 1049410,
   "name": "Superliminal",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 32928,
+  "negative": 1900,
+  "steamdb": 92.63,
+  "steamdbN": 34828,
+  "checked": "2026-12-21"
  },
  "Florence": {
   "appid": 1102130,
   "name": "Florence",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 15684,
+  "negative": 1135,
+  "steamdb": 90.94,
+  "steamdbN": 16819,
+  "checked": "2026-12-21"
  },
  "Ghostrunner": {
   "appid": 1139900,
   "name": "Ghostrunner",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 61462,
+  "negative": 5990,
+  "steamdb": 89.67,
+  "steamdbN": 67452,
+  "checked": "2026-12-21"
  },
  "Monster Sanctuary": {
   "appid": 814370,
   "name": "Monster Sanctuary",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 11692,
+  "negative": 1130,
+  "steamdb": 88.8,
+  "steamdbN": 12822,
+  "checked": "2026-12-21"
  },
  "Travellers Rest": {
   "appid": 1139980,
   "name": "Travellers Rest",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 16516,
+  "negative": 2283,
+  "steamdb": 85.9,
+  "steamdbN": 18799,
+  "checked": "2026-12-21"
  },
  "Cloudpunk": {
   "appid": 746850,
   "name": "Cloudpunk",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 13738,
+  "negative": 1998,
+  "steamdb": 85.27,
+  "steamdbN": 15736,
+  "checked": "2026-12-21"
  },
  "Control Ultimate Edition": {
   "appid": 870780,
   "name": "CONTROL Ultimate Edition",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 58651,
+  "negative": 9444,
+  "steamdb": 84.86,
+  "steamdbN": 68095,
+  "checked": "2026-12-21"
  },
  "Amazing Cultivation Simulator": {
   "appid": 955900,
   "name": "Amazing Cultivation Simulator",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 20281,
+  "negative": 3407,
+  "steamdb": 83.9,
+  "steamdbN": 23688,
+  "checked": "2026-12-21"
  },
  "Tell Me Why": {
   "appid": 1180660,
   "name": "Tell Me Why",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 13327,
+  "negative": 2978,
+  "steamdb": 80.02,
+  "steamdbN": 16305,
+  "checked": "2026-12-21"
  },
  "Heavy Rain": {
   "appid": 960910,
   "name": "Heavy Rain",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 28696,
+  "negative": 4795,
+  "steamdb": 84.13,
+  "steamdbN": 33491,
+  "checked": "2026-12-21"
  },
  "Alba: A Wildlife Adventure": {
   "appid": 1337010,
   "name": "Alba: A Wildlife Adventure",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 8403,
+  "negative": 187,
+  "steamdb": 94.69,
+  "steamdbN": 8590,
+  "checked": "2026-12-21"
  },
  "Marco & The Galaxy Dragon": {
   "appid": 1202540,
   "name": "Marco & The Galaxy Dragon",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 7819,
+  "negative": 219,
+  "steamdb": 94.12,
+  "steamdbN": 8038,
+  "checked": "2026-12-21"
  },
  "Carto": {
   "appid": 1172450,
   "name": "Carto",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 9145,
+  "negative": 354,
+  "steamdb": 93.34,
+  "steamdbN": 9499,
+  "checked": "2026-12-21"
  },
  "Some Some Convenience Store": {
   "appid": 1217390,
   "name": "Some Some Convenience Store",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 2974,
+  "negative": 131,
+  "steamdb": 91.71,
+  "steamdbN": 3105,
+  "checked": "2026-12-21"
  },
  "Creaks": {
   "appid": 956030,
   "name": "Creaks",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 6064,
+  "negative": 319,
+  "steamdb": 91.78,
+  "steamdbN": 6383,
+  "checked": "2026-12-21"
  },
  "Pilgrims": {
   "appid": 1049280,
   "name": "Pilgrims",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 6273,
+  "negative": 236,
+  "steamdb": 93.08,
+  "steamdbN": 6509,
+  "checked": "2026-12-21"
  },
  "Smile For Me": {
   "appid": 1018850,
   "name": "Smile For Me",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 2894,
+  "negative": 109,
+  "steamdb": 92.21,
+  "steamdbN": 3003,
+  "checked": "2026-12-21"
  },
  "Agent A: A puzzle in disguise": {
   "appid": 801480,
   "name": "Agent A: A puzzle in disguise",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 6070,
+  "negative": 307,
+  "steamdb": 91.95,
+  "steamdbN": 6377,
+  "checked": "2026-12-21"
  },
  "Divinity: Original Sin II": {
   "appid": 435150,
   "name": null,
-  "confidence": "manuel"
+  "confidence": "manuel",
+  "positive": 199155,
+  "negative": 9141,
+  "steamdb": 94.47,
+  "steamdbN": 208296,
+  "checked": "2026-12-21"
  },
  "Batman: Arkham Asylum": {
   "appid": 35140,
   "name": null,
-  "confidence": "manuel"
+  "confidence": "manuel",
+  "positive": 86948,
+  "negative": 3266,
+  "steamdb": 94.88,
+  "steamdbN": 90214,
+  "checked": "2026-12-21"
  },
  "Life is Strange": {
   "appid": 319630,
   "name": null,
-  "confidence": "manuel"
+  "confidence": "manuel",
+  "positive": 171045,
+  "negative": 6634,
+  "steamdb": 95.05,
+  "steamdbN": 177679,
+  "checked": "2026-12-21"
  },
  "Ni no Kuni II: Revenant Kingdom": {
   "appid": 589360,
   "name": null,
-  "confidence": "manuel"
+  "confidence": "manuel",
+  "positive": 9350,
+  "negative": 1850,
+  "steamdb": 81.46,
+  "steamdbN": 11200,
+  "checked": "2026-12-21"
  },
  "Horizon Forbidden West: Complete Edition": {
   "appid": 2420110,
@@ -797,12 +1457,22 @@
  "South Park: The Stick of Truth": {
   "appid": 213670,
   "name": null,
-  "confidence": "manuel"
+  "confidence": "manuel",
+  "positive": 73025,
+  "negative": 1815,
+  "steamdb": 95.95,
+  "steamdbN": 74840,
+  "checked": "2026-12-21"
  },
  "Horizon Zero Dawn: Complete Edition": {
   "appid": 1151640,
   "name": null,
-  "confidence": "manuel"
+  "confidence": "manuel",
+  "positive": 113156,
+  "negative": 15470,
+  "steamdb": 86.87,
+  "steamdbN": 128626,
+  "checked": "2026-12-21"
  },
  "Depersonalization": {
   "appid": null,
@@ -813,12 +1483,22 @@
  "OPUS: Echo of Starsong - Full Bloom Edition": {
   "appid": 1504500,
   "name": "OPUS: Echo of Starsong - Full Bloom Edition",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 9226,
+  "negative": 372,
+  "steamdb": 93.21,
+  "steamdbN": 9598,
+  "checked": "2026-12-21"
  },
  "Later Alligator": {
   "appid": 966320,
   "name": "Later Alligator",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 2979,
+  "negative": 133,
+  "steamdb": 91.67,
+  "steamdbN": 3112,
+  "checked": "2026-12-21"
  },
  "Yuppie Psycho": {
   "appid": 597760,
@@ -828,52 +1508,102 @@
  "Tangle Tower": {
   "appid": 359510,
   "name": "Tangle Tower",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 6778,
+  "negative": 357,
+  "steamdb": 91.88,
+  "steamdbN": 7135,
+  "checked": "2026-12-21"
  },
  "Otaku's Adventure": {
   "appid": 937170,
   "name": "Otaku's Adventure",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 8757,
+  "negative": 472,
+  "steamdb": 92.01,
+  "steamdbN": 9229,
+  "checked": "2026-12-21"
  },
  "Sekiro: Shadows Die Twice": {
   "appid": 814380,
   "name": "Sekiro™: Shadows Die Twice - GOTY Edition",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 346799,
+  "negative": 17267,
+  "steamdb": 94.3,
+  "steamdbN": 364066,
+  "checked": "2026-12-21"
  },
  "Spyro Reignited Trilogy": {
   "appid": 996580,
   "name": "Spyro™ Reignited Trilogy",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 21350,
+  "negative": 1545,
+  "steamdb": 91.15,
+  "steamdbN": 22895,
+  "checked": "2026-12-21"
  },
  "My Time at Portia": {
   "appid": 666140,
   "name": "My Time at Portia",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 40625,
+  "negative": 3795,
+  "steamdb": 89.8,
+  "steamdbN": 44420,
+  "checked": "2026-12-21"
  },
  "Little Misfortune": {
   "appid": 714120,
   "name": "Little Misfortune",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 13388,
+  "negative": 1115,
+  "steamdb": 89.95,
+  "steamdbN": 14503,
+  "checked": "2026-12-21"
  },
  "Seen": {
   "appid": 1069740,
   "name": "Seen",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 9131,
+  "negative": 896,
+  "steamdb": 88.5,
+  "steamdbN": 10027,
+  "checked": "2026-12-21"
  },
  "Phoenix Wright: Ace Attorney Trilogy": {
   "appid": 787480,
   "name": "Phoenix Wright: Ace Attorney Trilogy",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 45291,
+  "negative": 1158,
+  "steamdb": 95.64,
+  "steamdbN": 46449,
+  "checked": "2026-12-21"
  },
  "ELDEN RING": {
   "appid": 1245620,
   "name": "ELDEN RING",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 1094355,
+  "negative": 80865,
+  "steamdb": 92.48,
+  "steamdbN": 1175220,
+  "checked": "2026-12-21"
  },
  "A Little to the Left": {
   "appid": 1629520,
   "name": "A Little to the Left",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 18318,
+  "negative": 1687,
+  "steamdb": 89.46,
+  "steamdbN": 20005,
+  "checked": "2026-12-21"
  },
  "Riven": {
   "appid": 1712350,
@@ -978,7 +1708,12 @@
  "FINAL FANTASY VII REMAKE INTERGRADE": {
   "appid": 1462040,
   "name": "FINAL FANTASY VII REMAKE INTERGRADE",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 49913,
+  "negative": 8208,
+  "steamdb": 84.56,
+  "steamdbN": 58121,
+  "checked": "2026-12-21"
  },
  "Core Keeper": {
   "appid": 1621690,
@@ -1278,7 +2013,12 @@
  "Hellblade: Senua's Sacrifice (Steam)": {
   "appid": 414340,
   "name": "Hellblade: Senua's Sacrifice",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 69173,
+  "negative": 7846,
+  "steamdb": 88.47,
+  "steamdbN": 77019,
+  "checked": "2026-12-21"
  },
  "A Webbing Journey": {
   "appid": 2073910,
@@ -1343,7 +2083,12 @@
  "Borderlands 2": {
   "appid": 49520,
   "name": "Borderlands 2",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 281320,
+  "negative": 32766,
+  "steamdb": 88.69,
+  "steamdbN": 314086,
+  "checked": "2026-12-21"
  },
  "Stellar Blade": {
   "appid": 3489700,
@@ -1418,12 +2163,22 @@
  "Psychonauts (Steam)": {
   "appid": 3830,
   "name": "Psychonauts",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 18557,
+  "negative": 996,
+  "steamdb": 92.61,
+  "steamdbN": 19553,
+  "checked": "2026-12-21"
  },
  "DEATH STRANDING DIRECTOR'S CUT": {
   "appid": 1850570,
   "name": "DEATH STRANDING DIRECTOR'S CUT",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 66697,
+  "negative": 5704,
+  "steamdb": 90.67,
+  "steamdbN": 72401,
+  "checked": "2026-12-21"
  },
  "of the Devil": {
   "appid": 2739630,
@@ -1768,7 +2523,12 @@
  "The Last of Us™ Part I": {
   "appid": 1888930,
   "name": "The Last of Us™ Part I",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 98109,
+  "negative": 17138,
+  "steamdb": 84.08,
+  "steamdbN": 115247,
+  "checked": "2026-12-21"
  },
  "Digimon Story Time Stranger": {
   "appid": 1984270,
@@ -1813,7 +2573,12 @@
  "Titanfall® 2": {
   "appid": 1237970,
   "name": "Titanfall® 2",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 279011,
+  "negative": 12608,
+  "steamdb": 94.64,
+  "steamdbN": 291619,
+  "checked": "2026-12-21"
  },
  "Escape from Ever After": {
   "appid": 1996390,
@@ -2053,7 +2818,12 @@
  "Everhood": {
   "appid": 1229380,
   "name": "Everhood",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 13410,
+  "negative": 706,
+  "steamdb": 92.46,
+  "steamdbN": 14116,
+  "checked": "2026-12-21"
  },
  "Control, I'm Not Coming Back": {
   "appid": 4515660,
@@ -2128,26 +2898,447 @@
  "ATRI -My Dear Moments-": {
   "appid": 1230140,
   "name": "ATRI -My Dear Moments-",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 23625,
+  "negative": 403,
+  "steamdb": 96.0,
+  "steamdbN": 24028,
+  "checked": "2026-12-21"
  },
  "The Talos Principle 2": {
   "appid": 835960,
   "name": "The Talos Principle 2",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 13234,
+  "negative": 774,
+  "steamdb": 91.96,
+  "steamdbN": 14008,
+  "checked": "2026-12-21"
  },
  "Chicory: A Colorful Tale": {
   "appid": 1123450,
   "name": "Chicory: A Colorful Tale",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 3947,
+  "negative": 102,
+  "steamdb": 93.59,
+  "steamdbN": 4049,
+  "checked": "2026-12-21"
  },
  "Cassette Beasts": {
   "appid": 1321440,
   "name": "Cassette Beasts",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 10694,
+  "negative": 693,
+  "steamdb": 91.27,
+  "steamdbN": 11387,
+  "checked": "2026-12-21"
  },
  "Octopath Traveler II": {
   "appid": 1971650,
   "name": "OCTOPATH TRAVELER II",
-  "confidence": "sur"
+  "confidence": "sur",
+  "positive": 16952,
+  "negative": 1303,
+  "steamdb": 90.63,
+  "steamdbN": 18255,
+  "checked": "2026-12-21"
+ },
+ "Persona 3 Reload": {
+  "appid": 2161700,
+  "name": "Persona 3 Reload",
+  "confidence": "sur",
+  "positive": 64864,
+  "negative": 3936,
+  "steamdb": 92.73,
+  "steamdbN": 68800,
+  "checked": "2026-12-21"
+ },
+ "The Messenger": {
+  "appid": 764790,
+  "name": "The Messenger",
+  "confidence": "sur",
+  "positive": 12469,
+  "negative": 1004,
+  "steamdb": 90.12,
+  "steamdbN": 13473,
+  "checked": "2026-12-21"
+ },
+ "Moon River": {
+  "appid": 3392490,
+  "name": "Moon River",
+  "confidence": "sur",
+  "positive": 274,
+  "negative": 3,
+  "steamdb": 89.93,
+  "steamdbN": 277,
+  "checked": "2026-12-21"
+ },
+ "Gothic 1 Remake": {
+  "appid": 1297900,
+  "name": "Gothic 1 Remake",
+  "confidence": "sur",
+  "positive": 41492,
+  "negative": 5018,
+  "steamdb": 87.67,
+  "steamdbN": 46510,
+  "checked": "2026-12-21"
+ },
+ "Denshattack!": {
+  "appid": 2524850,
+  "name": "Denshattack!",
+  "confidence": "sur",
+  "positive": 4782,
+  "negative": 77,
+  "steamdb": 94.66,
+  "steamdbN": 4859,
+  "checked": "2026-12-21"
+ },
+ "HYPERFIST": {
+  "appid": 3689210,
+  "name": "HYPERFIST",
+  "confidence": "sur",
+  "positive": 439,
+  "negative": 8,
+  "steamdb": 90.54,
+  "steamdbN": 447,
+  "checked": "2026-12-21"
+ },
+ "Farlands": {
+  "appid": 2252680,
+  "name": "Farlands",
+  "confidence": "sur",
+  "positive": 1631,
+  "negative": 182,
+  "steamdb": 85.79,
+  "steamdbN": 1813,
+  "checked": "2026-12-21"
+ },
+ "Cat Mail Co.": {
+  "appid": 4380490,
+  "name": "Cat Mail Co.",
+  "confidence": "sur",
+  "positive": 10810,
+  "negative": 715,
+  "steamdb": 91.17,
+  "steamdbN": 11525,
+  "checked": "2026-12-21"
+ },
+ "Go-Go Town!": {
+  "appid": 2195120,
+  "name": "Go-Go Town!",
+  "confidence": "sur",
+  "positive": 2824,
+  "negative": 192,
+  "steamdb": 89.72,
+  "steamdbN": 3016,
+  "checked": "2026-12-21"
+ },
+ "The Mermaid Mask": {
+  "appid": 1696770,
+  "name": "The Mermaid Mask",
+  "confidence": "sur",
+  "positive": 3608,
+  "negative": 27,
+  "steamdb": 95.08,
+  "steamdbN": 3635,
+  "checked": "2026-12-21"
+ },
+ "Sephiria": {
+  "appid": 2436940,
+  "name": "Sephiria",
+  "confidence": "sur",
+  "positive": 14406,
+  "negative": 765,
+  "steamdb": 92.48,
+  "steamdbN": 15171,
+  "checked": "2026-12-21"
+ },
+ "Looking For Fael": {
+  "appid": 2521170,
+  "name": "Looking For Fael",
+  "confidence": "sur",
+  "positive": 227,
+  "negative": 7,
+  "steamdb": 87.92,
+  "steamdbN": 234,
+  "checked": "2026-12-21"
+ },
+ "IRON NEST: Heavy Turret Simulator": {
+  "appid": 2950790,
+  "name": "IRON NEST: Heavy Turret Simulator",
+  "confidence": "sur",
+  "positive": 18574,
+  "negative": 394,
+  "steamdb": 95.45,
+  "steamdbN": 18968,
+  "checked": "2026-12-21"
+ },
+ "Doloc Town": {
+  "appid": 2285550,
+  "name": "Doloc Town",
+  "confidence": "sur",
+  "positive": 5069,
+  "negative": 265,
+  "steamdb": 91.63,
+  "steamdbN": 5334,
+  "checked": "2026-12-21"
+ },
+ "Anomaly President": {
+  "appid": 3156330,
+  "name": "Anomaly President",
+  "confidence": "sur",
+  "positive": 1511,
+  "negative": 141,
+  "steamdb": 87.01,
+  "steamdbN": 1652,
+  "checked": "2026-12-21"
+ },
+ "Tukoni: Forest Keepers": {
+  "appid": 2933200,
+  "name": "Tukoni: Forest Keepers",
+  "confidence": "sur",
+  "positive": 1343,
+  "negative": 13,
+  "steamdb": 93.45,
+  "steamdbN": 1356,
+  "checked": "2026-12-21"
+ },
+ "VHOLUME": {
+  "appid": 4131730,
+  "name": "VHOLUME",
+  "confidence": "sur",
+  "positive": 5885,
+  "negative": 140,
+  "steamdb": 94.21,
+  "steamdbN": 6025,
+  "checked": "2026-12-21"
+ },
+ "Resonance: A Plague Tale Legacy": {
+  "appid": 2713000,
+  "name": "Resonance: A Plague Tale Legacy",
+  "confidence": "sur",
+  "positive": 6859,
+  "negative": 524,
+  "steamdb": 89.96,
+  "steamdbN": 7383,
+  "checked": "2026-12-21"
+ },
+ "Beyond: Two Souls": {
+  "appid": 960990,
+  "name": "Beyond: Two Souls",
+  "confidence": "sur",
+  "positive": 39952,
+  "negative": 5699,
+  "steamdb": 86.03,
+  "steamdbN": 45651,
+  "checked": "2026-12-21"
+ },
+ "Tales from the Borderlands": {
+  "appid": 330830,
+  "name": "Tales from the Borderlands",
+  "confidence": "sur",
+  "positive": 18603,
+  "negative": 1117,
+  "steamdb": 92.08,
+  "steamdbN": 19720,
+  "checked": "2026-12-21"
+ },
+ "Port of Jumanah": {
+  "appid": 2998920,
+  "name": "Port of Jumanah",
+  "confidence": "sur",
+  "positive": 174,
+  "negative": 0,
+  "steamdb": 89.44,
+  "steamdbN": 174,
+  "checked": "2026-12-21"
+ },
+ "Woodo": {
+  "appid": 2572040,
+  "name": "Woodo",
+  "confidence": "sur",
+  "positive": 2293,
+  "negative": 32,
+  "steamdb": 93.91,
+  "steamdbN": 2325,
+  "checked": "2026-12-21"
+ },
+ "Deified": {
+  "appid": 3623530,
+  "name": "Deified",
+  "confidence": "sur",
+  "positive": 518,
+  "negative": 41,
+  "steamdb": 86.32,
+  "steamdbN": 559,
+  "checked": "2026-12-21"
+ },
+ "Driving Rogue": {
+  "appid": 3088700,
+  "name": "Driving Rogue",
+  "confidence": "sur",
+  "positive": 658,
+  "negative": 30,
+  "steamdb": 89.26,
+  "steamdbN": 688,
+  "checked": "2026-12-21"
+ },
+ "Well Dweller": {
+  "appid": 3699590,
+  "name": "Well Dweller",
+  "confidence": "sur",
+  "positive": 6073,
+  "negative": 137,
+  "steamdb": 94.35,
+  "steamdbN": 6210,
+  "checked": "2026-12-21"
+ },
+ "Nocturne": {
+  "appid": 1374860,
+  "name": "Nocturne",
+  "confidence": "sur",
+  "positive": 926,
+  "negative": 18,
+  "steamdb": 91.98,
+  "steamdbN": 944,
+  "checked": "2026-12-21"
+ },
+ "Foole's World": {
+  "appid": 5134970,
+  "name": "Foole's World",
+  "confidence": "sur",
+  "positive": 344,
+  "negative": 6,
+  "steamdb": 90.01,
+  "steamdbN": 350,
+  "checked": "2026-12-21"
+ },
+ "Otterly Lost": {
+  "appid": 3861710,
+  "name": "Otterly Lost",
+  "confidence": "sur",
+  "positive": 444,
+  "negative": 3,
+  "steamdb": 91.48,
+  "steamdbN": 447,
+  "checked": "2026-12-21"
+ },
+ "Mount & Blade II: Bannerlord": {
+  "appid": 261550,
+  "name": "Mount & Blade II: Bannerlord",
+  "confidence": "sur",
+  "positive": 266967,
+  "negative": 37225,
+  "steamdb": 86.92,
+  "steamdbN": 304192,
+  "checked": "2026-12-21"
+ },
+ "Silver Pines": {
+  "appid": 2333000,
+  "name": "Silver Pines",
+  "confidence": "sur",
+  "positive": 9560,
+  "negative": 420,
+  "steamdb": 92.93,
+  "steamdbN": 9980,
+  "checked": "2026-12-21"
+ },
+ "Annihilated": {
+  "appid": 2638080,
+  "name": "Annihilated",
+  "confidence": "sur",
+  "positive": 3158,
+  "negative": 141,
+  "steamdb": 91.74,
+  "steamdbN": 3299,
+  "checked": "2026-12-21"
+ },
+ "Dashoot: ABYA's Adventure": {
+  "appid": 2670430,
+  "name": "Dashoot: ABYA's Adventure",
+  "confidence": "sur",
+  "positive": 297,
+  "negative": 1,
+  "steamdb": 90.74,
+  "steamdbN": 298,
+  "checked": "2026-12-21"
+ },
+ "MONOMOON": {
+  "appid": 3285880,
+  "name": "MONOMOON",
+  "confidence": "sur",
+  "positive": 4472,
+  "negative": 71,
+  "steamdb": 94.6,
+  "steamdbN": 4543,
+  "checked": "2026-12-21"
+ },
+ "Funeral for the Sun": {
+  "appid": 4088360,
+  "name": "Funeral for the Sun",
+  "confidence": "sur",
+  "positive": 1341,
+  "negative": 5,
+  "steamdb": 93.96,
+  "steamdbN": 1346,
+  "checked": "2026-12-21"
+ },
+ "Love, Death & My Daughter": {
+  "appid": 5105650,
+  "name": "Love, Death & My Daughter",
+  "confidence": "sur",
+  "positive": 605,
+  "negative": 6,
+  "steamdb": 91.91,
+  "steamdbN": 611,
+  "checked": "2026-12-21"
+ },
+ "Milki Delivery": {
+  "appid": 4259360,
+  "name": "Milki Delivery",
+  "confidence": "sur",
+  "positive": 1927,
+  "negative": 5,
+  "steamdb": 94.64,
+  "steamdbN": 1932,
+  "checked": "2026-12-21"
+ },
+ "Road 96": {
+  "appid": 1466640,
+  "name": "Road 96 🛣️",
+  "confidence": "sur",
+  "positive": 24633,
+  "negative": 2286,
+  "steamdb": 89.58,
+  "steamdbN": 26919,
+  "checked": "2026-12-21"
+ },
+ "Waltz and Jam": {
+  "appid": 2686570,
+  "name": "Waltz and Jam",
+  "confidence": "sur",
+  "positive": 568,
+  "negative": 36,
+  "steamdb": 87.64,
+  "steamdbN": 604,
+  "checked": "2026-12-21"
+ },
+ "Muri: Wildwoods": {
+  "appid": 3284200,
+  "name": "Muri: Wildwoods",
+  "confidence": "sur",
+  "positive": 445,
+  "negative": 6,
+  "steamdb": 90.94,
+  "steamdbN": 451,
+  "checked": "2026-12-21"
+ },
+ "PUKEY GODDESS SHOT TRICK": {
+  "appid": null,
+  "name": null,
+  "confidence": "introuvable",
+  "searched": "2026-12-21"
  }
 }

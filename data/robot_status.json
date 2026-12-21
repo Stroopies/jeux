@@ -1,26 +1,27 @@
 {
- "started": "2026-12-21T09:58Z",
- "finished": "2026-12-21T10:16Z",
+ "started": "2026-12-21T10:58Z",
+ "finished": "2026-12-21T11:21Z",
  "ok": true,
  "dry_run": false,
  "search_pages": 40,
  "recent_releases": 4000,
  "candidates": 257,
- "new_games_added": 183,
- "new_games_updated": 0,
- "reviews_ok": 400,
+ "new_games_added": 0,
+ "new_games_updated": 183,
+ "reviews_ok": 625,
  "reviews_failed": 0,
- "sheet_linked": 292,
- "sheet_not_found": 1,
+ "sheet_linked": 331,
+ "sheet_not_found": 2,
  "sheet_doubtful": 4,
- "sheet_refreshed": 132,
- "sheet_suspect": 1,
+ "sheet_refreshed": 368,
+ "played_linked": 170,
+ "played_with_rating": 169,
  "calibration": {
-  "jeux": 143,
-  "ecart_moyen": -0.08,
-  "ecart_absolu_moyen": 0.42
+  "jeux": 198,
+  "ecart_moyen": 0.23,
+  "ecart_absolu_moyen": 0.86
  },
  "http_errors": {},
  "problems": [],
- "duration_min": 18.1
+ "duration_min": 23.3
 }
