@@ -92,7 +92,7 @@ def get(url, params=None, host_delay=1.5, as_json=True, tries=4):
         try:
             return r.json()
         except ValueError:   # réponse tronquée ou page d'erreur : on réessaie après une pause
-            print(f"  ! réponse illisible de {host}, pause")
+            print(f"  ! réponse illisible de {host}, pause ; début : {r.text[:160]!r}")
             time.sleep(30 * (attempt + 1))
             continue
     key = f"{host} {r.status_code if r is not None else 'réseau'}"
@@ -532,19 +532,18 @@ def update_catalogue():
     for _ in range(cfg["pages_par_jour"]):
         if elapsed_min() > cfg["minutes_max"]:
             break
-        d = get("https://steamspy.com/api.php", {"request": "all", "page": state["page"]}, host_delay=61)
+        page = lambda n: get("https://steamspy.com/api.php", {"request": "all", "page": n}, host_delay=61, tries=2)
+        d = page(state["page"])
+        if d is None:
+            # Panne de SteamSpy ou page cassée ? On ne saute la page que si la suivante répond, sinon des jeux seraient perdus
+            d = page(state["page"] + 1)
+            if d is not None:
+                STATUS["warnings"].append(f"SteamSpy : page {state['page']} illisible, sautée (la suivante répond).")
+                state["page"] += 1
         source("steamspy_all", d is not None)
         if d is None:
-            # Non bloquant : on reprend à la même page au prochain passage ; après 2 échecs de suite, on la saute
-            state["echecs"] = state.get("echecs", 0) + 1
-            if state["echecs"] >= 2:
-                STATUS["warnings"].append(f"SteamSpy n'a pas répondu (page {state['page']}) 2 fois de suite : page sautée.")
-                state["page"] += 1
-                state["echecs"] = 0
-            else:
-                STATUS["warnings"].append(f"SteamSpy n'a pas répondu (page {state['page']}), reprise au prochain passage.")
+            STATUS["warnings"].append(f"SteamSpy ne répond pas (page {state['page']}), reprise au prochain passage.")
             break
-        state["echecs"] = 0
         if not d:  # page vide : tour du catalogue terminé, on recommence
             state["page"], state["tours"] = 0, state.get("tours", 0) + 1
             break

@@ -114,7 +114,7 @@ def test_catalogue(monkeypatch, tmp_path):
     cat = json.loads((tmp_path / "catalogue_games.json").read_text())["games"]
     assert {g["appid"] for g in cat} == {10, 20}            # moyen, trop peu d'avis et DLC écartés
     state = json.loads((tmp_path / "catalogue_state.json").read_text())
-    assert state == {"page": 0, "tours": 1, "echecs": 0}                # page vide : le tour recommence
+    assert state == {"page": 0, "tours": 1}                # page vide : le tour recommence
 
 
 def test_nouveautes_estimation_sans_appel(monkeypatch, tmp_path):
@@ -140,11 +140,11 @@ def test_catalogue_page_illisible_non_bloquante(monkeypatch, tmp_path):
     f.update_catalogue()
     assert f.STATUS["problems"] == [] and f.STATUS["warnings"]
     assert json.loads((tmp_path / "catalogue_state.json").read_text())["page"] == 0
-    # deuxième échec de suite sur la même page : on la saute
+    # la page suivante répond : seule la page cassée est sautée
+    monkeypatch.setattr(f, "get", lambda url, params=None, **k: {} if params.get("page") == 1 else None)
     f.STATUS.update(problems=[], warnings=[], catalogue_pages=0)
     f.update_catalogue()
-    etat = json.loads((tmp_path / "catalogue_state.json").read_text())
-    assert etat["page"] == 1 and etat["echecs"] == 0 and "sautée" in f.STATUS["warnings"][-1]
+    assert "sautée" in f.STATUS["warnings"][0]
 
 
 def test_liens_manuels_nom_corrige_et_verifie(monkeypatch):
