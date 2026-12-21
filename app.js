@@ -23,7 +23,34 @@ function chargerEtat() {
   try { e = JSON.parse(localStorage.getItem(LS)); } catch {}
   return e || { jeux: {}, reglages: { exclus: "", adultes: "tous" }, vus: null };
 }
-function sauver() { try { localStorage.setItem(LS, JSON.stringify(S.etat)); } catch {} }
+function sauverLocal() { try { localStorage.setItem(LS, JSON.stringify(S.etat)); } catch {} }
+function sauver() { sauverLocal(); S.nuage?.changement(); }
+
+// ---------- synchronisation (Firebase, chargée à la demande) ----------
+function majNuage(nu) {
+  const b = $("#cloudBtn");
+  const txt = { hors: "Se connecter", connexion: "Connexion…", synchro: "Synchro…", ok: "☁ Synchronisé", erreur: "☁ Erreur" }[nu.etat] || "Se connecter";
+  b.textContent = txt;
+  b.title = nu.user ? `Connecté : ${nu.user.nom}${nu.err ? " · " + nu.err : ""} (cliquer pour se déconnecter)` : "Retrouver tes statuts et tes notes sur tous tes appareils (compte Google, comme Sillons)";
+  b.classList.toggle("on", nu.etat === "ok");
+  b.classList.toggle("bad", nu.etat === "erreur");
+  if (nu.err && nu.etat !== "ok") toast("Synchro : " + nu.err);
+}
+async function chargerNuage() {
+  if (S.nuage) return S.nuage;
+  const m = await import("./nuage.js");
+  await m.init({
+    lire: () => S.etat,
+    ecrire: e => { S.etat.jeux = e.jeux; S.etat.reglages = { ...S.etat.reglages, ...e.reglages }; sauverLocal(); appliquerReglages(); rendre(); },
+    etat: majNuage,
+  });
+  S.nuage = m;
+  return m;
+}
+function appliquerReglages() {
+  $("#fAdultes").value = S.etat.reglages.adultes || "tous";
+  $("#exclus").value = S.etat.reglages.exclus || "";
+}
 function migrerAncien() {
   let ancien = null;
   try { ancien = JSON.parse(localStorage.getItem(LS_ANCIEN)); } catch {}
@@ -89,11 +116,12 @@ async function init() {
 
   const plats = ["Tous", ...new Set(S.jeux.map(g => g.platform).filter(Boolean))];
   $("#platforms").innerHTML = plats.map(p => `<button class="chip${p === "Tous" ? " on" : ""}" data-p="${esc(p)}">${esc(p)}</button>`).join("");
-  $("#fAdultes").value = S.etat.reglages.adultes || "tous";
-  $("#exclus").value = S.etat.reglages.exclus || "";
+  appliquerReglages();
   $("#allTitles").innerHTML = [...new Set([...S.jeux.map(g => g.title), ...[...S.finisBase.values()].map(p => p.title)])]
     .sort().map(t => `<option value="${esc(t)}">`).join("");
   rendre();
+  let connecte = null; try { connecte = localStorage.getItem("pioche.nuage"); } catch {}
+  if (connecte) chargerNuage().catch(e => console.warn("Synchro indisponible", e));
 }
 
 function trouver(title) {
@@ -281,9 +309,16 @@ function changer(id, maj, msg) {
   sauver(); rendre();
   const bouges = [...topIds()].filter(x => !rangAvant.has(x)).length;
   toast(msg + (maj.statut === "fini" && bouges ? ` · ${bouges} jeu(x) ont bougé dans ton top 20` : ""), () => {
-    if (avant === undefined) delete S.etat.jeux[id]; else S.etat.jeux[id] = avant;
+    restaurer(id, avant);
     sauver(); rendre();
   });
+}
+// Annulation : remet l'état d'avant, horodaté maintenant pour que la synchro le propage
+function restaurer(id, avant) {
+  const b = S.finisBase.get(id);
+  S.etat.jeux[id] = avant ? { ...avant, maj: Date.now() }
+    : b ? { t: b.title, statut: "fini", note: b.note, maj: Date.now() }
+    : { t: titreDe(id), statut: null, maj: Date.now() };
 }
 function topIds() {
   const notes = S.res.filter(x => x.score != null);
@@ -295,8 +330,11 @@ function action(id, act) {
   if (act === "fini") return demanderNote(id);
   if (act === "supprimer") {
     const avant = S.etat.jeux[id] ? { ...S.etat.jeux[id] } : undefined;
-    S.etat.jeux[id] = { t: titreDe(id), supprime: true }; sauver(); rendre();
-    return toast(`${titreDe(id)} retiré de tes jeux`, () => { if (avant === undefined) delete S.etat.jeux[id]; else S.etat.jeux[id] = avant; sauver(); rendre(); });
+    S.etat.jeux[id] = { t: titreDe(id), supprime: true, maj: Date.now() }; sauver(); rendre();
+    return toast(`${titreDe(id)} retiré de tes jeux`, () => {
+      restaurer(id, avant);
+      sauver(); rendre();
+    });
   }
   if (i && i.statut === act) return changer(id, { statut: null }, `${titreDe(id)} : statut retiré`);
   changer(id, { statut: act }, `${titreDe(id)} → ${STATUTS[act]}`);
@@ -339,8 +377,15 @@ $("#platforms").addEventListener("click", e => {
 });
 for (const id of ["search", "fTaille", "fDuree", "fCoop", "fCaches"])
   $("#" + id).addEventListener(id === "search" ? "input" : "change", () => { S.limite = PAS; rendre(); });
-$("#fAdultes").addEventListener("change", e => { S.etat.reglages.adultes = e.target.value; sauver(); rendre(); });
-$("#exclus").addEventListener("change", e => { S.etat.reglages.exclus = e.target.value; sauver(); rendre(); });
+$("#fAdultes").addEventListener("change", e => { S.etat.reglages.adultes = e.target.value; S.etat.reglages.maj = Date.now(); sauver(); rendre(); });
+$("#exclus").addEventListener("change", e => { S.etat.reglages.exclus = e.target.value; S.etat.reglages.maj = Date.now(); sauver(); rendre(); });
+$("#cloudBtn").addEventListener("click", async () => {
+  try {
+    const m = await chargerNuage();
+    if (m.NU.user) { if (confirm("Te déconnecter ? Tes statuts restent sur cet appareil.")) m.deconnecter(); }
+    else m.connecter();
+  } catch (e) { toast("Synchro indisponible : " + (e.message || e)); }
+});
 $("#searchFinis").addEventListener("input", renderPile);
 $("#more").addEventListener("click", () => { S.limite += PAS; rendre(); });
 
@@ -364,7 +409,7 @@ $("#exportBtn").addEventListener("click", async () => {
 $("#importBtn").addEventListener("click", () => {
   const t = $("#backup");
   if (t.hidden) { t.hidden = false; t.value = ""; t.focus(); return toast("Colle ta sauvegarde puis clique à nouveau sur Restaurer"); }
-  try { const e = JSON.parse(t.value); if (!e.jeux) throw 0; S.etat = e; sauver(); t.hidden = true; rendre(); toast("Sauvegarde restaurée"); }
+  try { const e = JSON.parse(t.value); if (!e.jeux) throw 0; for (const j of Object.values(e.jeux)) j.maj = Date.now(); e.reglages = { ...(e.reglages || {}), maj: Date.now() }; S.etat = e; sauver(); t.hidden = true; rendre(); toast("Sauvegarde restaurée"); }
   catch { toast("Ce texte n'est pas une sauvegarde valide"); }
 });
 

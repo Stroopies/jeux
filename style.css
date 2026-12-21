@@ -83,3 +83,7 @@ dialog label{display:flex;flex-direction:column;gap:.3rem;color:var(--mut);font-
   .side{grid-column:1/-1;flex-direction:row;align-items:center}
   .played th:nth-child(3){display:none}
 }
+.cloud{margin-left:auto;background:var(--panel2);border:1px solid var(--line);color:var(--mut);border-radius:999px;padding:.4rem .9rem;font:inherit;cursor:pointer;min-height:38px}
+.cloud.on{color:var(--gem);border-color:var(--gem)}.cloud.bad{color:#e2604a;border-color:#e2604a}
+header{position:relative}
+@media (max-width:700px){.cloud{position:absolute;top:.7rem;right:.8rem;min-height:32px;padding:.3rem .8rem;font-size:.85rem}}

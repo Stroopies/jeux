@@ -1,0 +1,115 @@
+// Pioche — synchronisation entre appareils (lot 2), chargée à la demande par app.js.
+// Même projet Firebase que Sillons (même compte Google, aucune configuration en plus) : les règles Firestore
+// de ce projet donnent à chaque utilisateur connecté son dossier utilisateurs/{uid}/… ; Pioche n'écrit que
+// le document utilisateurs/{uid}/pioche/etat. La configuration web est publique par nature (elle identifie le projet).
+const CONFIG = {
+  apiKey: "AIzaSyC2l4ZeQh7sPJ-cOyUegboe_2DWDow6A1k",
+  authDomain: "sillons-d139d.firebaseapp.com",
+  projectId: "sillons-d139d",
+  storageBucket: "sillons-d139d.firebasestorage.app",
+  messagingSenderId: "88141177160",
+  appId: "1:88141177160:web:5f34a5fbc68ef5710f537d",
+};
+const APP_CHECK = "6LffrkouAAAAAI3MzcDc6gXVzJnAgnLPcqh6R4jf";
+const SDK = "https://www.gstatic.com/firebasejs/11.0.2/";
+
+// Fusion de deux états : pour chaque jeu, la modification la plus récente gagne (une suppression est une modification).
+export function fusionner(a, b) {
+  const jeux = { ...(a?.jeux || {}) };
+  for (const [id, e] of Object.entries(b?.jeux || {}))
+    if (!jeux[id] || (e?.maj || 0) > (jeux[id].maj || 0)) jeux[id] = e;
+  const ra = a?.reglages || {}, rb = b?.reglages || {};
+  const reglages = (rb.maj || 0) > (ra.maj || 0) ? rb : ra;
+  return { jeux, reglages };
+}
+const canon = x => JSON.stringify(x, (k, v) => v && typeof v === "object" && !Array.isArray(v)
+  ? Object.keys(v).sort().reduce((o, c) => (o[c] = v[c], o), {}) : v);
+
+let fb = null, ref = null, stop = null, dernierDistant = "", minuteur = 0, hooks = null;
+export const NU = { user: null, etat: "hors", err: "" };
+
+async function charger() {
+  if (fb) return fb;
+  const [a, au, fs] = await Promise.all([import(SDK + "firebase-app.js"), import(SDK + "firebase-auth.js"), import(SDK + "firebase-firestore.js")]);
+  const app = a.initializeApp(CONFIG, "pioche");
+  if (/^(stroopies\.github\.io|localhost)$/.test(location.hostname)) try {
+    const ac = await import(SDK + "firebase-app-check.js");
+    ac.initializeAppCheck(app, { provider: new ac.ReCaptchaEnterpriseProvider(APP_CHECK), isTokenAutoRefreshEnabled: true });
+  } catch (e) { console.warn("App Check indisponible", e); }
+  const auth = au.getAuth(app);
+  let db; try { db = fs.initializeFirestore(app, { localCache: fs.memoryLocalCache() }); } catch { db = fs.getFirestore(app); }
+  fb = { app, auth, db, au, fs };
+  au.onAuthStateChanged(auth, u => u ? demarrer(u) : arreter());
+  return fb;
+}
+
+const signal = () => hooks?.etat(NU);
+const message = e => ({ "auth/network-request-failed": "pas de réseau", "auth/unauthorized-domain": "ce site n'est pas autorisé dans le projet Firebase", "auth/popup-blocked": "fenêtre de connexion bloquée" })[e?.code]
+  || String(e?.message || "erreur inconnue").replace(/^Firebase: /, "");
+
+// hooks = { lire(): état local, ecrire(état fusionné), etat(NU) }
+export async function init(h) {
+  hooks = h;
+  let connecte = null; try { connecte = localStorage.getItem("pioche.nuage"); } catch {}
+  if (!connecte) return;
+  NU.etat = "connexion"; signal();
+  try {
+    const { auth, au } = await charger();
+    await au.getRedirectResult(auth).catch(() => {});
+  } catch (e) { NU.etat = "hors"; NU.err = message(e); signal(); }
+}
+
+export async function connecter() {
+  NU.err = ""; NU.etat = "connexion"; signal();
+  try {
+    const { auth, au } = await charger();
+    const p = new au.GoogleAuthProvider(); p.setCustomParameters({ prompt: "select_account" });
+    try { await au.signInWithPopup(auth, p); }
+    catch (e) {
+      if (e.code === "auth/popup-closed-by-user" || e.code === "auth/cancelled-popup-request") { NU.etat = "hors"; signal(); return; }
+      if (!["auth/popup-blocked", "auth/operation-not-supported-in-environment", "auth/web-storage-unsupported"].includes(e.code)) throw e;
+      try { localStorage.setItem("pioche.nuage", "1"); } catch {}
+      await au.signInWithRedirect(auth, p);
+    }
+  } catch (e) { NU.etat = "hors"; NU.err = message(e); signal(); }
+}
+
+export async function deconnecter() {
+  try { const { auth, au } = await charger(); await au.signOut(auth); } catch {}
+  try { localStorage.removeItem("pioche.nuage"); } catch {}
+  arreter(); NU.user = null; NU.etat = "hors"; signal();
+}
+
+function demarrer(u) {
+  arreter();
+  try { localStorage.setItem("pioche.nuage", "1"); } catch {}
+  NU.user = { uid: u.uid, nom: u.displayName || u.email || "" }; NU.etat = "synchro"; signal();
+  const { db, fs } = fb;
+  ref = fs.doc(db, "utilisateurs", u.uid, "pioche", "etat");
+  stop = fs.onSnapshot(ref, snap => {
+    if (snap.metadata.hasPendingWrites) return;
+    const distant = snap.exists() ? snap.data() : { jeux: {}, reglages: {} };
+    dernierDistant = canon({ jeux: distant.jeux || {}, reglages: distant.reglages || {} });
+    const local = hooks.lire();
+    const fus = fusionner(local, distant);
+    if (canon(fus) !== canon({ jeux: local.jeux || {}, reglages: local.reglages || {} })) hooks.ecrire(fus);
+    NU.etat = "ok"; NU.err = ""; signal();
+    if (canon(fus) !== dernierDistant) envoyer(0);   // ce téléphone avait des changements que le nuage n'a pas
+  }, e => { NU.etat = "erreur"; NU.err = message(e); signal(); });
+}
+
+function arreter() { stop?.(); stop = null; ref = null; }
+
+// Appelé par app.js à chaque changement local
+export function changement() { if (ref) { clearTimeout(minuteur); minuteur = setTimeout(() => envoyer(0), 1500); } }
+
+async function envoyer() {
+  if (!ref) return;
+  const local = hooks.lire(), doc = { jeux: local.jeux || {}, reglages: local.reglages || {} };
+  if (canon(doc) === dernierDistant) return;
+  try {
+    await fb.fs.setDoc(ref, { ...doc, maj: Date.now(), app: "Pioche" });
+    dernierDistant = canon(doc); NU.etat = "ok"; NU.err = "";
+  } catch (e) { NU.etat = "erreur"; NU.err = message(e); }
+  signal();
+}

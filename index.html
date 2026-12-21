@@ -5,6 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Pioche</title>
 <meta name="theme-color" content="#14110f">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Pioche">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -15,6 +20,7 @@
     <button data-tab="explorer">Explorer</button>
     <button data-tab="pile">Ma pile <span class="nb" id="nbPile"></span></button>
   </nav>
+  <button id="cloudBtn" class="cloud">Se connecter</button>
 </header>
 
 <main>
@@ -63,7 +69,7 @@
       <div class="row"><button class="btn ghost" id="exportBtn">Copier une sauvegarde</button>
         <button class="btn ghost" id="importBtn">Restaurer une sauvegarde</button></div>
       <textarea id="backup" rows="4" placeholder="Colle ici une sauvegarde pour la restaurer" hidden></textarea>
-      <p class="meta">Tes statuts et tes notes restent dans ce navigateur jusqu'à la synchronisation (lot 2).</p>
+      <p class="meta">Connecte-toi (bouton en haut, même compte Google que Sillons) pour retrouver tes statuts et tes notes sur tous tes appareils. Sans connexion, ils restent dans ce navigateur.</p>
     </details>
   </section>
 </main>

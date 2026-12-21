@@ -9,13 +9,15 @@ Appli perso de suggestions de jeux pour Gaylor (et peut-être quelques proches).
 |---|---|
 | `index.html`, `style.css` | page et thème (sombre, « mine » : roche, cuivre, pépite) |
 | `app.js` | données, état utilisateur (localStorage `pioche.v1`), rendu des 3 onglets, actions |
+| `nuage.js` | synchro Firebase (projet de Sillons, doc `utilisateurs/{uid}/pioche/etat`, la modif la plus récente gagne par jeu via `maj`) ; chargé seulement si on se connecte |
+| `manifest.webmanifest`, `icon-*.png` | appli installable |
 | `scoring.js` | score v2 (PUR, aucun DOM) : qualité par tranche d'avis + ressemblance, plafond par genre |
 | `data/*.json` | rempli par le robot (`steam_games` = sorties 60 j, `catalogue_games` + `catalogue_state` = bons jeux plus anciens via SteamSpy, `sheet_steam`, `played_steam`, `robot_status`) ou importé du sheet (`sheet_games`, `played`, `upcoming`) ; `taxo.json` = genres + filtre adulte |
 | `scripts/fetch_steam.py` | robot ; `config.json` = ses seuils ; `data/appid_overrides.json` = corrections manuelles |
-| `tests/` | `test_robot.py` (pytest, fixtures) ; `js/*.test.js` (node --test) |
+| `tests/` | `test_robot.py` (pytest, fixtures) ; `js/*.test.*` (node --test) |
 
 ## Commandes
-- Tests JS : `node --test tests/js/*.test.js` (< 1 s, hors ligne)
+- Tests JS : `node --test tests/js/*.test.*` (< 1 s, hors ligne)
 - Tests robot : `python -m pytest -q` (hors ligne, fixtures)
 - Le robot se relance tout seul quand `scripts/fetch_steam.py` ou `config.json` changent (push sur main).
 - Robot en essai : `python scripts/fetch_steam.py --limit 5 --dry-run` (l'espace de travail de Claude n'a pas accès à Steam : on teste sur fixtures)
