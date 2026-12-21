@@ -1,0 +1,15 @@
+{
+  "nouveautes": {
+    "jours": 60,
+    "pages_max": 40,
+    "avis_min": 50,
+    "pourcentage_min": 75,
+    "note_steamdb_min": 78,
+    "suivi_jours": 120
+  },
+  "jeux_du_sheet": {
+    "recherches_par_jour": 150,
+    "rafraichissements_par_jour": 120,
+    "rafraichir_tous_les_jours": 7
+  }
+}

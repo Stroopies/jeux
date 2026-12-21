@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jeux — suggestions</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div class="brand"><span class="logo">▶</span> Jeux <small>suggestions</small></div>
+  <nav id="tabs">
+    <button data-tab="suggestions" class="on">Pour moi</button>
+    <button data-tab="nouveautes">Nouveautés</button>
+    <button data-tab="mesjeux">Mes jeux</button>
+    <button data-tab="gouts">Mes goûts</button>
+  </nav>
+</header>
+
+<main>
+  <section id="suggestions" class="tab on">
+    <div class="toolbar">
+      <input id="search" type="search" placeholder="Rechercher un jeu ou un tag…">
+      <div class="chips" id="platforms"></div>
+      <label class="toggle"><input type="checkbox" id="hidePlayed" checked> Masquer les jeux notés</label>
+    </div>
+    <div class="seg" id="notoSeg">
+      <button data-n="tres" class="on">Très connus</button>
+      <button data-n="assez">Assez connus</button>
+      <button data-n="peu">Peu connus</button>
+    </div>
+    <div class="cols">
+      <div class="col" data-n="tres"><h2>Très connus <span class="hint">&gt; 20 000 avis</span></h2><ol class="list"></ol></div>
+      <div class="col" data-n="assez"><h2>Assez connus <span class="hint">8 000 – 20 000</span></h2><ol class="list"></ol></div>
+      <div class="col" data-n="peu"><h2>Peu connus <span class="hint">≤ 8 000</span></h2><ol class="list"></ol></div>
+    </div>
+  </section>
+
+  <section id="nouveautes" class="tab">
+    <p class="meta" id="robotInfo"></p>
+    <div class="two">
+      <div><h2>Sorties récentes bien notées</h2><ol class="list" id="newList"></ol></div>
+      <div><h2>À venir</h2><ul class="plain" id="upcoming"></ul></div>
+    </div>
+  </section>
+
+  <section id="mesjeux" class="tab">
+    <div class="toolbar">
+      <input id="searchPlayed" type="search" placeholder="Filtrer mes jeux…">
+      <button id="addPlayed" class="btn">+ Ajouter un jeu</button>
+      <button id="exportPlayed" class="btn ghost">Exporter (played.json)</button>
+    </div>
+    <p class="meta" id="playedInfo"></p>
+    <table class="played"><thead><tr><th>Jeu</th><th>Note /10</th><th>Tags</th><th></th></tr></thead><tbody id="playedBody"></tbody></table>
+  </section>
+
+  <section id="gouts" class="tab">
+    <p class="meta">Calculé à partir de tes notes : un tag gagne du poids quand il apparaît (surtout en tête de liste) sur des jeux que tu as notés au-dessus de ta moyenne.</p>
+    <div class="two">
+      <div><h2>Tags préférés</h2><ul class="bars" id="bestTags"></ul></div>
+      <div><h2>Tags les moins aimés</h2><ul class="bars" id="worstTags"></ul></div>
+    </div>
+  </section>
+</main>
+
+<dialog id="rateDlg">
+  <form method="dialog">
+    <h3 id="rateTitle"></h3>
+    <label id="rateNameRow">Nom du jeu <input id="rateName" type="text"></label>
+    <label>Ta note sur 10 <input id="rateNote" type="number" min="0" max="10" step="0.5" required></label>
+    <label>Tags (séparés par des virgules) <textarea id="rateTags" rows="3"></textarea></label>
+    <div class="actions"><button value="cancel" class="btn ghost" formnovalidate>Annuler</button><button value="ok" class="btn">Enregistrer</button></div>
+  </form>
+</dialog>
+
+<script src="scoring.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
