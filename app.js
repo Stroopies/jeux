@@ -137,14 +137,15 @@ function infoDe(id) {
   if (b) return { t: b.title, statut: "fini", note: b.note };
   return null;
 }
+const NOTABLES = ["fini", "pause", "encours"];   // un jeu en pause peut être noté ; repris, il garde sa note
 function notesActuelles() {
   const out = [], ids = new Set([...S.finisBase.keys(), ...Object.keys(S.etat.jeux)]);
   for (const id of ids) {
     const i = infoDe(id);
-    if (!i || i.statut !== "fini" || typeof i.note !== "number") continue;
+    if (!i || !NOTABLES.includes(i.statut) || typeof i.note !== "number") continue;
     const g = S.parId.get(id), b = S.finisBase.get(id);
     const tags = (b && b.tags.length ? b.tags : null) || (g && g.tags) || Scoring.normTags(i.tags);
-    out.push({ id, title: i.t || (b && b.title) || (g && g.title), note: i.note, tags });
+    out.push({ id, title: i.t || (b && b.title) || (g && g.title), note: i.note, statut: i.statut, tags });
   }
   return out;
 }
@@ -273,13 +274,13 @@ function renderPile() {
   $("#nbPile").textContent = encours.length + pause.length + envie.length || "";
   $("#pileBlocs").innerHTML =
     bloc("En cours", encours, () => b("pause", "⏸ Pause") + b("fini", "✓ Fini"))
-    + bloc("En pause", pause, id => `<label class="toggle"><input type="checkbox" data-reprendre ${infoDe(id).reprendre ? "checked" : ""}> à reprendre</label>` + b("encours", "▶ Reprendre") + b("fini", "✓ Fini"))
+    + bloc("En pause", pause, id => `<label class="toggle"><input type="checkbox" data-reprendre ${infoDe(id).reprendre ? "checked" : ""}> à reprendre</label>` + b("noter", typeof infoDe(id).note === "number" ? `★ ${fmt(infoDe(id).note)}/10` : "☆ Noter") + b("encours", "▶ Reprendre") + b("fini", "✓ Fini"))
     + bloc("Envie", envie, () => b("encours", "▶ Commencer") + b("envie", "Retirer"))
     + bloc("Pas pour moi", non, () => b("non", "Remettre"), false)
     || `<p class="meta">Ta pile est vide. Dans Explorer ou Aujourd'hui : ♡ envie, ▶ en cours, ✓ fini et noté, ✕ pas pour moi.</p>`;
 
   const q = norm($("#searchFinis").value);
-  const finis = notesActuelles().filter(p => !q || norm(p.title).includes(q)).sort((a, b) => b.note - a.note);
+  const finis = notesActuelles().filter(p => p.statut === "fini").filter(p => !q || norm(p.title).includes(q)).sort((a, b) => b.note - a.note);
   $("#finisInfo").textContent = `${finis.length} jeux · moyenne ${fmt(finis.reduce((s, p) => s + p.note, 0) / (finis.length || 1), 1)}`;
   $("#finisBody").innerHTML = finis.map(p => `<tr data-id="${esc(p.id)}"><td>${esc(p.title)}</td><td><button class="btn small ghost" data-act="fini">${fmt(p.note)}</button></td><td class="lacts"><button class="btn small ghost" data-act="supprimer" title="Retirer de mes jeux">✕</button></td></tr>`).join("");
 }
@@ -308,7 +309,7 @@ function changer(id, maj, msg) {
   const rangAvant = topIds();
   sauver(); rendre();
   const bouges = [...topIds()].filter(x => !rangAvant.has(x)).length;
-  toast(msg + (maj.statut === "fini" && bouges ? ` · ${bouges} jeu(x) ont bougé dans ton top 20` : ""), () => {
+  toast(msg + (typeof maj.note === "number" && bouges ? ` · ${bouges} jeu(x) ont bougé dans ton top 20` : ""), () => {
     restaurer(id, avant);
     sauver(); rendre();
   });
@@ -328,6 +329,7 @@ function topIds() {
 function action(id, act) {
   const i = infoDe(id);
   if (act === "fini") return demanderNote(id);
+  if (act === "noter") return demanderNote(id, true);   // note sans changer le statut
   if (act === "supprimer") {
     const avant = S.etat.jeux[id] ? { ...S.etat.jeux[id] } : undefined;
     S.etat.jeux[id] = { t: titreDe(id), supprime: true, maj: Date.now() }; sauver(); rendre();
@@ -344,7 +346,7 @@ function action(id, act) {
 const REPERES = {
   10: ["Inoubliable", "Un de mes jeux préférés, toutes époques confondues."],
   9: ["Exceptionnel", "Il m'a marqué et j'y repense encore."],
-  8: ["Excellent", "Un vrai coup de cœur, savouré jusqu'au bout."],
+  8: ["Excellent", "Un vrai coup de cœur, que je recommande sans hésiter."],
   7: ["Très bon", "Beaucoup de plaisir, mais pas l'élan pour tout finir."],
   6: ["Bon", "De vraies qualités, mais pas mon style."],
   5: ["Mitigé", "Je n'ai pas été convaincu."],
@@ -362,14 +364,14 @@ function comparables(id, n) {
 }
 function aideNote(id, n) {
   if (n == null) return `<ul class="echelle">${Object.keys(REPERES).reverse().map(v => `<li><b>${v}</b><span><strong>${REPERES[v][0]}</strong> ${REPERES[v][1]}</span></li>`).join("")}</ul>`;
-  const puces = l => l.map(x => `<span class="puce">${esc(x.title)}</span>`).join("");
+  const puces = l => l.map(x => `<span class="puce">${esc(x.title)}${x.statut === "pause" ? " ⏸" : ""}</span>`).join("");
   return `<p class="repere"><strong>${n} · ${REPERES[n][0]}</strong><br>${REPERES[n][1]}</p>` +
     comparables(id, n).map(({ v, jeux }) => `<section class="cmp${v === n ? " ici" : ""}"><h4>Tes ${v} <small>${jeux.length}</small></h4>` +
       (jeux.length ? `<div class="puces">${puces(jeux.slice(0, jeux.length > 9 ? 8 : 9))}</div>` + (jeux.length > 9 ? `<details><summary>Voir les ${jeux.length - 8} autres</summary><div class="puces">${puces(jeux.slice(8))}</div></details>` : "")
         : `<p class="meta">Aucun jeu pour l'instant.</p>`) + `</section>`).join("");
 }
 
-function demanderNote(id) {
+function demanderNote(id, garderStatut = false) {
   const dlg = $("#noteDlg"), i = infoDe(id);
   let choix = null;
   const choisir = n => {
@@ -386,7 +388,7 @@ function demanderNote(id) {
   choisir(i && typeof i.note === "number" ? Math.round(i.note) : null);
   dlg.returnValue = "";
   dlg.onclose = () => {
-    if (dlg.returnValue === "ok" && choix != null) changer(id, { statut: "fini", note: choix, reprendre: false }, `${titreDe(id)} noté ${choix}/10`);
+    if (dlg.returnValue === "ok" && choix != null) changer(id, garderStatut ? { note: choix } : { statut: "fini", note: choix, reprendre: false }, `${titreDe(id)} noté ${choix}/10${garderStatut ? ", toujours en pause" : ""}`);
   };
   dlg.showModal();
 }
@@ -436,7 +438,7 @@ $("#addDlg").addEventListener("close", () => {
   const id = g ? g.id : base ? base.id : idDe(nom);
   const statut = $("#addStatut").value, note = parseInt($("#addNote").value, 10);
   const maj = { statut, t: g ? g.title : nom };
-  if (statut === "fini" && !isNaN(note)) maj.note = note;
+  if (["fini", "pause"].includes(statut) && !isNaN(note)) maj.note = note;
   if (!g && $("#addTags").value.trim()) maj.tags = Scoring.normTags($("#addTags").value);
   changer(id, maj, `${maj.t} ajouté (${STATUTS[statut]})`);
 });

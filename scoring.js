@@ -49,14 +49,14 @@
   function profil(notes) {
     const avecTags = notes.filter(p => typeof p.note === "number" && normTags(p.tags).length);
     const idf = idfOf(avecTags.map(p => normTags(p.tags)));
-    const all = avecTags.map(p => ({ title: p.title, note: p.note, v: vec(normTags(p.tags), idf) }));
+    const all = avecTags.map(p => ({ id: p.id, title: p.title, note: p.note, v: vec(normTags(p.tags), idf) }));
     return { idf, aimes: all.filter(p => p.note >= NOTE_AIME), tous: all };
   }
 
   // Ressemblance d'un jeu + ses voisins pour l'explication (des deux côtés)
-  function ressemblance(tags, prof) {
+  function ressemblance(tags, prof, id) {   // id : le jeu lui-même, à ne pas comparer à sa propre note
     const v = vec(normTags(tags), prof.idf);
-    const sims = prof.tous.map(p => ({ title: p.title, note: p.note, s: cos(v, p.v) })).sort((a, b) => b.s - a.s);
+    const sims = prof.tous.filter(p => id == null || p.id !== id).map(p => ({ title: p.title, note: p.note, s: cos(v, p.v) })).sort((a, b) => b.s - a.s);
     const aimes = sims.filter(p => p.note >= NOTE_AIME);
     const top = aimes.slice(0, K);
     const valeur = top.length ? top.reduce((s, p) => s + p.s, 0) / K : 0;
@@ -97,7 +97,7 @@
     }
     const rangQ = Object.fromEntries(Object.entries(groupes).map(([t, v]) => [t, centiles(v)]));
     const res = candidats.map(g => {
-      const r = ressemblance(g.tags, prof), t = tranche(g);
+      const r = ressemblance(g.tags, prof, g.id), t = tranche(g);
       return { g, r, qualite: t ? rangQ[t](noteQualite(g)) : null };
     });
     const rangA = centiles(res.map(x => x.r.valeur));

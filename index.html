@@ -89,7 +89,7 @@
     <label>Nom du jeu <input id="addName" list="allTitles" required autocomplete="off"></label>
     <datalist id="allTitles"></datalist>
     <label>Statut <select id="addStatut"><option value="fini">Fini</option><option value="encours">En cours</option><option value="pause">En pause</option><option value="envie">Envie</option></select></label>
-    <label>Note sur 10 (si fini) <input id="addNote" type="number" min="0" max="10" step="1"></label>
+    <label>Note sur 10 (si fini ou en pause) <input id="addNote" type="number" min="0" max="10" step="1"></label>
     <label>Tags (si le jeu n'est pas connu de l'appli) <input id="addTags" type="text" placeholder="ex. jrpg, story rich"></label>
     <div class="actions"><button value="cancel" class="btn ghost" formnovalidate>Annuler</button><button value="ok" class="btn">Ajouter</button></div>
   </form>

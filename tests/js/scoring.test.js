@@ -44,3 +44,9 @@ test("au plus 3 jeux d'un même genre dans les 20 premiers", () => {
   assert.equal(ord.slice(0, 20).filter(x => x.genre === "rythme").length, 3);
   assert.equal(ord.length, 30);
 });
+
+test("un jeu noté en pause n'est pas comparé à lui-même", () => {
+  const g = jeu("Hades", ["roguelike", "action"], 95, 50000);
+  const [x] = S.classer([g], [...notes, { id: g.id, title: "Hades", tags: g.tags, note: 9 }]);
+  assert.ok(x.r.voisins.every(v => v.title !== "Hades"));
+});

@@ -35,7 +35,7 @@ Appli perso de suggestions de jeux pour Gaylor (et peut-être quelques proches).
 - **Identifiants** : `s<appid>` sinon `t:<titre normalisé>`. Jamais réutilisés.
 - **Score personnel = navigateur uniquement.** Tout changement de formule : tests à jour et top 20 avant/après montré à Gaylor.
 - Score v2 (décidé le 21/12/2026, validé par le test à l'aveugle de Gaylor) : 0,5 × centile SteamDB dans sa tranche d'avis (< 2 000 / 2 000-20 000 / > 20 000, plancher 100 avis) + 0,5 × centile de ressemblance (moyenne des 3 meilleurs cosinus TF-IDF avec les jeux notés ≥ 8). Pas de terme « ratés », pas d'âge, pas de durée dans le score (ce sont des filtres). Au plus 3 jeux d'un même genre dans les 20 premiers. Aucun curseur.
-- Un **abandon n'est pas un signal négatif** ; « Pas pour moi » masque sans toucher aux goûts. Les 350 jeux du sheet sont du repérage, pas des envies.
+- Un **abandon n'est pas un signal négatif** ; « Pas pour moi » masque sans toucher aux goûts. Un jeu **en pause peut être noté** (il reste en pause, sa note compte dans les goûts, jamais comparé à lui-même). Les 350 jeux du sheet sont du repérage, pas des envies.
 - Jeux adultes **visibles par défaut** (filtres « masqués » / « seulement eux »). Coop : pas que le lundi.
 - Même origine que Sillons (`stroopies.github.io`) : clés localStorage préfixées `pioche.`.
 - Interface et textes en **français**.
