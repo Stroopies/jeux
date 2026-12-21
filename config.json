@@ -10,6 +10,9 @@
   "jeux_du_sheet": {
     "recherches_par_jour": 150,
     "rafraichissements_par_jour": 120,
-    "rafraichir_tous_les_jours": 7
+    "rafraichir_tous_les_jours": 7,
+    "annees_recentes": 2,
+    "ecart_max": 8,
+    "jeux_de_calibrage": 10
   }
 }

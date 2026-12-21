@@ -1,602 +1,707 @@
 {
  "Persona 5 Royal": {
   "appid": 1687950,
-  "name": "Persona 5 Royal"
- },
- "Divinity: Original Sin II": {
-  "appid": null,
-  "name": null
+  "name": "Persona 5 Royal",
+  "confidence": "sur"
  },
  "BioShock Infinite": {
   "appid": 8870,
-  "name": "BioShock Infinite: Legacy Edition"
+  "name": "BioShock Infinite: Legacy Edition",
+  "confidence": "sur"
  },
  "Undertale": {
   "appid": 391540,
-  "name": "Undertale"
+  "name": "Undertale",
+  "confidence": "sur"
  },
  "Okami HD": {
   "appid": 587620,
-  "name": "Okami HD"
+  "name": "Okami HD",
+  "confidence": "sur"
  },
  "Batman: Arkham City": {
   "appid": 200260,
-  "name": "Batman: Arkham City - Game of the Year Edition"
+  "name": "Batman: Arkham City - Game of the Year Edition",
+  "confidence": "sur"
  },
  "Metal Gear Solid V: The Phantom Pain": {
   "appid": 287700,
-  "name": "METAL GEAR SOLID V: THE PHANTOM PAIN"
- },
- "Batman: Arkham Asylum": {
-  "appid": 35020,
-  "name": "Batman: Arkham Asylum Demo"
+  "name": "METAL GEAR SOLID V: THE PHANTOM PAIN",
+  "confidence": "sur"
  },
  "Mark of the Ninja": {
   "appid": 214560,
-  "name": "Mark of the Ninja"
+  "name": "Mark of the Ninja",
+  "confidence": "sur"
  },
  "Dishonored": {
   "appid": 205100,
-  "name": "Dishonored"
+  "name": "Dishonored",
+  "confidence": "sur"
  },
  "Into the Breach": {
   "appid": 590380,
-  "name": "Into the Breach"
+  "name": "Into the Breach",
+  "confidence": "sur"
  },
  "Brothers: A Tale of Two Sons": {
   "appid": 225080,
-  "name": "Brothers - A Tale of Two Sons"
+  "name": "Brothers - A Tale of Two Sons",
+  "confidence": "sur"
  },
  "Dead Cells": {
   "appid": 588650,
-  "name": "Dead Cells"
+  "name": "Dead Cells",
+  "confidence": "sur"
  },
  "Psychonauts 2": {
   "appid": 607080,
-  "name": "Psychonauts 2"
+  "name": "Psychonauts 2",
+  "confidence": "sur"
  },
  "Devil May Cry 5": {
   "appid": 601150,
-  "name": "Devil May Cry 5"
+  "name": "Devil May Cry 5",
+  "confidence": "sur"
  },
  "LIMBO": {
   "appid": 48000,
-  "name": "LIMBO"
+  "name": "LIMBO",
+  "confidence": "sur"
  },
  "Monster Hunter: World": {
   "appid": 582010,
-  "name": "Monster Hunter: World"
+  "name": "Monster Hunter: World",
+  "confidence": "sur"
  },
  "Night in the Woods": {
   "appid": 481510,
-  "name": "Night in the Woods"
+  "name": "Night in the Woods",
+  "confidence": "sur"
  },
  "Pentiment": {
   "appid": 1205520,
-  "name": "Pentiment"
+  "name": "Pentiment",
+  "confidence": "sur"
  },
  "Steins;Gate (Steam)": {
   "appid": 412830,
-  "name": "STEINS;GATE"
+  "name": "STEINS;GATE",
+  "confidence": "sur"
  },
  "Crypt of the NecroDancer (Steam)": {
   "appid": 247080,
-  "name": "Crypt of the NecroDancer"
+  "name": "Crypt of the NecroDancer",
+  "confidence": "sur"
  },
  "Persona 4 Golden": {
   "appid": 1113000,
-  "name": "Persona 4 Golden"
+  "name": "Persona 4 Golden",
+  "confidence": "sur"
  },
  "Dishonored 2": {
   "appid": 403640,
-  "name": "Dishonored 2"
+  "name": "Dishonored 2",
+  "confidence": "sur"
  },
  "CrossCode": {
   "appid": 368340,
-  "name": "CrossCode"
+  "name": "CrossCode",
+  "confidence": "sur"
  },
  "Bug Fables: The Everlasting Sapling": {
   "appid": 1082710,
-  "name": "Bug Fables: The Everlasting Sapling"
+  "name": "Bug Fables: The Everlasting Sapling",
+  "confidence": "sur"
  },
  "Yakuza 0": {
   "appid": 2988580,
-  "name": "Yakuza 0 Director's Cut"
+  "name": "Yakuza 0 Director's Cut",
+  "confidence": "sur"
  },
  "Hotline Miami": {
   "appid": 219150,
-  "name": "Hotline Miami"
+  "name": "Hotline Miami",
+  "confidence": "sur"
  },
  "Manifold Garden": {
   "appid": 473950,
-  "name": "Manifold Garden"
+  "name": "Manifold Garden",
+  "confidence": "sur"
  },
  "Shovel Knight": {
   "appid": 250760,
-  "name": "Shovel Knight: Treasure Trove"
+  "name": "Shovel Knight: Treasure Trove",
+  "confidence": "doute"
  },
  "Metro Exodus": {
   "appid": 412020,
-  "name": "Metro Exodus"
+  "name": "Metro Exodus",
+  "confidence": "sur"
  },
  "Death's Door": {
   "appid": 894020,
-  "name": "Death's Door"
+  "name": "Death's Door",
+  "confidence": "sur"
  },
  "Ratchet & Clank: Rift Apart": {
   "appid": 1895880,
-  "name": "Ratchet & Clank: Rift Apart"
+  "name": "Ratchet & Clank: Rift Apart",
+  "confidence": "sur"
  },
  "Frostpunk": {
   "appid": 323190,
-  "name": "Frostpunk"
+  "name": "Frostpunk",
+  "confidence": "sur"
  },
  "Rakuen": {
   "appid": 559210,
-  "name": "Rakuen"
+  "name": "Rakuen",
+  "confidence": "sur"
  },
  "Hyper Light Drifter": {
   "appid": 257850,
-  "name": "Hyper Light Drifter"
+  "name": "Hyper Light Drifter",
+  "confidence": "sur"
  },
  "GRIS (Steam)": {
   "appid": 683320,
-  "name": "GRIS"
+  "name": "GRIS",
+  "confidence": "sur"
  },
  "Tales of Arise": {
   "appid": 740130,
-  "name": "Tales of ARISE"
+  "name": "Tales of ARISE",
+  "confidence": "sur"
  },
  "Unpacking": {
   "appid": 1135690,
-  "name": "Unpacking"
+  "name": "Unpacking",
+  "confidence": "sur"
  },
  "Danganronpa 2: Goodbye Despair": {
   "appid": 413420,
-  "name": "Danganronpa 2: Goodbye Despair"
+  "name": "Danganronpa 2: Goodbye Despair",
+  "confidence": "sur"
  },
  "Katana ZERO": {
   "appid": 460950,
-  "name": "Katana ZERO"
- },
- "Life is Strange": {
-  "appid": 532210,
-  "name": "Life is Strange 2"
+  "name": "Katana ZERO",
+  "confidence": "sur"
  },
  "Beacon Pines": {
   "appid": 1269640,
-  "name": "Beacon Pines"
+  "name": "Beacon Pines",
+  "confidence": "sur"
  },
  "The Great Ace Attorney Chronicles": {
   "appid": 1158850,
-  "name": "The Great Ace Attorney Chronicles"
+  "name": "The Great Ace Attorney Chronicles",
+  "confidence": "sur"
  },
  "Kena: Bridge of Spirits": {
   "appid": 1954200,
-  "name": "Kena: Bridge of Spirits"
+  "name": "Kena: Bridge of Spirits",
+  "confidence": "sur"
  },
  "Danganronpa: Trigger Happy Havoc": {
   "appid": 413410,
-  "name": "Danganronpa: Trigger Happy Havoc"
+  "name": "Danganronpa: Trigger Happy Havoc",
+  "confidence": "sur"
  },
  "Pyre": {
   "appid": 462770,
-  "name": "Pyre"
+  "name": "Pyre",
+  "confidence": "sur"
  },
  "Roadwarden": {
   "appid": 1155970,
-  "name": "Roadwarden"
+  "name": "Roadwarden",
+  "confidence": "sur"
  },
  "Citizen Sleeper": {
   "appid": 1578650,
-  "name": "Citizen Sleeper"
+  "name": "Citizen Sleeper",
+  "confidence": "sur"
  },
  "Paranormasight: The Seven Mysteries of Honjo": {
   "appid": 2106840,
-  "name": "PARANORMASIGHT: The Seven Mysteries of Honjo"
+  "name": "PARANORMASIGHT: The Seven Mysteries of Honjo",
+  "confidence": "sur"
  },
  "Stray": {
   "appid": 1332010,
-  "name": "Stray"
+  "name": "Stray",
+  "confidence": "sur"
  },
  "Lost in Play": {
   "appid": 1328840,
-  "name": "Lost in Play"
+  "name": "Lost in Play",
+  "confidence": "sur"
  },
  "A Plague Tale: Requiem": {
   "appid": 1182900,
-  "name": "A Plague Tale: Requiem"
+  "name": "A Plague Tale: Requiem",
+  "confidence": "sur"
  },
  "Cult of the Lamb": {
   "appid": 1313140,
-  "name": "Cult of the Lamb"
+  "name": "Cult of the Lamb",
+  "confidence": "sur"
  },
  "A Plague Tale: Innocence": {
   "appid": 752590,
-  "name": "A Plague Tale: Innocence"
- },
- "Ni no Kuni II: Revenant Kingdom": {
-  "appid": null,
-  "name": null
+  "name": "A Plague Tale: Innocence",
+  "confidence": "sur"
  },
  "Signalis": {
   "appid": 1262350,
-  "name": "SIGNALIS"
+  "name": "SIGNALIS",
+  "confidence": "sur"
  },
  "Journey": {
   "appid": 638230,
-  "name": "Journey"
+  "name": "Journey",
+  "confidence": "sur"
  },
  "Sayonara Wild Hearts": {
   "appid": 1122720,
-  "name": "Sayonara Wild Hearts"
+  "name": "Sayonara Wild Hearts",
+  "confidence": "sur"
  },
  "A Hat in Time": {
   "appid": 253230,
-  "name": "A Hat in Time"
+  "name": "A Hat in Time",
+  "confidence": "sur"
  },
  "Doki Doki Literature Club": {
   "appid": 698780,
-  "name": "Doki Doki Literature Club!"
+  "name": "Doki Doki Literature Club!",
+  "confidence": "sur"
  },
  "Ruined King: A League of Legends Story (Steam)": {
   "appid": 1276790,
-  "name": "Ruined King: A League of Legends Story™"
+  "name": "Ruined King: A League of Legends Story™",
+  "confidence": "sur"
  },
  "Sifu": {
   "appid": 2138710,
-  "name": "Sifu"
+  "name": "Sifu",
+  "confidence": "sur"
  },
  "Star Ocean: The Second Story R": {
   "appid": 2238900,
-  "name": "STAR OCEAN THE SECOND STORY R"
+  "name": "STAR OCEAN THE SECOND STORY R",
+  "confidence": "sur"
  },
  "My Time at Sandrock": {
   "appid": 1084600,
-  "name": "My Time at Sandrock"
+  "name": "My Time at Sandrock",
+  "confidence": "sur"
  },
  "American Arcadia": {
   "appid": 1249040,
-  "name": "American Arcadia"
+  "name": "American Arcadia",
+  "confidence": "sur"
  },
  "Wartales": {
   "appid": 1527950,
-  "name": "Wartales"
+  "name": "Wartales",
+  "confidence": "sur"
  },
  "In Stars And Time": {
   "appid": 1677310,
-  "name": "In Stars And Time"
+  "name": "In Stars And Time",
+  "confidence": "sur"
  },
  "Laika: Aged Through Blood": {
   "appid": 1796220,
-  "name": "Laika: Aged Through Blood"
+  "name": "Laika: Aged Through Blood",
+  "confidence": "sur"
  },
  "The Last Spell": {
   "appid": 1105670,
-  "name": "The Last Spell"
+  "name": "The Last Spell",
+  "confidence": "sur"
  },
  "Have a Nice Death": {
   "appid": 1740720,
-  "name": "Have a Nice Death"
+  "name": "Have a Nice Death",
+  "confidence": "sur"
  },
  "My Friendly Neighborhood": {
   "appid": 1574260,
-  "name": "My Friendly Neighborhood"
+  "name": "My Friendly Neighborhood",
+  "confidence": "sur"
  },
  "Planet of Lana": {
   "appid": 1608230,
-  "name": "Planet of Lana"
+  "name": "Planet of Lana",
+  "confidence": "sur"
  },
  "Roots of Pacha": {
   "appid": 1245560,
-  "name": "Roots of Pacha"
+  "name": "Roots of Pacha",
+  "confidence": "sur"
  },
  "Momodora: Moonlit Farewell": {
   "appid": 1747760,
-  "name": "Momodora: Moonlit Farewell"
+  "name": "Momodora: Moonlit Farewell",
+  "confidence": "sur"
  },
  "Granblue Fantasy: Relink": {
   "appid": 881020,
-  "name": "Granblue Fantasy: Relink"
+  "name": "Granblue Fantasy: Relink",
+  "confidence": "sur"
  },
  "BlazBlue Entropy Effect": {
   "appid": 2273430,
-  "name": "BlazBlue Entropy Effect"
- },
- "Horizon Forbidden West: Complete Edition": {
-  "appid": null,
-  "name": null
- },
- "South Park: The Stick of Truth": {
-  "appid": null,
-  "name": null
+  "name": "BlazBlue Entropy Effect",
+  "confidence": "sur"
  },
  "The Wolf Among Us": {
   "appid": 250320,
-  "name": "The Wolf Among Us"
+  "name": "The Wolf Among Us",
+  "confidence": "sur"
  },
  "VA-11 Hall-A: Cyberpunk Bartender Action": {
   "appid": 447530,
-  "name": "VA-11 Hall-A: Cyberpunk Bartender Action"
+  "name": "VA-11 Hall-A: Cyberpunk Bartender Action",
+  "confidence": "sur"
  },
  "Finding Paradise": {
   "appid": 337340,
-  "name": "Finding Paradise"
+  "name": "Finding Paradise",
+  "confidence": "sur"
  },
  "Gorogoa": {
   "appid": 557600,
-  "name": "Gorogoa"
+  "name": "Gorogoa",
+  "confidence": "sur"
  },
  "Lil Gator Game": {
   "appid": 1586800,
-  "name": "Lil Gator Game"
+  "name": "Lil Gator Game",
+  "confidence": "sur"
  },
  "To the Moon": {
   "appid": 206440,
-  "name": "To the Moon"
+  "name": "To the Moon",
+  "confidence": "sur"
  },
  "BAD END THEATER": {
   "appid": 1764390,
-  "name": "BAD END THEATER"
+  "name": "BAD END THEATER",
+  "confidence": "sur"
  },
  "Another Crab's Treasure": {
   "appid": 1887840,
-  "name": "Another Crab's Treasure"
+  "name": "Another Crab's Treasure",
+  "confidence": "sur"
  },
  "Lorelei and the Laser Eyes": {
   "appid": 2008920,
-  "name": "Lorelei and the Laser Eyes"
+  "name": "Lorelei and the Laser Eyes",
+  "confidence": "sur"
  },
  "Songs of Conquest": {
   "appid": 867210,
-  "name": "Songs of Conquest"
+  "name": "Songs of Conquest",
+  "confidence": "sur"
  },
  "Duck Detective: The Secret Salami": {
   "appid": 2637990,
-  "name": "Duck Detective: The Secret Salami"
+  "name": "Duck Detective: The Secret Salami",
+  "confidence": "sur"
  },
  "Lobotomy Corporation": {
   "appid": 568220,
-  "name": "Lobotomy Corporation | Monster Management Simulation"
+  "name": "Lobotomy Corporation | Monster Management Simulation",
+  "confidence": "sur"
  },
  "Fez": {
   "appid": 224760,
-  "name": "FEZ"
+  "name": "FEZ",
+  "confidence": "sur"
  },
  "ABZU": {
   "appid": 384190,
-  "name": "ABZU"
+  "name": "ABZU",
+  "confidence": "sur"
  },
  "Firewatch": {
   "appid": 383870,
-  "name": "Firewatch"
+  "name": "Firewatch",
+  "confidence": "sur"
  },
  "Danganronpa V3: Killing Harmony (Steam)": {
   "appid": 567640,
-  "name": "Danganronpa V3: Killing Harmony"
+  "name": "Danganronpa V3: Killing Harmony",
+  "confidence": "sur"
  },
  "Slay the Spire": {
   "appid": 646570,
-  "name": "Slay the Spire"
+  "name": "Slay the Spire",
+  "confidence": "sur"
  },
  "Nuclear Throne": {
   "appid": 242680,
-  "name": "Nuclear Throne"
- },
- "Horizon Zero Dawn: Complete Edition": {
-  "appid": null,
-  "name": null
+  "name": "Nuclear Throne",
+  "confidence": "sur"
  },
  "Murders on the Yangtze River": {
   "appid": 1746030,
-  "name": "Murders on the Yangtze River"
+  "name": "Murders on the Yangtze River",
+  "confidence": "sur"
  },
  "SUMMERHOUSE": {
   "appid": 2533960,
-  "name": "SUMMERHOUSE"
+  "name": "SUMMERHOUSE",
+  "confidence": "sur"
  },
  "WitchSpring R": {
   "appid": 1958220,
-  "name": "WitchSpring R"
+  "name": "WitchSpring R",
+  "confidence": "sur"
  },
  "Loddlenaut": {
   "appid": 1644940,
-  "name": "Loddlenaut"
+  "name": "Loddlenaut",
+  "confidence": "sur"
  },
  "Yog-Sothoth's Yard": {
   "appid": 2194530,
-  "name": "Yog-Sothoth’s Yard"
+  "name": "Yog-Sothoth’s Yard",
+  "confidence": "sur"
  },
  "Viewfinder": {
   "appid": 1382070,
-  "name": "Viewfinder"
+  "name": "Viewfinder",
+  "confidence": "sur"
  },
  "Killer Frequency": {
   "appid": 1903620,
-  "name": "Killer Frequency"
+  "name": "Killer Frequency",
+  "confidence": "sur"
  },
  "Monument Valley": {
   "appid": 1927720,
-  "name": "Monument Valley"
+  "name": "Monument Valley",
+  "confidence": "sur"
  },
  "Monster Prom 3: Monster Roadtrip": {
   "appid": 1665190,
-  "name": "Monster Prom 3: Monster Roadtrip"
+  "name": "Monster Prom 3: Monster Roadtrip",
+  "confidence": "sur"
  },
  "Tinykin": {
   "appid": 1599020,
-  "name": "Tinykin"
+  "name": "Tinykin",
+  "confidence": "sur"
  },
  "Ghost of Tsushima DIRECTOR’S CUT": {
   "appid": 2215430,
-  "name": "Ghost of Tsushima DIRECTOR'S CUT"
+  "name": "Ghost of Tsushima DIRECTOR'S CUT",
+  "confidence": "sur"
  },
  "Chrono Ark": {
   "appid": 1188930,
-  "name": "Chrono Ark"
+  "name": "Chrono Ark",
+  "confidence": "sur"
  },
  "Deep Rock Galactic: Survivor": {
   "appid": 2321470,
-  "name": "Deep Rock Galactic: Survivor"
+  "name": "Deep Rock Galactic: Survivor",
+  "confidence": "sur"
  },
  "Atomic Heart": {
   "appid": 668580,
-  "name": "Atomic Heart"
+  "name": "Atomic Heart",
+  "confidence": "sur"
  },
  "Sanfu": {
   "appid": 1880330,
-  "name": "Sanfu"
+  "name": "Sanfu",
+  "confidence": "sur"
  },
  "Song of Nunu: A League of Legends Story": {
   "appid": 1333200,
-  "name": "Song of Nunu: A League of Legends Story"
+  "name": "Song of Nunu: A League of Legends Story",
+  "confidence": "sur"
  },
  "Let's School": {
   "appid": 1937500,
-  "name": "Let's School"
+  "name": "Let's School",
+  "confidence": "sur"
  },
  "Love Delivery": {
   "appid": 1817940,
-  "name": "Love Delivery"
+  "name": "Love Delivery",
+  "confidence": "sur"
  },
  "Ravenous Devils": {
   "appid": 1615290,
-  "name": "Ravenous Devils"
- },
- "Depersonalization": {
-  "appid": null,
-  "name": null
+  "name": "Ravenous Devils",
+  "confidence": "sur"
  },
  "Soda Crisis": {
   "appid": 1592670,
-  "name": "Soda Crisis"
+  "name": "Soda Crisis",
+  "confidence": "sur"
  },
  "Bendy and the Dark Revival": {
   "appid": 1063660,
-  "name": "Bendy and the Dark Revival"
+  "name": "Bendy and the Dark Revival",
+  "confidence": "sur"
  },
  "Hardspace: Shipbreaker": {
   "appid": 1161580,
-  "name": "Hardspace: Shipbreaker"
+  "name": "Hardspace: Shipbreaker",
+  "confidence": "sur"
  },
  "High On Life": {
   "appid": 1583230,
-  "name": "High On Life"
+  "name": "High On Life",
+  "confidence": "sur"
  },
  "Peglin": {
   "appid": 1296610,
-  "name": "Peglin"
- },
- "OPUS: Echo of Starsong - Full Bloom Edition": {
-  "appid": null,
-  "name": null
+  "name": "Peglin",
+  "confidence": "sur"
  },
  "Persona 5 Strikers": {
   "appid": 1382330,
-  "name": "Persona® 5 Strikers"
+  "name": "Persona® 5 Strikers",
+  "confidence": "sur"
  },
  "Maneater": {
   "appid": 629820,
-  "name": "Maneater"
+  "name": "Maneater",
+  "confidence": "sur"
  },
  "Tails of Iron": {
   "appid": 1283410,
-  "name": "Tails of Iron"
+  "name": "Tails of Iron",
+  "confidence": "sur"
  },
  "Gloomhaven": {
   "appid": 780290,
-  "name": "Gloomhaven"
+  "name": "Gloomhaven",
+  "confidence": "sur"
  },
  "SCARLET NEXUS": {
   "appid": 775500,
-  "name": "SCARLET NEXUS"
+  "name": "SCARLET NEXUS",
+  "confidence": "sur"
  },
  "Far Away": {
   "appid": 1250760,
-  "name": "Far Away"
+  "name": "Far Away",
+  "confidence": "sur"
  },
  "Scarlet Hollow": {
   "appid": 1609230,
-  "name": "Scarlet Hollow"
+  "name": "Scarlet Hollow",
+  "confidence": "sur"
  },
  "Behind the Frame: The Finest Scenery": {
   "appid": 1634150,
-  "name": "Behind the Frame: The Finest Scenery"
+  "name": "Behind the Frame: The Finest Scenery",
+  "confidence": "sur"
  },
  "Cloud Gardens": {
   "appid": 1372320,
-  "name": "Cloud Gardens"
+  "name": "Cloud Gardens",
+  "confidence": "sur"
  },
  "Superliminal": {
   "appid": 1049410,
-  "name": "Superliminal"
+  "name": "Superliminal",
+  "confidence": "sur"
  },
  "Florence": {
   "appid": 1102130,
-  "name": "Florence"
+  "name": "Florence",
+  "confidence": "sur"
  },
  "Ghostrunner": {
   "appid": 1139900,
-  "name": "Ghostrunner"
+  "name": "Ghostrunner",
+  "confidence": "sur"
  },
  "Monster Sanctuary": {
   "appid": 814370,
-  "name": "Monster Sanctuary"
+  "name": "Monster Sanctuary",
+  "confidence": "sur"
  },
  "Travellers Rest": {
   "appid": 1139980,
-  "name": "Travellers Rest"
+  "name": "Travellers Rest",
+  "confidence": "sur"
  },
  "Cloudpunk": {
   "appid": 746850,
-  "name": "Cloudpunk"
+  "name": "Cloudpunk",
+  "confidence": "sur"
  },
  "Control Ultimate Edition": {
   "appid": 870780,
-  "name": "CONTROL Ultimate Edition"
+  "name": "CONTROL Ultimate Edition",
+  "confidence": "sur"
  },
  "Amazing Cultivation Simulator": {
   "appid": 955900,
-  "name": "Amazing Cultivation Simulator"
+  "name": "Amazing Cultivation Simulator",
+  "confidence": "sur"
  },
  "Tell Me Why": {
   "appid": 1180660,
-  "name": "Tell Me Why"
+  "name": "Tell Me Why",
+  "confidence": "sur"
  },
  "Heavy Rain": {
   "appid": 960910,
-  "name": "Heavy Rain"
+  "name": "Heavy Rain",
+  "confidence": "sur"
  },
  "Alba: A Wildlife Adventure": {
   "appid": 1337010,
-  "name": "Alba: A Wildlife Adventure"
+  "name": "Alba: A Wildlife Adventure",
+  "confidence": "sur"
  },
  "Marco & The Galaxy Dragon": {
   "appid": 1202540,
-  "name": "Marco & The Galaxy Dragon"
+  "name": "Marco & The Galaxy Dragon",
+  "confidence": "sur"
  },
  "Carto": {
   "appid": 1172450,
-  "name": "Carto"
+  "name": "Carto",
+  "confidence": "sur"
  },
  "Some Some Convenience Store": {
   "appid": 1217390,
-  "name": "Some Some Convenience Store"
+  "name": "Some Some Convenience Store",
+  "confidence": "sur"
  },
  "Creaks": {
   "appid": 956030,
-  "name": "Creaks"
+  "name": "Creaks",
+  "confidence": "sur"
  },
  "Pilgrims": {
   "appid": 1049280,
-  "name": "Pilgrims"
+  "name": "Pilgrims",
+  "confidence": "sur"
  },
  "Smile For Me": {
   "appid": 1018850,
-  "name": "Smile For Me"
+  "name": "Smile For Me",
+  "confidence": "sur"
  },
  "Agent A: A puzzle in disguise": {
   "appid": 801480,
-  "name": "Agent A: A puzzle in disguise"
+  "name": "Agent A: A puzzle in disguise",
+  "confidence": "sur"
  }
 }

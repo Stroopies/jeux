@@ -10,3 +10,10 @@ Prototype qui reprend l'onglet « Video games » du Google Sheet : suggestions c
 
 La note SteamDB est recalculée à partir des avis Steam (SteamDB interdit le scraping).
 Les notes ajoutées dans la page sont gardées dans le navigateur ; « Exporter » télécharge un `played.json` à remettre dans `data/`.
+
+## Robot : vérifier sans rien surveiller
+- Chaque passage écrit `data/robot_status.json` ; l'onglet Nouveautés l'affiche (point vert / rouge sur l'onglet).
+- Si rien n'est récupéré, le passage échoue et GitHub envoie un mail.
+- Liens Steam douteux ou introuvables : listés dans Nouveautés › « Liens Steam à vérifier » ; corriger dans `data/appid_overrides.json`.
+- Lancer à la main : onglet Actions › Robot Steam › Run workflow (option « limit » pour tester sur quelques jeux, « dry run » pour ne rien enregistrer).
+- Tests hors ligne : `python -m pytest -q` (aucun accès à Steam nécessaire).

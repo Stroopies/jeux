@@ -45,13 +45,16 @@ function deletePlayed(title) {
 
 // ---------- Chargement et fusion des sources ----------
 async function init() {
-  const [sheet, links, steam, played, up] = await Promise.all([
+  const [sheet, links, steam, played, up, status] = await Promise.all([
     loadJSON("data/sheet_games.json", { games: [] }),
     loadJSON("data/sheet_steam.json", {}),
     loadJSON("data/steam_games.json", { games: [] }),
     loadJSON("data/played.json", { played: [] }),
     loadJSON("data/upcoming.json", { upcoming: [] }),
+    loadJSON("data/robot_status.json", null),
   ]);
+  state.status = status;
+  state.links = links;
   state.basePlayed = played.played;
   state.upcoming = up.upcoming;
   state.robotDate = steam.updated;
@@ -60,9 +63,10 @@ async function init() {
   for (const g0 of sheet.games) {
     const g = { ...g0 };
     const l = links[g.title];
-    if (l && l.appid) {
+    // Seuls les liens sûrs (ou corrigés à la main) donnent une image ; une note n'est reprise que si elle n'est pas suspecte
+    if (l && l.appid && (l.confidence === "sur" || l.confidence === "manuel")) {
       g.appid = l.appid; appids.add(l.appid);
-      if (!g.metacritic && l.steamdb) { g.steamdb = l.steamdb; g.steamdbN = l.steamdbN; }
+      if (!g.metacritic && l.steamdb && !l.suspect) { g.steamdb = l.steamdb; g.steamdbN = l.steamdbN; }
     }
     games.push(g); byTitle.set(norm(g.title), g);
   }
@@ -144,9 +148,7 @@ function render() {
   const news = state.games.filter(g => g.isNew).sort((a, b) => b.s.final - a.s.final);
   $("#newList").innerHTML = news.map((g, i) => card(g, weights, i + 1)).join("")
     || `<li class="empty">Pas encore de données : le robot GitHub remplira cette liste à son premier passage.</li>`;
-  $("#robotInfo").textContent = state.robotDate
-    ? `Dernier passage du robot : ${new Date(state.robotDate).toLocaleString("fr-FR")} · ${news.length} sorties récentes retenues`
-    : "Le robot n'est pas encore passé.";
+  renderRobot(news.length);
   $("#upcoming").innerHTML = state.upcoming.map(u => `<li><span>${esc(u.title)}</span><span class="meta">${esc(u.date)}</span></li>`).join("");
 
   // Mes jeux
@@ -168,6 +170,28 @@ function render() {
   const bar = ([t, v]) => `<li><span>${esc(t)}</span><span class="bar ${v > 0 ? "pos" : "neg"}" style="width:${Math.abs(v) / max * 100}%"></span><b>${fmt(v)}</b></li>`;
   $("#bestTags").innerHTML = tw.sort((a, b) => b[1] - a[1]).slice(0, 15).map(bar).join("");
   $("#worstTags").innerHTML = tw.sort((a, b) => a[1] - b[1]).slice(0, 15).map(bar).join("");
+}
+
+// ---------- Bilan du robot et liens à vérifier ----------
+function renderRobot(nbNews) {
+  const st = state.status;
+  const el = $("#robotInfo"), tab = $('#tabs button[data-tab="nouveautes"]');
+  if (!st) { el.innerHTML = "Le robot n'a pas encore écrit de bilan."; return; }
+  const h = Math.round((Date.now() - Date.parse(st.finished)) / 36e5);
+  const bad = !st.ok || h > 36;
+  tab.classList.toggle("alert", bad);
+  el.innerHTML = `<span class="dot ${bad ? "bad" : "good"}"></span> Robot : il y a ${h} h · `
+    + `+${st.new_games_added} nouveautés, ${st.new_games_updated} mises à jour · ${st.sheet_refreshed} notes du sheet rafraîchies`
+    + (st.calibration ? ` · écart moyen avec tes relevés SteamDB : ${fmt(st.calibration.ecart_absolu_moyen, 1)} pt` : "")
+    + (st.problems.length ? `<br><b>${st.problems.map(esc).join("<br>")}</b>` : "")
+    + ` · ${nbNews} sorties récentes affichées`;
+  const rows = Object.entries(state.links || {})
+    .filter(([, l]) => l.suspect || l.confidence === "doute" || l.confidence === "introuvable")
+    .map(([t, l]) => `<li><span>${esc(t)}</span><span class="meta">${
+      l.suspect ? `note Steam ${fmt(l.suspect.steamdb, 1)} contre ${fmt(l.suspect.sheet, 1)} dans le sheet`
+      : l.confidence === "doute" ? `relié à « ${esc(l.name)} » ?` : "pas trouvé sur Steam"}${
+      l.appid ? ` · <a href="https://store.steampowered.com/app/${l.appid}/" target="_blank" rel="noopener">voir</a>` : ""}</span></li>`);
+  $("#toCheck").innerHTML = rows.join("") || `<li class="meta">Rien à vérifier.</li>`;
 }
 
 // ---------- Notation ----------

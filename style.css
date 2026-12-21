@@ -59,3 +59,6 @@ dialog h3{margin:0}.actions{display:flex;justify-content:flex-end;gap:.5rem}
   .played td:nth-child(3),.played th:nth-child(3){display:none}
   .bars li{grid-template-columns:8rem 1fr 3rem}
 }
+.dot{display:inline-block;width:.55rem;height:.55rem;border-radius:50%;margin-right:.2rem;vertical-align:middle}.dot.good{background:var(--pos)}.dot.bad{background:var(--neg)}
+nav button.alert::after{content:"";display:inline-block;width:.45rem;height:.45rem;border-radius:50%;background:var(--neg);margin-left:.35rem;vertical-align:middle}
+h2.gap{margin-top:1.6rem}code{background:var(--panel2);padding:.05rem .3rem;border-radius:.3rem;font-size:.85em}

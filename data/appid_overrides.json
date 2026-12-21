@@ -1,0 +1,10 @@
+{
+ "_aide": "Titre exact du sheet -> appid Steam (nombre), ou null si le jeu n'est pas sur Steam. Prioritaire sur la recherche automatique.",
+ "Life is Strange": 319630,
+ "Batman: Arkham Asylum": 35140,
+ "Divinity: Original Sin II": 435150,
+ "Ni no Kuni II: Revenant Kingdom": 589360,
+ "Horizon Zero Dawn: Complete Edition": 1151640,
+ "Horizon Forbidden West: Complete Edition": 2420110,
+ "South Park: The Stick of Truth": 213670
+}
