@@ -178,7 +178,7 @@ function pourquoi(x) {
 
 function carte(x, rang) {
   const g = x.g, i = infoDe(g.id), st = i && i.statut;
-  const img = g.image || (g.appid ? `https://cdn.cloudflare.steamstatic.com/steam/apps/${g.appid}/capsule_231x87.jpg` : null);
+  const img = g.image || (g.appid ? `https://cdn.cloudflare.steamstatic.com/steam/apps/${g.appid}/header.jpg` : null);
   const note = g.steamdb ? `SteamDB ${fmt(g.steamdb)} %` : g.metacritic ? `Metacritic ${g.metacritic.critic}` : "";
   const avis = g.steamdbN ? `${fmtInt(g.steamdbN)} avis` : "";
   const verdictCls = { "Pour toi": "v1", "À considérer": "v2", "Probablement pas": "v3" }[x.verdict] || "v3";
@@ -187,7 +187,7 @@ function carte(x, rang) {
   const bouton = (act, label) => `<button class="act${st === act ? " on" : ""}" data-act="${act}" title="${esc(STATUTS[act] || label)}">${label}</button>`;
   return `<li class="card" data-id="${esc(g.id)}">
     ${rang ? `<span class="rank">${rang}</span>` : ""}
-    <div class="thumb">${img ? `<img loading="lazy" src="${esc(img)}" alt="" onerror="this.remove()">` : ""}<div class="ph">${esc(g.title[0] || "?")}</div></div>
+    <div class="thumb${img ? "" : " vide"}">${img ? `<img loading="lazy" src="${esc(img)}" alt="" onerror="this.parentNode.classList.add('vide');this.remove()">` : ""}<div class="ph">${esc(g.title[0] || "?")}</div></div>
     <div class="body">
       <div class="title">${esc(g.title)}${S.nouveauxIds.has(g.id) ? ' <span class="badge">nouveau</span>' : ""}${estAdulte(g) ? ' <span class="badge gray">18+</span>' : ""}${st && st !== "fini" ? ` <span class="badge st">${STATUTS[st]}</span>` : ""}</div>
       <div class="sub">${esc([g.platform, g.year, dureeTxt(g), note, avis].filter(Boolean).join(" · "))} · <span class="noto">${Scoring.notoriete(g)}</span></div>
