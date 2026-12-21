@@ -13,7 +13,8 @@
   "jeux_du_sheet": {
     "recherches_par_jour": 250,
     "rafraichissements_par_jour": 60,
-    "rafraichir_tous_les_jours": 30
+    "rafraichir_tous_les_jours": 30,
+    "images_par_jour": 400
   },
   "catalogue": {
     "pages_par_jour": 6,

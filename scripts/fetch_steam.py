@@ -429,7 +429,7 @@ def link_titles(titles, links, overrides, budget):
 
 def same_game(title, name):
     """Un mot significatif en commun : garde-fou contre un appid saisi de travers."""
-    mots = lambda t: {m for m in re.split(r"[^a-z0-9]+", unicodedata.normalize("NFKD", t or "").encode("ascii", "ignore").decode().lower())
+    mots = lambda t: {m for m in re.split(r"[^a-z0-9]+", unicodedata.normalize("NFKD", re.sub(r"[™®©]", " ", t or "")).encode("ascii", "ignore").decode().lower())
                       if len(m) > 2 and m not in ("the", "and")}
     return bool(mots(title) & mots(name)) or norm_title(title) == norm_title(name)
 
@@ -467,6 +467,18 @@ def refresh_links(links, reference, with_dates=False):
     return diffs
 
 
+def update_images(links):
+    """Adresse exacte de l'image : celle des jeux récents contient un code, impossible à deviner depuis l'appid."""
+    cfg = CONFIG["jeux_du_sheet"]
+    stale = (TODAY - dt.timedelta(days=cfg["rafraichir_tous_les_jours"])).isoformat()
+    todo = [l for l in links.values() if l.get("appid") and l.get("confidence") in ("sur", "manuel") and (l.get("imageVue") or "") < stale]
+    for l in limited(todo)[:cfg["images_par_jour"]]:
+        info = details(l["appid"]) or {}
+        l["image"] = info.get("header_image") or l.get("image")
+        l["imageVue"] = TODAY.isoformat()
+        STATUS["images"] = STATUS.get("images", 0) + bool(info.get("header_image"))
+
+
 def update_sheet_games():
     cfg = CONFIG["jeux_du_sheet"]
     sheet = load("sheet_games.json", {"games": []})["games"]
@@ -486,6 +498,8 @@ def update_sheet_games():
         STATUS["sheet_linked"] += c in ("sur", "manuel")
         STATUS["sheet_not_found"] += c == "introuvable"
         STATUS["sheet_doubtful"] += c == "doute"
+    save("sheet_steam.json", links)
+    update_images(links)
     save("sheet_steam.json", links)
 
     plinks = load("played_steam.json", {})

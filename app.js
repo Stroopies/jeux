@@ -93,7 +93,7 @@ async function init() {
   for (const g0 of sheet.games) {
     const g = { ...g0, tags: Scoring.normTags(g0.tags) }, l = links[g.title];
     if (sur(l)) {
-      g.appid = l.appid;
+      g.appid = l.appid; g.image = g.image || l.image;
       if (!g.metacritic && l.steamdb) { g.steamdb = l.steamdb; g.steamdbN = l.steamdbN; }
     }
     g.id = idDe(g.title, g.appid);
@@ -113,6 +113,7 @@ async function init() {
   // Un remaster et l'original = un seul jeu, avec la meilleure des deux notes
   const fus = Scoring.fusionnerEditions(S.jeux);
   S.jeux = fus.jeux; S.parId = new Map(S.jeux.map(g => [g.id, g])); S.alias = fus.alias;
+  for (const g of sheet.games) if (sur(links[g.title])) { const id = "s" + links[g.title].appid; S.alias.set(idDe(g.title), fus.alias.get(id) || id); }
   // Jeux notés (base du sheet) : identifiés par leur appid quand le robot l'a trouvé
   for (const p of played.played) {
     const l = pSteam[p.title], appid = sur(l) ? l.appid : null, titre = (l && l.nom) || p.title;
@@ -201,7 +202,7 @@ function pourquoi(x) {
 
 function carte(x, rang) {
   const g = x.g, i = infoDe(g.id), st = i && i.statut;
-  const img = g.image || (g.appid ? `https://cdn.cloudflare.steamstatic.com/steam/apps/${g.appid}/header.jpg` : null);
+  const repli = g.appid ? `https://cdn.cloudflare.steamstatic.com/steam/apps/${g.appid}/header.jpg` : "", img = g.image || repli;
   const note = g.steamdb ? `SteamDB ${fmt(g.steamdb)} %` : g.metacritic ? `Metacritic ${g.metacritic.critic}` : "";
   const avis = g.steamdbN ? `${fmtInt(g.steamdbN)} avis` : "";
   const verdictCls = { "Pour toi": "v1", "À considérer": "v2", "Probablement pas": "v3" }[x.verdict] || "v3";
@@ -210,7 +211,7 @@ function carte(x, rang) {
   const bouton = (act, label) => `<button class="act${st === act ? " on" : ""}" data-act="${act}" title="${esc(STATUTS[act] || label)}">${label}</button>`;
   return `<li class="card" data-id="${esc(g.id)}">
     ${rang ? `<span class="rank">${rang}</span>` : ""}
-    <div class="thumb${img ? "" : " vide"}">${img ? `<img loading="lazy" src="${esc(img)}" alt="" onerror="this.parentNode.classList.add('vide');this.remove()">` : ""}<div class="ph">${esc(g.title[0] || "?")}</div></div>
+    <div class="thumb${img ? "" : " vide"}">${img ? `<img loading="lazy" src="${esc(img)}" alt="" data-repli="${g.image ? esc(repli) : ""}" onerror="imageKo(this)">` : ""}<div class="ph">${esc(g.title[0] || "?")}</div></div>
     <div class="body">
       <div class="title">${esc(g.title)}${S.nouveauxIds.has(g.id) ? ' <span class="badge">nouveau</span>' : ""}${estAdulte(g) ? ' <span class="badge gray">18+</span>' : ""}${st && st !== "fini" ? ` <span class="badge st">${STATUTS[st]}</span>` : ""}</div>
       <div class="sub">${esc([g.platform, g.year, dureeTxt(g), note, avis].filter(Boolean).join(" · "))} · <span class="noto">${Scoring.notoriete(g)}</span></div>
@@ -230,6 +231,12 @@ function carte(x, rang) {
       <div class="acts">${bouton("envie", "♡")}${bouton("encours", "▶")}${bouton("fini", "✓")}${bouton("non", "✕")}</div>
     </div>
   </li>`;
+}
+
+// Image introuvable : on essaie l'adresse classique de Steam, puis la première lettre du jeu
+function imageKo(el) {
+  const r = el.dataset.repli;
+  if (r) { el.dataset.repli = ""; el.src = r; } else { el.parentNode.classList.add("vide"); el.remove(); }
 }
 
 function filtrer(liste, { avecFiltres }) {

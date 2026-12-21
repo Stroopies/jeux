@@ -158,3 +158,13 @@ def test_liens_manuels_nom_corrige_et_verifie(monkeypatch):
     assert links["Wargrove 2"]["name"] == "Wargroove 2"
     assert links["BioShock"]["confidence"] == "doute"                       # homonyme sans avis
     assert len(f.STATUS["warnings"]) == 2 and "Celeste" in "".join(f.STATUS["warnings"])
+
+
+def test_images_du_sheet(monkeypatch):
+    appels = []
+    monkeypatch.setattr(f, "details", lambda appid: appels.append(appid) or ({"header_image": "https://x/abc/header.jpg"} if appid == 1 else None))
+    links = {"A": {"appid": 1, "confidence": "sur"}, "B": {"appid": 2, "confidence": "manuel"}, "C": {"appid": 3, "confidence": "doute"}}
+    f.update_images(links)
+    f.update_images(links)                       # déjà vu aujourd'hui : aucun nouvel appel
+    assert appels == [1, 2] and links["A"]["image"].endswith("abc/header.jpg") and not links["B"].get("image")
+    assert f.same_game("BioShock", "BioShock™ (2007)")
