@@ -43,17 +43,19 @@ for u in db.collection("utilisateurs").list_documents():
         if "c" in quoi and k.get("ch"): t.append("c:" + k["ch"])
         if "l" in quoi: t += ["l:" + (k.get("l") or "?"), "m" if k.get("m") else "s"]
         return t
-    for quoi in ("g", "gl", "gc", "gcl"):
-        noms = sorted({t for k, _ in d for t in traits(k, quoi)}); M = np.array([[t in traits(k, quoi) for t in noms] for k, _ in d], float)
-        for lam in (3, 8, 20):
-            for avec in (0, 1):
-                Z = np.c_[M, (pub - pub.mean()) * 2 * avec, (v - v.mean()) * avec, (ep - ep.mean()) * avec]
-                pred = np.zeros(N)
-                for i in range(N):
-                    m = np.arange(N) != i; mu = y[m].mean(); A = Z[m]; mm = A.mean(0); A = A - mm
-                    w = np.linalg.solve(A.T @ A + lam * np.eye(A.shape[1]), A.T @ (y[m] - mu)); pred[i] = mu + (Z[i] - mm) @ w
-                p(f"traits {quoi} lambda {lam}{' + public, votes, longueur' if avec else ''}", pred)
-    cos = lambda a, b: len(set(a) & set(b)) / math.sqrt(max(1, len(a) * len(b)))
-    T = [traits(k, "gcl") for k, _ in d]
-    sim = [sorted((cos(T[i], T[j]) for j in range(N) if j != i and y[j] >= 8), reverse=True)[:3] for i in range(N)]
-    p("ressemblance aux 3 plus proches aimées", np.array([sum(s) / 3 for s in sim]))
+    for quoi in ("cl", "gcl"):
+        for lam in (5, 8, 12):
+            for borne in (0.5, 0.8):
+                for k_ in (1, 1.5, 2):
+                    z = np.zeros(N)
+                    for i in range(N):
+                        m = [j for j in range(N) if j != i]
+                        nb = {}
+                        for j in m:
+                            for t in traits(d[j][0], quoi): nb[t] = nb.get(t, 0) + 1
+                        noms = sorted(t for t in nb if nb[t] >= 2)
+                        A = np.array([[t in traits(d[j][0], quoi) for t in noms] + [2 * pub[j], v[j], ep[j]] for j in m], float); mm = A.mean(0); A = A - mm
+                        w = np.linalg.solve(A.T @ A + lam * np.eye(A.shape[1]), A.T @ (y[m] - y[m].mean()))
+                        a = sum(w[q] * ((t in traits(d[i][0], quoi)) - mm[q]) for q, t in enumerate(noms))
+                        z[i] = pub[i] + max(-borne, min(borne, k_ * a))
+                    p(f"public + ajustement {quoi} lambda {lam} x{k_} borne {borne}", z)
