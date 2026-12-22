@@ -75,3 +75,17 @@ test("test d'envie : tirage équilibré, sans doublon ni jeu sans note", () => {
   assert.deepEqual([nb("a"), nb("b"), nb("c"), new Set(l).size], [10, 10, 10, 30]);
   assert.equal(S.tirerTest(res.slice(0, 5), 30).length, 5);
 });
+test("genre peu exploré : un seul voisin très proche et noté 10 suffit à bien classer", () => {
+  const n = [{ id: "a", title: "Seul", tags: ["marche", "espace"], note: 10 }, ...["x", "y", "z"].map(i => ({ id: i, title: i, tags: ["idle", "clic"], note: 8 }))];
+  const v = tags => S.ressemblance(tags, S.profil(n, [["marche"], ["idle"]])).valeur;
+  assert.ok(v(["marche", "espace"]) > 0.7 && v(["marche", "espace"]) < 1.2 * v(["idle", "clic"]));
+});
+test("test d'envie : ses réponses déplacent les goûts, et un jeu noté garde sa réponse", () => {
+  const cand = Array.from({ length: 60 }, (_, i) => ({ id: "c" + i, title: "c" + i, tags: [i % 2 ? "cute" : "gore", "t" + (i % 7)], steamdb: 80 + i / 10, steamdbN: 500 }));
+  const env = cand.slice(0, 30).map((g, i) => ({ id: g.id, tags: g.tags, note: i % 2 ? 9 : 2, origine: "recent" })); env[0].note = 10;
+  const res = S.classer(cand, notes, env), moy = p => { const l = res.slice(30).filter(x => x.g.tags[0] === p); return l.reduce((s, x) => s + x.gouts, 0) / l.length; };
+  assert.ok(moy("cute") > moy("gore") + 0.2);
+  assert.ok(res[0].gouts > 0.95 && res[0].reponse === 10 && res.every(x => x.gouts >= 0 && x.gouts <= 1));
+  assert.ok(res[31].envie.plus.includes("cute"));
+  assert.equal(S.apprendreEnvies(env.slice(0, 5), new Map()), null);
+});

@@ -115,7 +115,7 @@ async function init() {
 
   const ajouter = g => { if (!S.parId.has(g.id)) { S.parId.set(g.id, g); S.jeux.push(g); } };
   for (const g0 of sheet.games) {
-    const g = { ...g0, tags: Scoring.normTags(g0.tags) }, l = links[g.title];
+    const g = { ...g0, tags: Scoring.normTags(g0.tags), repere: true }, l = links[g.title];
     if (sur(l)) {
       g.appid = l.appid; g.image = g.image || l.image;
       if (!g.metacritic && l.steamdb) { g.steamdb = l.steamdb; g.steamdbN = l.steamdbN; }
@@ -216,7 +216,9 @@ function calculer() {
   const notes = notesActuelles();
   const finis = new Set(notes.filter(n => n.statut === "fini").map(n => Scoring.sansEdition(n.title)));
   const pool = S.jeux.filter(g => { const i = infoDe(g.id); return i ? i.statut !== "fini" : !finis.has(Scoring.sansEdition(g.title)); });
-  S.res = Scoring.classer(pool, notes);
+  const envies = Object.entries((S.etat.reglages.test || {}).n || {}).filter(([id, n]) => n > 0 && S.parId.has(id))
+    .map(([id, note]) => { const g = S.parId.get(id); return { id, note, tags: g.tags, origine: g.repere ? "sheet" : g.recent ? "recent" : "ancien" }; });
+  S.res = Scoring.classer(pool, notes, envies);
   S.parRes = new Map(S.res.map(x => [x.g.id, x]));
   S.nbNotes = notes.length;
 }
@@ -249,7 +251,8 @@ function carte(x, rang) {
       <div class="why">${pourquoi(x)}</div>
       <details><summary>Détail</summary>
         <div class="detail">
-          <div>${x.qualite != null ? `Score <b>${sur100(x.score)}</b> = moyenne de Qualité <b>${sur100(x.qualite)}</b> (comparée aux jeux « ${Scoring.notoriete(g)} ») et Tes goûts <b>${sur100(x.gouts)}</b> (comparés aux autres suggestions)` : `Qualité : pas de note fiable (moins de 100 avis) · Tes goûts <b>${sur100(x.gouts)}</b>`}</div>
+          <div>${x.qualite != null ? `Score <b>${sur100(x.score)}</b> = ¾ Tes goûts <b>${sur100(x.gouts)}</b> (comparés aux autres suggestions) + ¼ Qualité <b>${sur100(x.qualite)}</b> (comparée aux jeux « ${Scoring.notoriete(g)} »)` : `Qualité : pas de note fiable (moins de 100 avis) · Tes goûts <b>${sur100(x.gouts)}</b>`}</div>
+          ${x.reponse != null ? `<div>Ta réponse au test : <b>${x.reponse}/10</b> (elle remplace le calcul des goûts)</div>` : x.envie.plus.length || x.envie.moins.length ? `<div>D'après ton test : ${[x.envie.plus.length ? `+ ${esc(x.envie.plus.join(", "))}` : "", x.envie.moins.length ? `− ${esc(x.envie.moins.join(", "))}` : ""].filter(Boolean).join(" · ")}</div>` : ""}
           <div>Ressemble à : ${x.r.voisins.map(v => `${esc(v.title)} (noté ${fmt(v.note)}, proche à ${sur100(v.s)} %)`).join(", ") || "aucun de tes jeux aimés"}</div>
           <div class="alltags">${g.tags.slice(0, 12).map(t => `<span class="tag">${esc(t)}</span>`).join("")}</div>
           <div class="row">${liens} ${st === "encours" ? bouton("pause", "⏸ En pause") : ""}</div>
@@ -257,7 +260,7 @@ function carte(x, rang) {
       </details>
     </div>
     <div class="side">
-      <div class="verdictBloc">${x.score != null ? `<div class="scoreS" title="Moitié qualité, moitié tes goûts">${sur100(x.score)}<small>/ 100</small></div>` : ""}<span class="verdict ${verdictCls}">${x.verdict}</span></div>
+      <div class="verdictBloc">${x.score != null ? `<div class="scoreS" title="¾ tes goûts, ¼ qualité">${sur100(x.score)}<small>/ 100</small></div>` : ""}<span class="verdict ${verdictCls}">${x.verdict}</span></div>
       <div class="acts">${bouton("envie", "♡")}${bouton("encours", "▶")}${bouton("fini", "✓")}${bouton("non", "✕")}</div>
     </div>
   </li>`;
@@ -295,7 +298,7 @@ function rendre() {
   const liste = [...Scoring.ordonner(filtrer(notes, { avecFiltres: true }), genreDe), ...filtrer(sansNote, { avecFiltres: true })];
   $("#exploList").innerHTML = liste.slice(0, S.limite).map((x, k) => carte(x, k + 1)).join("") || `<li class="empty">Aucun jeu ne correspond.</li>`;
   $("#more").hidden = liste.length <= S.limite;
-  $("#exploInfo").textContent = `${liste.length} jeux · classés à 50 % sur la qualité (comparée aux jeux de même taille) et à 50 % sur la ressemblance avec tes ${S.nbNotes} jeux notés · au plus 3 jeux d'un même genre dans les 20 premiers`;
+  $("#exploInfo").textContent = `${liste.length} jeux · classés à 75 % sur tes goûts (tes ${S.nbNotes} jeux notés et ton test) et à 25 % sur la qualité (comparée aux jeux de même taille) · au plus 3 jeux d'un même genre dans les 20 premiers`;
 
   // Aujourd'hui
   const recents = Scoring.ordonner(filtrer(S.res.filter(x => x.g.recent && x.score != null), { avecFiltres: false }), genreDe);
@@ -541,12 +544,12 @@ function renderTest() {
   const t = test(), el = $("#testInfo"), reste = t && testRestants(t).length;
   el.innerHTML = !t ? `<div><b>Test à l'aveugle</b><br><span class="muted">${TEST_N} jeux, une note de 1 à 10 selon ton envie d'y jouer. Tu peux t'arrêter et reprendre quand tu veux.</span></div><button class="btn" data-test="ouvrir">Commencer</button>`
     : reste ? `<div><b>Test à l'aveugle</b> · ${testNotes(t)} notés, ${reste} restants</div><button class="btn" data-test="ouvrir">Reprendre</button><button class="btn ghost" data-test="fichier">Télécharger mes réponses</button>`
-    : `<div><b>Test à l'aveugle terminé</b> · ${testNotes(t)} jeux notés</div><button class="btn" data-test="fichier">Télécharger mes réponses</button>`;
+    : `<div><b>${testNotes(t)} envies notées</b> <span class="muted">· elles ajustent tes scores. Plus il y en a, plus ils sont justes.</span></div><button class="btn ghost" data-test="plus">Noter 30 jeux de plus</button>`;
 }
 function montrerTest() {
   const t = test(), id = testRestants(t)[0], faits = Object.keys(t.n).length;
   if (!id) {
-    $("#testCorps").innerHTML = `<h3>C'est fini, merci !</h3><p>${testNotes(t)} jeux notés. Télécharge tes réponses et envoie le fichier à Claude.</p><div class="row"><button class="btn" data-test="fichier">Télécharger mes réponses</button></div>`; return;
+    $("#testCorps").innerHTML = `<h3>C'est fini, merci !</h3><p>${testNotes(t)} jeux notés. Tes scores sont déjà à jour.</p>`; return;
   }
   const g = S.parId.get(id), infos = [g.platform, g.year, dureeTxt(g), estCoop(g) ? "coop" : ""].filter(Boolean).join(" · ");
   $("#testCorps").innerHTML = `<div class="sub">${faits + 1} sur ${t.ids.length}</div><progress max="${t.ids.length}" value="${faits}"></progress>
@@ -558,8 +561,9 @@ function montrerTest() {
     <div class="row"><button class="btn small ghost" data-test="retour"${faits ? "" : " disabled"}>← Précédent</button><button class="btn small ghost" data-test="note" data-v="0">Déjà joué ou sans avis</button></div>`;
 }
 function actionTest(quoi, v) {
-  if (quoi === "ouvrir") {
-    if (!test()) garderTest({ ids: Scoring.tirerTest(filtrer(S.res, { avecFiltres: false }).filter(x => !infoDe(x.g.id)), TEST_N), n: {}, ordre: [] });
+  if (quoi === "ouvrir" || quoi === "plus") {
+    const t = test() || { ids: [], n: {}, ordre: [] }, vus = new Set(t.ids);
+    if (!t.ids.length || quoi === "plus") garderTest({ ...t, ids: [...t.ids, ...Scoring.tirerTest(filtrer(S.res, { avecFiltres: false }).filter(x => !infoDe(x.g.id) && !vus.has(x.g.id)), quoi === "plus" ? 30 : TEST_N)] });
     montrerTest(); if (!$("#testDlg").open) $("#testDlg").showModal();
   } else if (quoi === "fichier") $("#exportBtn").click();
   else {
@@ -596,6 +600,7 @@ async function importer(texte) {
   if (Array.isArray(e.base) && e.base.length && !lireBase()) { ecrireBase(e.base); return location.reload(); }
   rendre(); toast("Sauvegarde restaurée");
 }
+$("#testDlg").addEventListener("close", rendre);   // les scores tiennent compte des nouvelles réponses
 $("#importBtn").addEventListener("click", () => $("#importFichier").click());
 $("#importFichier").addEventListener("change", async e => { const f = e.target.files[0]; e.target.value = ""; if (f) importer(await f.text()); });
 

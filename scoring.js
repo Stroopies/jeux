@@ -1,16 +1,19 @@
-// Score v2 de Pioche (décidé le 21/12/2026 après l'étude d'équipe et le test à l'aveugle de Gaylor).
-//   score = 0,5 × qualité équitable + 0,5 × ressemblance avec ses jeux aimés
-//   - qualité équitable : rang (centile) de la note SteamDB parmi les candidats de la même tranche d'avis
+// Score v3 (22/12/2026), réglé sur le test d'envie de Gaylor : 96 jeux notés à l'aveugle.
+//   score = 0,25 × qualité + 0,75 × goûts
+//   - qualité : rang (centile) de la note SteamDB parmi les candidats de la même tranche d'avis
 //     (< 2 000, 2 000-20 000, > 20 000), plancher de 100 avis ; jeux console : rang de la note Metacritic entre eux
-//   - ressemblance : moyenne des 3 meilleures similarités (tags TF-IDF pondérés par rang) avec ses jeux notés ≥ 8,
-//     convertie en centile parmi les candidats
+//   - goûts : ressemblance avec ses jeux notés ≥ 8 (tags TF-IDF pondérés par rang) + ce que ses réponses au test
+//     apprennent sur les étiquettes, en centile parmi les candidats. Le voisin le plus proche compte pour 60 %, les deux
+//     suivants 25 et 15 % (un genre peu exploré n'est pas pénalisé) ; un voisin noté 10 compte 1,3 fois plus qu'un 8.
+//   - un jeu noté dans le test garde sa réponse : ses goûts = rang de cette réponse
 //   - au plus 3 jeux d'un même genre dans les 20 premiers
 // Utilisable dans le navigateur (window.Scoring) et dans Node (module.exports).
 (function (root) {
   const TRANCHES = [2000, 20000];
   const PLANCHER_AVIS = 100;
   const NOTE_AIME = 8;
-  const K = 3;
+  const POIDS_VOISINS = [0.6, 0.25, 0.15], BONUS_NOTE = 0.15;
+  const PART_QUALITE = 0.25, PART_ENVIES = 0.2, RIDGE = 0.7, MIN_ENVIES = 20;
 
   const normTags = tags => (typeof tags === "string" ? tags.split(",") : tags || [])
     .map(t => String(t).trim().toLowerCase()).filter(Boolean);
@@ -46,9 +49,9 @@
   }
 
   // Prépare le profil de goûts à partir des jeux notés : [{title, tags, note}]
-  function profil(notes) {
+  function profil(notes, autres = []) {   // autres : tags des candidats, pour mesurer la rareté d'une étiquette dans tout le catalogue
     const avecTags = notes.filter(p => typeof p.note === "number" && normTags(p.tags).length);
-    const idf = idfOf(avecTags.map(p => normTags(p.tags)));
+    const idf = idfOf([...avecTags.map(p => normTags(p.tags)), ...autres.map(normTags).filter(t => t.length)]);
     const all = avecTags.map(p => ({ id: p.id, title: p.title, note: p.note, v: vec(normTags(p.tags), idf) }));
     return { idf, aimes: all.filter(p => p.note >= NOTE_AIME), tous: all };
   }
@@ -57,11 +60,30 @@
   function ressemblance(tags, prof, id) {   // id : le jeu lui-même, à ne pas comparer à sa propre note
     const v = vec(normTags(tags), prof.idf);
     const sims = prof.tous.filter(p => id == null || p.id !== id).map(p => ({ title: p.title, note: p.note, s: cos(v, p.v) })).sort((a, b) => b.s - a.s);
-    const aimes = sims.filter(p => p.note >= NOTE_AIME);
-    const top = aimes.slice(0, K);
-    const valeur = top.length ? top.reduce((s, p) => s + p.s, 0) / K : 0;
+    const fort = p => p.s * (1 + BONUS_NOTE * (p.note - NOTE_AIME));
+    const top = sims.filter(p => p.note >= NOTE_AIME).sort((a, b) => fort(b) - fort(a)).slice(0, POIDS_VOISINS.length);
+    const valeur = top.reduce((t, p, i) => t + POIDS_VOISINS[i] * fort(p), 0);
     const contre = sims.slice(0, 5).find(p => p.note <= 6 && p.s >= 0.3) || null;
     return { valeur, voisins: top, contre };
+  }
+
+  // ---------- étiquettes apprises du test d'envie ----------
+  // envies : [{id, tags, note 1-10, origine}]. Régression ridge (forme duale) sur les étiquettes. L'origine (repéré dans le sheet,
+  // sortie récente, ancien) est isolée : les jeux du sheet étaient déjà choisis, ce n'est pas un goût pour leurs étiquettes.
+  function apprendreEnvies(envies, idf) {
+    const l = envies.filter(e => normTags(e.tags).length), n = l.length;
+    if (n < MIN_ENVIES) return null;
+    const V = l.map(e => vec(normTags(e.tags), idf)), my = l.reduce((s, e) => s + e.note, 0) / n;
+    const M = l.map((e, i) => [...l.map((f, j) => cos(V[i], V[j]) + (e.origine === f.origine ? 9 : 0) + (i === j ? RIDGE : 0)), e.note - my]);
+    for (let c = 0; c < n; c++) for (let q = c + 1; q < n; q++) { const f = M[q][c] / M[c][c]; if (f) for (let j = c; j <= n; j++) M[q][j] -= f * M[c][j]; }
+    const a = Array(n); for (let i = n - 1; i >= 0; i--) { let s = M[i][n]; for (let j = i + 1; j < n; j++) s -= M[i][j] * a[j]; a[i] = s / M[i][i]; }
+    const w = new Map(); V.forEach((v, i) => { for (const [t, x] of v) w.set(t, (w.get(t) || 0) + a[i] * x); });
+    return w;
+  }
+  function effetEnvies(tags, w, idf) {
+    if (!w) return { effet: 0, plus: [], moins: [] };
+    const e = [...vec(normTags(tags), idf)].map(([t, x]) => [t, x * (w.get(t) || 0)]).sort((a, b) => b[1] - a[1]);
+    return { effet: e.reduce((s, x) => s + x[1], 0), plus: e.filter(x => x[1] >= 0.05).slice(0, 3).map(x => x[0]), moins: e.filter(x => x[1] <= -0.05).slice(-3).reverse().map(x => x[0]) };
   }
 
   // ---------- qualité équitable ----------
@@ -88,8 +110,9 @@
 
   // ---------- calcul complet ----------
   // candidats : [{id, title, tags, steamdb, steamdbN, metacritic?}] ; notes : jeux notés
-  function classer(candidats, notes) {
-    const prof = profil(notes);
+  function classer(candidats, notes, envies = []) {
+    const prof = profil(notes, candidats.map(g => g.tags)), w = apprendreEnvies(envies, prof.idf);
+    const reponse = new Map(envies.map(e => [e.id, e.note])), rangR = centiles(envies.map(e => e.note));
     const groupes = {};
     for (const g of candidats) {
       const t = tranche(g);
@@ -98,12 +121,13 @@
     const rangQ = Object.fromEntries(Object.entries(groupes).map(([t, v]) => [t, centiles(v)]));
     const res = candidats.map(g => {
       const r = ressemblance(g.tags, prof, g.id), t = tranche(g);
-      return { g, r, qualite: t ? rangQ[t](noteQualite(g)) : null };
+      return { g, r, envie: effetEnvies(g.tags, w, prof.idf), reponse: reponse.get(g.id) ?? null, qualite: t ? rangQ[t](noteQualite(g)) : null };
     });
     const rangA = centiles(res.map(x => x.r.valeur));
+    const brut = x => rangA(x.r.valeur) + PART_ENVIES * x.envie.effet, rangG = centiles(res.map(brut));
     for (const x of res) {
-      x.gouts = rangA(x.r.valeur);
-      x.score = x.qualite == null ? null : 0.5 * x.qualite + 0.5 * x.gouts;
+      x.gouts = x.reponse != null && envies.length >= MIN_ENVIES ? rangR(x.reponse) : rangG(brut(x));
+      x.score = x.qualite == null ? null : PART_QUALITE * x.qualite + (1 - PART_QUALITE) * x.gouts;
     }
     const rangS = centiles(res.filter(x => x.score != null).map(x => x.score));
     for (const x of res) {
@@ -167,7 +191,7 @@
     return out;
   }
 
-  const api = { tirerTest, normTags, steamdbRating, profil, sansEdition, fusionnerEditions, ressemblance, tranche, notoriete, classer, ordonner, centiles,
+  const api = { tirerTest, apprendreEnvies, PART_QUALITE, normTags, steamdbRating, profil, sansEdition, fusionnerEditions, ressemblance, tranche, notoriete, classer, ordonner, centiles,
                 TRANCHES, PLANCHER_AVIS, NOTE_AIME };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.Scoring = api;
