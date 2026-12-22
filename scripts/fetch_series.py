@@ -14,8 +14,8 @@ AGENT = {"User-Agent": "Dig (appli personnelle ; github.com/Stroopies/jeux)"}
 POIDS, MOYENNE = 5000, 7.0            # score = moyenne bayésienne : un petit nombre de votes ramène vers 7
 SCORE_MIN, MEILLEURES_MAX = 7.5, 1000
 NOUV_NOTE, NOUV_VOTES, NOUV_JOURS = 7.0, 500, 365
-MOMENT_MAX, GAIN_MIN = 150, 300
-LANGUES_ANIME = {"Japanese", "Chinese", "Korean"}
+MOMENT_MAX, GAIN_MIN = 200, 30       # gain minimal de votes par jour
+ACTIVITE_JOURS = 45
 HORS_SERIE = {"Talk Show", "News", "Sports", "Game Show", "Award Show", "Panel Show", "Variety"}
 
 
@@ -163,22 +163,44 @@ def score(note, votes):
     return round((votes * note + POIDS * MOYENNE) / (votes + POIDS), 2)
 
 
-def est_anime(s, f):
-    # dessin animé inconnu de TVmaze : presque toujours un animé (les séries occidentales connues y sont)
-    return "Animation" in s["genres"] and ((f or {}).get("langue") in LANGUES_ANIME or not (f or {}).get("langue"))
+def est_anime(s):
+    """Tout dessin animé, japonais ou occidental : Gaylor les range tous avec les animés."""
+    return "Animation" in s["genres"]
 
 
-def popularite(votes, releves, aujourdhui, poids):
-    """{id: valeur} et mode. releves = {date ISO: {id: votes}}. Sans 3 jours de recul, popularité TVmaze (0-100)."""
-    vieux = [d for d in sorted(releves) if 3 <= (aujourdhui - dt.date.fromisoformat(d)).days <= 8]
+def activite_tvmaze(aujourdhui):
+    """{id IMDb: date du dernier épisode sorti} sur les dernières semaines (télé US et GB, plateformes du monde entier)."""
+    out = {}
+    for k in range(ACTIVITE_JOURS):
+        jour = (aujourdhui - dt.timedelta(days=k)).isoformat()
+        for url, p in (("/schedule", {"country": "US", "date": jour}), ("/schedule", {"country": "GB", "date": jour}), ("/schedule/web", {"date": jour})):
+            for e in appel(url, p) or []:
+                show = e.get("show") or (e.get("_embedded") or {}).get("show") or {}
+                i = (show.get("externals") or {}).get("imdb")
+                if i:
+                    out.setdefault(i, jour)
+    return out
+
+
+def popularite(cat, releves, aujourdhui, activite):
+    """{id: valeur} et mode. Votes gagnés sur IMDb depuis le plus ancien relevé de la semaine ; sans relevé d'un autre jour,
+    séries ayant sorti un épisode récemment, classées par votes par année d'existence."""
+    vieux = [d for d in sorted(releves) if 1 <= (aujourdhui - dt.date.fromisoformat(d)).days <= 7]
+    out = {}
     if not vieux:
-        return {i: poids[i] * (1 + min(v, 20000) / 20000) for i, v in votes.items() if poids.get(i, 0) >= 80}, "tvmaze"
-    base, jours, out = releves[vieux[0]], (aujourdhui - dt.date.fromisoformat(vieux[0])).days, {}
-    for i, v in votes.items():
-        gain = (v - base.get(i, 0 if v < 3000 else v)) * 7 / jours
-        if gain >= GAIN_MIN:
-            out[i] = round(gain / (v + POIDS) ** 0.5, 3)
-    return out, f"votes sur {jours} jours"
+        for i, jour in activite.items():
+            s = cat.get(i)
+            if s and s["votes"] >= 1000 and s["annee"]:
+                recul = (aujourdhui - dt.date.fromisoformat(jour)).days
+                out[i] = round(s["votes"] / (max(0, aujourdhui.year - s["annee"]) + 0.5) * 2 ** (-recul / 20), 1)
+        return out, "sorties"
+    base, jours = releves[vieux[0]], (aujourdhui - dt.date.fromisoformat(vieux[0])).days
+    for i, s in cat.items():
+        v = s["votes"]
+        gain = v - base.get(i, 0 if v < 3000 else v)
+        if gain >= GAIN_MIN * jours:
+            out[i] = gain
+    return out, f"{jours} jour{'s' if jours > 1 else ''}"
 
 
 def compact(s, f, ep, moment):
@@ -190,9 +212,9 @@ def compact(s, f, ep, moment):
 
 
 def choisir(cat, fiches, moment, aujourdhui):
-    """Séries à montrer : meilleures, nouvelles, populaires du moment. Animés asiatiques et plateaux télé exclus."""
+    """Séries à montrer : meilleures, nouvelles, populaires du moment. Dessins animés et plateaux télé exclus."""
     depuis = (aujourdhui - dt.timedelta(days=NOUV_JOURS)).isoformat()
-    ok = [s for s in cat.values() if not est_anime(s, fiches.get(s["id"])) and (fiches.get(s["id"]) or {}).get("type") not in HORS_SERIE]
+    ok = [s for s in cat.values() if not est_anime(s) and (fiches.get(s["id"]) or {}).get("type") not in HORS_SERIE]
     m = sorted((s for s in ok if score(s["note"], s["votes"]) >= SCORE_MIN), key=lambda s: -score(s["note"], s["votes"]))[:MEILLEURES_MAX]
     n = [s for s in ok if ((fiches.get(s["id"]) or {}).get("debut") or "") >= depuis and s["note"] >= NOUV_NOTE and s["votes"] >= NOUV_VOTES]
     p = sorted((s for s in ok if s["id"] in moment), key=lambda s: -moment[s["id"]])[:MOMENT_MAX]
@@ -235,12 +257,12 @@ def main():
     votes = {i: s["votes"] for i, s in cat.items() if s["votes"] >= 300}
     releves = lire_releves(db, aujourdhui)
     db.collection("robot_dig").document("votes_" + aujourdhui.isoformat()).set({"gz": paquet(votes)})
-    moment, mode = popularite(votes, releves, aujourdhui, {i: f["poids"] for i, f in fiches.items()})
+    activite = {} if any(d != aujourdhui.isoformat() for d in releves) else activite_tvmaze(aujourdhui)
+    moment, mode = popularite(cat, releves, aujourdhui, activite)
     m, n, p = choisir(cat, fiches, moment, aujourdhui)
     jours = lambda k: (aujourdhui - dt.timedelta(days=k)).isoformat()
     print(f"Meilleures : {len(m)} · nouvelles : {len(n)} dont {sum(fiches[s['id']]['debut'] >= jours(60) for s in n)} de moins de 60 jours · du moment : {len(p)} ({mode}, {len(releves)} relevé(s) avant aujourd'hui)")
-    animes = [s for s in cat.values() if est_anime(s, fiches.get(s["id"]))]
-    print(f"Animés écartés : {len(animes)} · langues des sélections :", json.dumps(dict(collections.Counter((fiches.get(s['id']) or {}).get('langue') or '?' for s in {x['id']: x for x in m + n + p}.values()).most_common(14)), ensure_ascii=False))
+    print(f"Animés écartés : {sum(est_anime(s) for s in cat.values())} · langues des sélections :", json.dumps(dict(collections.Counter((fiches.get(s['id']) or {}).get('langue') or '?' for s in {x['id']: x for x in m + n + p}.values()).most_common(14)), ensure_ascii=False))
     if not listes:
         return 0
     idx = index_titres(cat)

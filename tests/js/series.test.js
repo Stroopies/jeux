@@ -31,3 +31,10 @@ test("sélections et filtres", () => {
   assert.ok(S.score(8.1, 67000) > S.score(8.9, 4000));
   assert.ok(S.passe(cat[1], { genres: ["Crime"], sortie: "2020", longueur: "4" }) && !S.passe(cat[0], { genres: ["Crime"], sortie: "", longueur: "" }));
 });
+test("apprentissage : une chaîne bien notée remonte, borné, rien sous 20 notes", () => {
+  const xs = Array.from({ length: 30 }, (_, i) => ({ s: "fini", n: i % 2 ? 9 : 6, k: { g: ["Drama"], ch: i % 2 ? "HBO" : "Autre", l: "English", c: 8, v: 50000, ep: 20 } }));
+  const G = S.apprendre(xs), h = S.ajuster(xs[1].k, G), o = S.ajuster(xs[0].k, G);
+  assert.ok(h.a > 0.4 && h.a <= 0.8 && o.a < -0.4 && h.pourquoi[0][0] === "c:HBO");
+  assert.equal(S.apprendre(xs.slice(0, 10)), null);
+  assert.equal(S.ajuster(xs[0].k, null).a, 0);
+});

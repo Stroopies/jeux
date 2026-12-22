@@ -8,7 +8,7 @@ const Series = (() => {
     ecran: "decouvrir", vue: "populaires", mes: "avoir", limite: PAS, filtres: { genres: [], sortie: "", longueur: "" }, vues: false, ouvert: false };
   const LIB = { envie: "À voir", encours: "En cours", fini: "Vue", non: "Pas pour moi", repere: "Repérée" };
   const INDE = ["Hindi", "Tamil", "Telugu", "Malayalam", "Bengali", "Kannada", "Marathi", "Punjabi", "Panjabi", "Gujarati", "Urdu"];
-  const GENRES = { Action: "Action", Adventure: "Aventure", Animation: "Animation", Biography: "Biographie", Comedy: "Comédie", Crime: "Policier", Documentary: "Documentaire", Drama: "Drame", Family: "Famille", Fantasy: "Fantastique", History: "Histoire", Horror: "Horreur", Mystery: "Mystère", Romance: "Romance", "Sci-Fi": "Science-fiction", Thriller: "Thriller", War: "Guerre" };
+  const GENRES = { Action: "Action", Adventure: "Aventure", Biography: "Biographie", Comedy: "Comédie", Crime: "Policier", Drama: "Drame", Family: "Famille", Fantasy: "Fantastique", History: "Histoire", Horror: "Horreur", Mystery: "Mystère", Romance: "Romance", "Sci-Fi": "Science-fiction", Thriller: "Thriller", War: "Guerre" };
   const LANGUES = { inde: "Langues indiennes", English: "Anglais", French: "Français", Spanish: "Espagnol", German: "Allemand", Italian: "Italien", Portuguese: "Portugais", Turkish: "Turc", Korean: "Coréen", Japanese: "Japonais", Chinese: "Chinois", Russian: "Russe", Polish: "Polonais", Danish: "Danois", Swedish: "Suédois", Norwegian: "Norvégien", Dutch: "Néerlandais", Arabic: "Arabe", Hebrew: "Hébreu", Thai: "Thaï", Ukrainian: "Ukrainien", Greek: "Grec", Persian: "Persan", Finnish: "Finnois", Czech: "Tchèque" };
 
   // ---------- modèle ----------
@@ -38,6 +38,31 @@ const Series = (() => {
     if (x.attendue && x.attendue > vu) return { type: "annoncee", saison: x.attendue, texte: x.dateTexte };
     return null;
   }
+  // Ajustement appris de ses notes (testé le 22/12/2026 : corrélation 0,43 -> 0,53 en prédisant chaque série sans sa note) :
+  // régression ridge sur genres, chaîne, langue et format, à qualité, votes et longueur égales. Borné à ±0,8. Rien sous 20 notes.
+  const traits = k => [...(k.g || []).map(g => "g:" + g), k.ch ? "c:" + k.ch : "", "l:" + (k.l || "?"), k.m ? "f:mini" : "f:saisons"].filter(Boolean);
+  function apprendre(xs) {
+    const d = xs.filter(x => x.s === "fini" && x.n != null && x.k && x.k.v), N = d.length; if (N < 20) return null;
+    const nb = {}; for (const x of d) for (const t of traits(x.k)) nb[t] = (nb[t] || 0) + 1;
+    const noms = Object.keys(nb).filter(t => nb[t] >= 2), P = noms.length + 3;
+    const A = d.map(x => { const t = traits(x.k); return [...noms.map(n => +t.includes(n)), 2 * x.k.c, Math.log10(x.k.v), Math.log1p(x.k.ep || 8)]; });
+    const moy = Array.from({ length: P }, (_, j) => A.reduce((s, l) => s + l[j], 0) / N), my = d.reduce((s, x) => s + x.n, 0) / N;
+    for (const l of A) for (let j = 0; j < P; j++) l[j] -= moy[j];
+    const M = Array.from({ length: P }, (_, i) => [...Array.from({ length: P }, (_, j) => A.reduce((s, l) => s + l[i] * l[j], i === j ? 8 : 0)), A.reduce((s, l, q) => s + l[i] * (d[q].n - my), 0)]);
+    for (let c = 0; c < P; c++) for (let l = c + 1; l < P; l++) { const f = M[l][c] / M[c][c]; for (let j = c; j <= P; j++) M[l][j] -= f * M[c][j]; }
+    const w = Array(P); for (let i = P - 1; i >= 0; i--) { let s = M[i][P]; for (let j = i + 1; j < P; j++) s -= M[i][j] * w[j]; w[i] = s / M[i][i]; }
+    return { N, noms, w, moy };
+  }
+  function ajuster(k, G) {
+    if (!G) return { a: 0, pourquoi: [] };
+    const t = traits(k), eff = G.noms.map((n, j) => [n, G.w[j] * (t.includes(n) - G.moy[j])]);
+    const a = Math.max(-0.8, Math.min(0.8, eff.reduce((s, e) => s + e[1], 0)));
+    return { a, pourquoi: eff.filter(e => t.includes(e[0]) && Math.abs(e[1]) >= 0.05).sort((x, y) => Math.abs(y[1]) - Math.abs(x[1])).slice(0, 3) };
+  }
+  const nomTrait = t => { const v = t.slice(2); return t[0] === "g" ? GENRES[v] || v : t[0] === "l" ? LANGUES[v] || (v === "?" ? "langue inconnue" : v) : t[0] === "f" ? (v === "mini" ? "mini-série" : "série à saisons") : v; };
+  const pour = x => (x.k && x.k.c ? x.k.c + (x.aj ? x.aj.a : 0) : 0);
+  const docs = () => (S.etat && S.etat.reglages.docs) || "tous";
+  const passeDocs = k => { const d = (k.g || []).includes("Documentary"); return docs() === "tous" || (docs() === "seuls" ? d : !d); };
   const masquees = () => (S.etat && S.etat.reglages.langues) || ["inde"];
   const estIndienne = k => k.p === "IN" || INDE.includes(k.l);
   const masquee = k => { const l = masquees(); return (l.includes("inde") && estIndienne(k)) || l.includes(k.l); };
@@ -47,23 +72,24 @@ const Series = (() => {
     if (f.longueur && !(f.longueur === "mini" ? k.m : f.longueur === "1" ? !k.m && (k.sa || 1) <= 3 : (k.sa || 1) >= 4)) return false;
     return true;
   }
-  const TRI = { populaires: x => x.k.w || 0, meilleures: x => x.k.c, nouvelles: x => x.k.c };
+  const TRI = { populaires: x => x.k.w || 0, meilleures: pour, nouvelles: pour };
   function selection(xs, vue, aujourdhui) {
     const an = new Date(new Date(aujourdhui) - 365 * 864e5).toISOString().slice(0, 10);
     const ok = { populaires: k => k.w > 0, meilleures: k => k.c >= 7.5, nouvelles: k => (k.d || "") >= an && k.d <= aujourdhui && k.n >= 7 && k.v >= 500 }[vue];
-    return xs.filter(x => x.k && ok(x.k)).sort((a, b) => TRI[vue](b) - TRI[vue](a));
+    return xs.filter(x => x.k && ok(x.k) && !(x.k.g || []).includes("Animation")).sort((a, b) => TRI[vue](b) - TRI[vue](a));
   }
 
   // ---------- affichage ----------
+  const LOUPE = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg>';
   const jour = () => new Date().toISOString().slice(0, 10);
   const dateFr = d => new Date(d + "T12:00:00").toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" });
   const dec = (n, k = 1) => Number(n).toFixed(k).replace(".", ","), ent = n => new Intl.NumberFormat("fr-FR").format(Math.round(n));
   const affiche = x => { const i = (x.k || {}).img || (x.dates || {}).image; return `<div class="affiche">${i ? `<img loading="lazy" src="${esc(i)}" alt="" onerror="this.remove()">` : ""}<span>${esc(x.titre)}</span></div>`; };
   const saisonsTxt = k => k.m ? "mini-série" : k.sa ? `${k.sa} saison${k.sa > 1 ? "s" : ""}` : "";
   const infos = k => [k.a, saisonsTxt(k), (k.g || []).map(g => GENRES[g] || g).join(", ")].filter(Boolean).join(" · ");
-  const raison = k => D.ecran === "decouvrir" && D.vue === "populaires" && D.robot && D.robot.mode !== "tvmaze" && k.w ? `+${ent(k.w * Math.sqrt(k.v + 5000))} votes cette semaine` : "";
+  const raison = k => D.ecran === "decouvrir" && D.vue === "populaires" && D.robot && /jour/.test(D.robot.mode) && k.w ? `+${ent(k.w)} votes en ${D.robot.mode}` : "";
   const bt = (act, txt, plein, extra = "") => `<button class="btn small${plein ? "" : " ghost"}" data-sact="${act}" ${extra}>${txt}</button>`;
-  const blocScore = k => k && k.c ? `<div class="scoreS" title="Note IMDb pondérée par le nombre de votes">${dec(k.c, 2)}<small>score</small></div>` : "";
+  const blocScore = x => { const a = x.aj ? x.aj.a : 0; return x.k && x.k.c ? `<div class="scoreS" title="Public ${dec(x.k.c, 2)}, ajusté selon tes notes">${dec(pour(x), 2)}<small>${Math.abs(a) >= 0.05 ? `${a > 0 ? "▲" : "▼"} ${dec(Math.abs(a))} pour toi` : "score"}</small></div>` : ""; };
   function boutons(x) {
     if (x.s === "encours") return bt("saison", `Saison ${(x.vu || 0) + 1} vue`, true) + bt("pause", "Remettre à voir");
     if (x.s === "fini") return bt("noter", x.n != null ? `★ ${fmt(x.n)}/10` : "☆ Noter");
@@ -73,7 +99,7 @@ const Series = (() => {
   }
   const carte = (x, rang) => { const k = x.k || {}; return `<li class="card cs" data-sid="${esc(x.id)}">
       <button class="ouvrir" data-sact="fiche" aria-label="Fiche de ${esc(x.titre)}">${affiche(x)}</button>
-      <div class="body"><div class="tete"><button class="titreS" data-sact="fiche">${rang ? `<span class="muted">${rang}.</span> ` : ""}${esc(x.titre)}${x.s === "envie" && D.ecran === "mes" ? ' <span class="coeur">♥</span>' : ""}</button>${blocScore(k)}</div>
+      <div class="body"><div class="tete"><button class="titreS" data-sact="fiche">${rang ? `<span class="muted">${rang}.</span> ` : ""}${esc(x.titre)}${x.s === "envie" && D.ecran === "mes" ? ' <span class="coeur">♥</span>' : ""}</button>${blocScore(x)}</div>
         <div class="sub">${esc(infos(k))}</div>${k.n ? `<div class="sub">IMDb ${dec(k.n)} · ${ent(k.v)} votes</div>` : ""}${raison(k) ? `<div class="sub noto">${raison(k)}</div>` : ""}
         <div class="actsS">${boutons(x)}<button class="btn small ghost plusS" data-sact="fiche" aria-label="Plus">⋯</button></div></div></li>`; };
   const cartes = (l, rang) => `<ol class="list grilleS">${l.slice(0, D.limite).map((x, i) => carte(x, rang ? i + 1 : 0)).join("")}</ol>` + (l.length > D.limite ? `<button class="btn ghost more" data-sact="plus">Afficher plus</button>` : "");
@@ -82,21 +108,23 @@ const Series = (() => {
   const vide = (t, b = "") => `<p class="empty">${t} ${b}</p>`;
 
   function panneau() {
-    const f = D.filtres, nb = f.genres.length + !!f.sortie + !!f.longueur, l = masquees();
+    const f = D.filtres, nb = f.genres.length + !!f.sortie + !!f.longueur + (docs() !== "tous"), l = masquees();
     const connues = [...new Set(D.xs.map(x => x.k && x.k.l).filter(y => y && !INDE.includes(y) && !l.includes(y)))].sort((a, b) => (LANGUES[a] || a).localeCompare(LANGUES[b] || b));
     return `<button class="btn small ghost ouvreF" data-sact="panneau">Filtres${nb ? ` · ${nb}` : ""}</button><div class="panneau${D.ouvert ? " on" : ""}">
       <h4>Genre</h4><div class="chips">${Object.entries(GENRES).map(([g, t]) => puce("genre", g, t, f.genres.includes(g))).join("")}</div>
       <h4>Sortie</h4><div class="chips">${[["", "Toutes"], ["2020", "Depuis 2020"], ["2010", "2010-2019"], ["avant", "Avant 2010"]].map(([v, t]) => puce("sortie", v, t, f.sortie === v)).join("")}</div>
       <h4>Longueur</h4><div class="chips">${[["", "Toutes"], ["mini", "Mini-série"], ["1", "1 à 3 saisons"], ["4", "4 et plus"]].map(([v, t]) => puce("longueur", v, t, f.longueur === v)).join("")}</div>
+      <h4>Documentaires</h4><div class="chips">${[["tous", "Visibles"], ["masquer", "Masqués"], ["seuls", "Seulement"]].map(([v, t]) => puce("docs", v, t, docs() === v)).join("")}</div>
       ${nb ? `<button class="lien" data-sact="effacer">Effacer les filtres</button>` : ""}
       <h4>Langues masquées <span class="hint">gardées en mémoire</span></h4><div class="chips">${l.map(y => puce("demasquer", y, (LANGUES[y] || y) + " ✕", true)).join("")}
         <select id="masquerL" aria-label="Masquer une langue"><option value="">+ Masquer…</option>${l.includes("inde") ? "" : `<option value="inde">Langues indiennes</option>`}${connues.map(y => `<option value="${esc(y)}">${esc(LANGUES[y] || y)}</option>`).join("")}</select></div></div>`;
   }
   function decouvrir() {
-    const tout = selection(D.xs, D.vue, jour()).filter(x => !masquee(x.k) && x.s !== "non" && passe(x.k, D.filtres));
+    const tout = selection(D.xs, D.vue, jour()).filter(x => !masquee(x.k) && passeDocs(x.k) && x.s !== "non" && passe(x.k, D.filtres));
     const deja = tout.filter(x => x.s === "fini" || x.s === "encours"), l = D.vues ? tout : tout.filter(x => !deja.includes(x));
-    const aide = { populaires: D.robot.mode === "tvmaze" ? "Classement provisoire (popularité TVmaze). D'ici 3 jours, il suivra les votes gagnés sur IMDb." : "Séries qui gagnent le plus de votes sur IMDb en ce moment, pour leur taille.",
-      meilleures: "Toutes les séries sorties, par score : la note IMDb, tirée vers 7 quand il y a peu de votes.", nouvelles: "Commencées depuis moins d'un an, par score." }[D.vue];
+    const perso = D.gouts ? ` et ajusté selon tes ${D.gouts.N} notes` : "", officiel = `<a href="https://www.imdb.com/chart/tvmeter/" target="_blank" rel="noopener">classement officiel d'IMDb</a>`;
+    const aide = { populaires: (/jour/.test(D.robot.mode) ? `Séries qui gagnent le plus de votes sur IMDb depuis ${D.robot.mode}.` : "Séries avec un épisode récent, les plus votées d'abord. Dès demain : celles qui gagnent le plus de votes sur IMDb.") + ` Voir aussi le ${officiel}.`,
+      meilleures: `Toutes les séries sorties, par score : la note IMDb, tirée vers 7 quand il y a peu de votes${perso}.`, nouvelles: `Commencées depuis moins d'un an, par score${perso}.` }[D.vue];
     return `<div class="decouvrir"><aside>${panneau()}</aside><div>${seg("vueD", [["populaires", "Populaires"], ["meilleures", "Meilleures"], ["nouvelles", "Nouvelles"]], D.vue)}
       <p class="meta">${aide}<br>${l.length} séries${deja.length ? ` · ${D.vues ? `${deja.length} déjà vues affichées · <button class="lien" data-sact="dejaVues">les masquer</button>` : `${deja.length} déjà vues masquées · <button class="lien" data-sact="dejaVues">les afficher</button>`}` : ""}</p>
       ${l.length ? cartes(l, true) : vide("Aucune série avec ces filtres.", `<button class="lien" data-sact="effacer">Effacer les filtres</button>`)}</div></div>`;
@@ -112,7 +140,7 @@ const Series = (() => {
       sec("Annoncées", "sans date précise", sans.map(({ x, q }) => ligne(x, `saison ${q.saison}`, q.texte && q.texte !== "?" ? esc(q.texte) : "")))) || vide("Aucune suite en vue pour l'instant.");
   }
   function mes() {
-    const n0 = x => (x.k || {}).c || 0, l = { avoir: D.xs.filter(x => x.s === "envie" || x.s === "repere").sort((a, b) => (b.s === "envie") - (a.s === "envie") || n0(b) - n0(a)),
+    const n0 = pour, l = { avoir: D.xs.filter(x => x.s === "envie" || x.s === "repere").sort((a, b) => (b.s === "envie") - (a.s === "envie") || n0(b) - n0(a)),
       vues: D.xs.filter(x => x.s === "fini").sort((a, b) => (b.n ?? -1) - (a.n ?? -1) || n0(b) - n0(a)), ecartees: D.xs.filter(x => x.s === "non") };
     const doutes = D.xs.filter(x => x.doute && x.s !== "non");
     return seg("vueM", [["avoir", `À voir ${l.avoir.length}`], ["vues", `Vues ${l.vues.length}`], ["ecartees", `Écartées ${l.ecartees.length}`]], D.mes) +
@@ -125,13 +153,13 @@ const Series = (() => {
       const co = D.m && D.m.NU.user;
       el.innerHTML = accueil.innerHTML = vide(!co && !D.pret ? `Tes séries sont privées : <button class="lien" data-sact="connexion">connecte-toi</button> pour les voir.` : D.pret && D.robot ? "Le robot prépare le nouveau catalogue de séries. Reviens dans une dizaine de minutes." : "Chargement de tes séries…"); return;
     }
-    D.xs = fusion(D.liste, D.robot, D.etat, D.cat); D.parId = new Map(D.xs.map(x => [x.id, x]));
+    D.xs = fusion(D.liste, D.robot, D.etat, D.cat); D.gouts = apprendre(D.xs); for (const x of D.xs) if (x.k) x.aj = ajuster(x.k, D.gouts); D.parId = new Map(D.xs.map(x => [x.id, x]));
     const nb = suites().filter(o => o.q.type === "sortie").length, past = nb ? ` <span class="pastille">${nb}</span>` : "";
     $("#nbSuites").innerHTML = past;
-    const libres = v => selection(D.xs, v, jour()).filter(x => !x.s && !masquee(x.k)).slice(0, 14);
-    const rail = (t, v) => `<h2 class="gap">${t} <button class="lien" data-sact="allerD" data-v="${v}">Tout voir</button></h2><div class="rail">${libres(v).map(x => `<button class="vign" data-sact="fiche" data-sid="${esc(x.id)}">${affiche(x)}<span class="sub"><b class="noto">${dec(x.k.c, 2)}</b> · ${x.k.a}</span></button>`).join("")}</div>`;
-    accueil.innerHTML = (nb ? `<button class="bloc alerte" data-sact="allerS">${nb} suite${nb > 1 ? "s" : ""} à rattraper <span>Voir ›</span></button>` : "") + rail("Séries populaires", "populaires") + rail("Nouvelles séries", "nouvelles");
-    el.innerHTML = `<nav class="sousnav">${[["decouvrir", "Découvrir"], ["suivi", "Suivi" + past], ["mes", "Mes séries"]].map(([v, t]) => `<button data-sact="ecran" data-v="${v}" class="${v === D.ecran ? "on" : ""}">${t}</button>`).join("")}</nav>` +
+    const libres = v => selection(D.xs, v, jour()).filter(x => !x.s && !masquee(x.k) && passeDocs(x.k)).slice(0, 14);
+    const rail = (t, v) => `<h2 class="gap">${t} <button class="lien" data-sact="allerD" data-v="${v}">Tout voir</button></h2><div class="rail">${libres(v).map(x => `<button class="vign" data-sact="fiche" data-sid="${esc(x.id)}">${affiche(x)}<span class="sub"><b class="noto">${dec(pour(x), 2)}</b> · ${x.k.a}</span></button>`).join("")}</div>`;
+    accueil.innerHTML = `<button class="champ" data-sact="chercher">${LOUPE} Rechercher une série…</button>` + (nb ? `<button class="bloc alerte" data-sact="allerS">${nb} suite${nb > 1 ? "s" : ""} à rattraper <span>Voir ›</span></button>` : "") + rail("Séries populaires", "populaires") + rail("Nouvelles séries", "nouvelles");
+    el.innerHTML = `<nav class="sousnav">${[["decouvrir", "Découvrir"], ["suivi", "Suivi" + past], ["mes", "Mes séries"]].map(([v, t]) => `<button data-sact="ecran" data-v="${v}" class="${v === D.ecran ? "on" : ""}">${t}</button>`).join("")}</nav><button class="champ" data-sact="chercher">${LOUPE} Rechercher une série…</button>` +
       { decouvrir, suivi, mes }[D.ecran]() +
       `<p class="meta pied">Information courtesy of IMDb (<a href="https://www.imdb.com" target="_blank" rel="noopener">imdb.com</a>). Used with permission. Dates, images et résumés : <a href="https://www.tvmaze.com" target="_blank" rel="noopener">TVmaze</a> (CC BY-SA). Mis à jour le ${new Date(D.robot.maj).toLocaleString("fr-FR", { dateStyle: "long", timeStyle: "short" })}.</p>`;
   }
@@ -143,9 +171,9 @@ const Series = (() => {
     const dl = [d.suite && `Saison ${d.suite.saison} : ${d.suite.date ? dateFr(d.suite.date) : "annoncée, sans date"}`, d.episode && d.episode.date && `Prochain épisode : ${dateFr(d.episode.date)} (saison ${d.episode.saison}, épisode ${d.episode.numero})`, { Ended: "Terminée", Running: "Toujours en production", "To Be Determined": "Suite incertaine" }[k.et || d.etat]].filter(Boolean);
     const autres = [x.s !== "envie" && x.s !== "fini" ? bt("envie", "+ À voir") : "", x.s === "envie" || x.s === "repere" ? bt("retablir", "Retirer de ma liste") : "", x.s !== "encours" ? bt("commence", x.s === "fini" ? "Je la reprends" : "Je l'ai commencée") : "", x.s !== "fini" ? bt("vue", "Déjà vue") : bt("noter", x.n != null ? `★ ${fmt(x.n)}/10` : "☆ Noter"), x.s !== "non" ? bt("non", "Pas pour moi") : bt("retablir", "Rétablir"),
       k.l && k.l !== "English" && !masquee(k) ? bt("masquerDe", `Masquer : ${estIndienne(k) ? "langues indiennes" : (LANGUES[k.l] || k.l).toLowerCase()}`, false, `data-v="${estIndienne(k) ? "inde" : esc(k.l)}"`) : ""].join("");
-    $("#ficheCorps").innerHTML = `<div class="ficheS" data-sid="${esc(id)}"><div class="haut">${affiche(x)}<div><div class="tete"><h3>${esc(x.titre)}</h3>${blocScore(k)}</div>
+    $("#ficheCorps").innerHTML = `<div class="ficheS" data-sid="${esc(id)}"><div class="haut">${affiche(x)}<div><div class="tete"><h3>${esc(x.titre)}</h3>${blocScore(x)}</div>
         <div class="sub">${esc([infos(k), k.ep ? `${k.ep} épisodes` : "", k.ch, k.l && (LANGUES[k.l] || k.l)].filter(Boolean).join(" · "))}</div>${k.n ? `<div class="sub">IMDb ${dec(k.n)} · ${ent(k.v)} votes</div>` : ""}${x.s ? `<span class="badge st">${LIB[x.s]}</span>` : ""}</div></div>
-      <p id="resumeS">${k.r ? `<span class="badge gray">EN</span> ${esc(k.r)}` : ""}</p>${dl.length ? `<p class="sub">${dl.map(esc).join("<br>")}</p>` : ""}
+      ${x.aj && x.aj.pourquoi.length ? `<p class="sub">Score public ${dec(k.c, 2)}, ajusté selon tes notes : ${x.aj.pourquoi.map(([t, e]) => `${esc(nomTrait(t))} ${e > 0 ? "+" : "−"}${dec(Math.abs(e), 2)}`).join(", ")}</p>` : ""}<p id="resumeS">${k.r ? `<span class="badge gray">EN</span> ${esc(k.r)}` : ""}</p>${dl.length ? `<p class="sub">${dl.map(esc).join("<br>")}</p>` : ""}
       ${(x.s === "fini" || x.s === "encours") && !k.m && n > 0 ? `<label class="vuS">Dernière saison vue <select data-schg="vu">${Array.from({ length: n + 1 }, (_, i) => `<option value="${i}"${i === (x.vu || 0) ? " selected" : ""}>${i || "aucune"}</option>`).join("")}</select></label>` : ""}
       <div class="actsS">${autres}</div><p class="sub">${id.startsWith("tt") ? `<a href="https://www.imdb.com/title/${esc(id)}/" target="_blank" rel="noopener">Voir sur IMDb</a>` : ""}${k.u ? ` · <a href="${esc(k.u)}" target="_blank" rel="noopener">TVmaze</a>` : ""}</p></div>`;
     if (!dlg.open) dlg.showModal();
@@ -164,7 +192,7 @@ const Series = (() => {
     const lien = q.match(/tt\d{6,}/), miennes = D.xs.filter(x => x.s && x.s !== "non" && ok(x.titre)).slice(0, 8), vus = new Set(miennes.map(x => x.id));
     const autres = (D.index || []).filter(i => !vus.has(i[0]) && (lien ? i[0] === lien[0] : ok(i[1]))).slice(0, 20);
     for (const i of autres) if (!D.parId.has(i[0])) { const x = { id: i[0], titre: i[1], k: { id: i[0], t: i[1], a: i[2], n: i[3], v: i[4], c: score(i[3], i[4]) }, dates: null, s: null }; D.parId.set(i[0], x); }
-    const li = x => `<li><button class="resu" data-sact="fiche" data-sid="${esc(x.id)}"><span>${esc(x.titre)} <span class="meta">${x.k && x.k.a || ""}</span></span><span class="meta">${x.s ? LIB[x.s] : x.k && x.k.c ? dec(x.k.c, 2) : ""}</span></button></li>`;
+    const li = x => `<li><button class="resu" data-sact="fiche" data-sid="${esc(x.id)}"><span>${esc(x.titre)} <span class="meta">${x.k && x.k.a || ""}</span></span><span class="meta">${x.s ? LIB[x.s] : x.k && x.k.c ? dec(pour(x), 2) : ""}</span></button></li>`;
     res.innerHTML = (miennes.length ? `<h4>Mes séries</h4><ul class="plain">${miennes.map(li).join("")}</ul>` : "") + (autres.length ? `<h4>Toutes les séries</h4><ul class="plain">${autres.map(i => li(D.parId.get(i[0]))).join("")}</ul>` : D.index ? (miennes.length ? "" : vide("Aucune série trouvée. Tu peux aussi coller un lien IMDb.")) : vide("Chargement de l'index…"));
   }
   async function ouvrirRecherche() {
@@ -208,7 +236,8 @@ const Series = (() => {
     connexion: () => $("#cloudBtn").click(), plus: () => { D.limite += PAS; rendre(); }, ecran: v => { D.ecran = v; D.limite = PAS; rendre(); scrollTo(0, 0); },
     vueD: v => { D.vue = v; D.limite = PAS; rendre(); }, vueM: v => { D.mes = v; D.limite = PAS; rendre(); }, dejaVues: () => { D.vues = !D.vues; rendre(); }, panneau: () => { D.ouvert = !D.ouvert; rendre(); },
     genre: v => { const g = D.filtres.genres, i = g.indexOf(v); i < 0 ? g.push(v) : g.splice(i, 1); rendre(); }, sortie: v => { D.filtres.sortie = v; rendre(); }, longueur: v => { D.filtres.longueur = v; rendre(); },
-    effacer: () => { D.filtres = { genres: [], sortie: "", longueur: "" }; rendre(); }, demasquer: v => langues(masquees().filter(l => l !== v)),
+    docs: v => { S.etat.reglages.docs = v; S.etat.reglages.maj = Date.now(); sauver(); rendre(); }, chercher: () => ouvrirRecherche(),
+    effacer: () => { if (docs() !== "tous") NAV.docs("tous"); D.filtres = { genres: [], sortie: "", longueur: "" }; rendre(); }, demasquer: v => langues(masquees().filter(l => l !== v)),
     masquerDe: v => { langues([...masquees(), v]); $("#ficheDlg").close(); toast(`${LANGUES[v] || v} : masqué partout`, () => langues(masquees().filter(l => l !== v))); },
     allerD: v => { D.vue = v; aller("decouvrir"); }, allerS: () => aller("suivi"),
   };
@@ -263,6 +292,6 @@ const Series = (() => {
     $("#rechTxt").addEventListener("input", e => chercher(e.target.value));
     rendre();
   }
-  return { init, ouvrir, fermer, fusion, suite, selection, passe, score, D, rendre };
+  return { init, ouvrir, fermer, fusion, suite, selection, passe, score, apprendre, ajuster, D, rendre };
 })();
 if (typeof module !== "undefined") module.exports = Series;

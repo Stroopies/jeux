@@ -30,18 +30,13 @@ def test_score():
     assert s.score(9.2, 500000) == 9.18
 
 
-def test_anime():
-    dessin = {"genres": ["Animation", "Action"]}
-    assert s.est_anime(dessin, {"langue": "Japanese"})
-    assert not s.est_anime(dessin, {"langue": "English"}) and s.est_anime(dessin, None) and not s.est_anime({"genres": ["Drama"]}, {"langue": "Japanese"})
-
-
 def test_popularite():
     j = s.dt.date(2026, 12, 29)
-    v = {"vieux": 2400000, "neuf": 9000, "calme": 50000}
-    assert s.popularite(v, {}, j, {"neuf": 95, "calme": 10}) == ({"neuf": 95 * 1.45}, "tvmaze")
-    p, mode = s.popularite(v, {"2026-12-22": {"vieux": 2397000, "neuf": 5000, "calme": 49900}}, j, {})
-    assert p["neuf"] > p["vieux"] and "calme" not in p and mode == "votes sur 7 jours"
+    cat = {i: {"votes": v, "annee": a} for i, v, a in (("vieux", 2400000, 2008), ("neuf", 9000, 2026), ("calme", 50000, 2015))}
+    p, mode = s.popularite(cat, {}, j, {"neuf": "2026-12-28", "calme": "2026-12-01"})
+    assert mode == "sorties" and p["neuf"] > p["calme"] and "vieux" not in p
+    p, mode = s.popularite(cat, {"2026-12-22": {"vieux": 2397000, "neuf": 5000, "calme": 49900}}, j, {})
+    assert p == {"vieux": 3000, "neuf": 4000} and mode == "7 jours"
 
 
 def test_choisir_et_compact():
