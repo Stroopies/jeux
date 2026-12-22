@@ -111,6 +111,14 @@ async function synchroBase(u) {
   hooks.baseEnLigne();
 }
 
+// Listes des autres médias (Dig) : lues par le robot, jamais publiées. Relue après écriture.
+export async function ecrireListe(media, titres) {
+  if (!NU.user) throw new Error("pas connecté");
+  const { db, fs } = fb, doc = fs.doc(db, "utilisateurs", NU.user.uid, "dig", media + "_liste");
+  await fs.setDoc(doc, { titres, maj: Date.now() });
+  if ((await fs.getDocFromServer(doc)).data()?.titres?.length !== titres.length) throw new Error("vérification échouée");
+}
+
 function arreter() { stop?.(); stop = null; ref = null; }
 
 // Appelé par app.js à chaque changement local

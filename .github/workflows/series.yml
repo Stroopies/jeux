@@ -1,0 +1,27 @@
+name: Robot séries
+on:
+  schedule:
+    - cron: "43 5 * * *"
+  push:
+    branches: [main]
+    paths: ["scripts/fetch_series.py"]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: robot-series
+jobs:
+  series:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      PYTHONUNBUFFERED: "1"
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: pip install -q requests google-cloud-firestore
+      - run: python scripts/fetch_series.py
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}

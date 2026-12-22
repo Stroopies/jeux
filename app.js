@@ -522,23 +522,30 @@ $("#addDlg").addEventListener("close", () => {
 });
 
 const sauvegarde = () => JSON.stringify({ ...S.etat, base: lireBase() });
-$("#exportBtn").addEventListener("click", async () => {
-  try { await navigator.clipboard.writeText(sauvegarde()); toast("Sauvegarde copiée : garde-la dans une note"); }
-  catch { const t = $("#backup"); t.hidden = false; t.value = sauvegarde(); t.select(); toast("Copie impossible ici : sélectionne le texte et copie-le"); }
+$("#exportBtn").addEventListener("click", () => {
+  const a = document.createElement("a"), u = URL.createObjectURL(new Blob([sauvegarde()], { type: "application/json" }));
+  a.href = u; a.download = `pioche-sauvegarde-${new Date().toISOString().slice(0, 10)}.json`; a.click();
+  setTimeout(() => URL.revokeObjectURL(u), 5000); toast("Sauvegarde téléchargée");
 });
-$("#importBtn").addEventListener("click", () => {
-  const t = $("#backup");
-  if (t.hidden) { t.hidden = false; t.value = ""; t.focus(); return toast("Colle ta sauvegarde puis clique à nouveau sur Restaurer"); }
-  try {
-    const e = JSON.parse(t.value);
-    if (!e.jeux) throw 0;
-    for (const j of Object.values(e.jeux)) j.maj = Date.now();
-    S.etat.jeux = { ...S.etat.jeux, ...e.jeux };   // complète l'état : un jeu absent de la sauvegarde n'est pas effacé
-    if (e.reglages) S.etat.reglages = { ...e.reglages, maj: Date.now() };
-    sauver();
-    if (Array.isArray(e.base) && e.base.length && !lireBase()) { ecrireBase(e.base); return location.reload(); }
-    t.hidden = true; rendre(); toast("Sauvegarde restaurée");
-  } catch { toast("Ce texte n'est pas une sauvegarde valide"); }
-});
+async function importer(texte) {
+  let e; try { e = JSON.parse(texte); if (!e.jeux && !e.dig) throw 0; } catch { return toast("Ce fichier n'est pas une sauvegarde valide"); }
+  if (e.dig) {   // listes des autres médias : directement dans le compte, le robot les lit de là
+    try {
+      const m = await chargerNuage();
+      if (!m.NU.user) return toast("Connecte-toi d'abord (bouton en haut), puis recommence");
+      for (const [media, titres] of Object.entries(e.dig)) await m.ecrireListe(media, titres);
+      toast(`Liste enregistrée dans ton compte : ${Object.values(e.dig).flat().length} titres`);
+    } catch (x) { toast("Liste non enregistrée : " + (x.message || x)); }
+  }
+  if (!e.jeux) return;
+  for (const j of Object.values(e.jeux)) j.maj = Date.now();
+  S.etat.jeux = { ...S.etat.jeux, ...e.jeux };   // complète l'état : un jeu absent de la sauvegarde n'est pas effacé
+  if (e.reglages) S.etat.reglages = { ...e.reglages, maj: Date.now() };
+  sauver();
+  if (Array.isArray(e.base) && e.base.length && !lireBase()) { ecrireBase(e.base); return location.reload(); }
+  rendre(); toast("Sauvegarde restaurée");
+}
+$("#importBtn").addEventListener("click", () => $("#importFichier").click());
+$("#importFichier").addEventListener("change", async e => { const f = e.target.files[0]; e.target.value = ""; if (f) importer(await f.text()); });
 
 init();

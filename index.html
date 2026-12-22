@@ -67,9 +67,9 @@
       <label>Tags à ne jamais proposer (séparés par des virgules)
         <input id="exclus" type="text" placeholder="ex. horror, psychological horror"></label>
       <p class="meta">Les jeux qui portent l'un de ces tags dans leurs 8 premiers disparaissent des suggestions.</p>
-      <div class="row"><button class="btn ghost" id="exportBtn">Copier une sauvegarde</button>
-        <button class="btn ghost" id="importBtn">Restaurer une sauvegarde</button></div>
-      <textarea id="backup" rows="4" placeholder="Colle ici une sauvegarde pour la restaurer" hidden></textarea>
+      <div class="row"><button class="btn ghost" id="exportBtn">Télécharger une sauvegarde</button>
+        <button class="btn ghost" id="importBtn">Restaurer un fichier</button></div>
+      <input type="file" id="importFichier" accept=".json,application/json" hidden>
       <p class="meta">Connecte-toi (bouton en haut, même compte Google que Sillons) pour retrouver tes statuts et tes notes sur tous tes appareils. Sans connexion, ils restent dans ce navigateur.</p>
     </details>
   </section>

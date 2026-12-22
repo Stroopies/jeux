@@ -14,6 +14,7 @@ Appli perso de suggestions de jeux pour Gaylor (et peut-être quelques proches).
 | `scoring.js` | score v2 (PUR, aucun DOM) : qualité par tranche d'avis + ressemblance, plafond par genre |
 | `data/*.json` | rempli par le robot (`steam_games` = sorties 60 j, `catalogue_games` + `catalogue_state` = bons jeux plus anciens via SteamSpy, `sheet_steam`, `robot_status`) ou importé du sheet (`sheet_games`, `upcoming`) ; `taxo.json` = genres + filtre adulte |
 | `scripts/fetch_steam.py` | robot ; `config.json` = ses seuils ; `data/appid_overrides.json` = corrections manuelles |
+| `scripts/fetch_series.py`, `.github/workflows/series.yml` | robot des séries (Dig) : lit `dig/serie_liste`, écrit `dig/serie` dans Firestore ; ne journalise que des comptes |
 | `tests/` | `test_robot.py` (pytest, fixtures) ; `js/*.test.*` (node --test) |
 
 ## Commandes
