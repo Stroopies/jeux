@@ -94,10 +94,9 @@ function majEtatNotes() {
 // ---------- données ----------
 async function init() {
   S.etat = chargerEtat();
-  const [sheet, links, steam, played, pSteam, up, status, taxo, cat, manuels] = await Promise.all([
+  const [sheet, links, steam, up, status, taxo, cat, manuels] = await Promise.all([
     charger("data/sheet_games.json", { games: [] }), charger("data/sheet_steam.json", {}),
-    charger("data/steam_games.json", { games: [] }), charger("data/played.json", { played: [] }),
-    charger("data/played_steam.json", {}), charger("data/upcoming.json", { upcoming: [] }),
+    charger("data/steam_games.json", { games: [] }), charger("data/upcoming.json", { upcoming: [] }),
     charger("data/robot_status.json", null), charger("data/taxo.json", null),
     charger("data/catalogue_games.json", { games: [] }), charger("data/appid_overrides.json", {}),
   ]);
@@ -109,7 +108,8 @@ async function init() {
   for (const [t, o] of Object.entries(manuels)) {
     if (t.startsWith("_")) continue;
     const m = o && typeof o === "object" ? o : { appid: o };
-    for (const l of [links, pSteam]) if (l[t] && (l[t].confidence !== "manuel" || l[t].appid !== m.appid || l[t].nom !== m.nom)) l[t] = { ...m, confidence: "manuel" };
+    const l = links[t];
+    if (l && (l.confidence !== "manuel" || l.appid !== m.appid || l.nom !== m.nom)) links[t] = { ...m, confidence: "manuel" };
   }
 
   const ajouter = g => { if (!S.parId.has(g.id)) { S.parId.set(g.id, g); S.jeux.push(g); } };
@@ -143,12 +143,7 @@ async function init() {
   S.jeux = fus.jeux; S.parId = new Map(S.jeux.map(g => [g.id, g])); S.alias = fus.alias;
   for (const g of sheet.games) if (sur(links[g.title])) { const id = "s" + links[g.title].appid; S.alias.set(idDe(g.title), fus.alias.get(id) || id); }
   // Jeux notés (base du sheet) : identifiés par leur appid quand le robot l'a trouvé
-  let base = lireBase();
-  if (!base && played.played.length) {   // premier passage : copie des notes du sheet vers le stockage privé
-    base = played.played.map(p => { const l = pSteam[p.title]; return { title: (l && l.nom) || p.title, court: p.title, note: p.note, tags: p.tags || [], appid: sur(l) ? l.appid : null }; });
-    ecrireBase(base);
-  }
-  for (const p of base || []) {
+  for (const p of lireBase() || []) {
     const appid = p.appid, titre = p.title;
     const brut = appid ? "s" + appid : (S.jeux.find(x => norm(x.title) === norm(titre)) || {}).id || idDe(titre), id = S.alias.get(brut) || brut;
     if (idDe(p.court) !== id) S.alias.set(idDe(p.court), id);   // ancien identifiant, d'avant la correction du nom

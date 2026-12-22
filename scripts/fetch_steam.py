@@ -52,7 +52,7 @@ STATUS = {
     "new_games_added": 0, "new_games_updated": 0, "estimated_only": 0,
     "reviews_ok": 0, "reviews_failed": 0,
     "sheet_linked": 0, "sheet_not_found": 0, "sheet_doubtful": 0,
-    "sheet_refreshed": 0, "played_linked": 0, "played_with_rating": 0,
+    "sheet_refreshed": 0,
     "catalogue_pages": 0, "catalogue_next_page": None, "catalogue_games": 0, "catalogue_added": 0,
     "calibration": None, "sources": {}, "http_errors": {}, "problems": [], "warnings": [],
 }
@@ -482,7 +482,6 @@ def update_images(links):
 def update_sheet_games():
     cfg = CONFIG["jeux_du_sheet"]
     sheet = load("sheet_games.json", {"games": []})["games"]
-    played = load("played.json", {"played": []})["played"]
     overrides = {k: v for k, v in load("appid_overrides.json", {}).items() if not k.startswith("_")}
 
     links = load("sheet_steam.json", {})
@@ -502,14 +501,6 @@ def update_sheet_games():
     update_images(links)
     save("sheet_steam.json", links)
 
-    plinks = load("played_steam.json", {})
-    print("Jeux notés…")
-    link_titles([p["title"] for p in played], plinks, overrides, cfg["recherches_par_jour"])
-    refresh_links(plinks, {}, with_dates=True)
-    STATUS["played_linked"] = sum(l.get("confidence") in ("sur", "manuel") for l in plinks.values())
-    STATUS["played_with_rating"] = sum(bool(l.get("steamdb")) for l in plinks.values())
-    save("played_steam.json", plinks)
-
 
 # ---------- étape 3 : catalogue complet (bons jeux plus anciens) ----------
 
@@ -525,8 +516,7 @@ def update_catalogue():
     state = load("catalogue_state.json", {"page": 0, "tours": 0})
     cat = {g["appid"]: g for g in load("catalogue_games.json", {"games": []})["games"]}
     ailleurs = {g["appid"] for g in load("steam_games.json", {"games": []})["games"]}
-    ailleurs |= {l["appid"] for f in ("sheet_steam.json", "played_steam.json")
-                 for l in load(f, {}).values() if l.get("appid")}
+    ailleurs |= {l["appid"] for l in load("sheet_steam.json", {}).values() if l.get("appid")}
     print(f"Catalogue SteamSpy à partir de la page {state['page']}…")
     todo, sans_avis = [], 0
     for _ in range(cfg["pages_par_jour"]):

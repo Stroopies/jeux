@@ -12,7 +12,7 @@ Appli perso de suggestions de jeux pour Gaylor (et peut-être quelques proches).
 | `nuage.js` | synchro Firebase (projet de Sillons, doc `utilisateurs/{uid}/pioche/etat`, la modif la plus récente gagne par jeu via `maj`) ; chargé seulement si on se connecte |
 | `manifest.webmanifest`, `icon-*.png` | appli installable |
 | `scoring.js` | score v2 (PUR, aucun DOM) : qualité par tranche d'avis + ressemblance, plafond par genre |
-| `data/*.json` | rempli par le robot (`steam_games` = sorties 60 j, `catalogue_games` + `catalogue_state` = bons jeux plus anciens via SteamSpy, `sheet_steam`, `played_steam`, `robot_status`) ou importé du sheet (`sheet_games`, `played`, `upcoming`) ; `taxo.json` = genres + filtre adulte |
+| `data/*.json` | rempli par le robot (`steam_games` = sorties 60 j, `catalogue_games` + `catalogue_state` = bons jeux plus anciens via SteamSpy, `sheet_steam`, `robot_status`) ou importé du sheet (`sheet_games`, `upcoming`) ; `taxo.json` = genres + filtre adulte |
 | `scripts/fetch_steam.py` | robot ; `config.json` = ses seuils ; `data/appid_overrides.json` = corrections manuelles |
 | `tests/` | `test_robot.py` (pytest, fixtures) ; `js/*.test.*` (node --test) |
 
@@ -39,7 +39,7 @@ Appli perso de suggestions de jeux pour Gaylor (et peut-être quelques proches).
 - Jeux adultes **visibles par défaut** (filtres « masqués » / « seulement eux »). Coop : pas que le lundi.
 - Même origine que Sillons (`stroopies.github.io`) : clés localStorage préfixées `pioche.`.
 - Interface et textes en **français**.
-- **Notes de Gaylor = privées** : `localStorage pioche.base` + Firestore `utilisateurs/{uid}/pioche/base`, jamais dans ce dépôt public (ni ses listes de films, séries, animés, webtoons). `data/played*.json` sont à retirer, historique compris, dès qu'il confirme que ses notes sont dans son compte.
+- **Notes de Gaylor = privées** : `localStorage pioche.base` + Firestore `utilisateurs/{uid}/pioche/base`, jamais dans ce dépôt public (ni ses listes de films, séries, animés, webtoons). Retirées du dépôt et de son historique le 22/12/2026.
 
 ## Dig (décidé le 22/12/2026 : Pioche s'étend aux autres médias, un à la fois, séries d'abord)
 - Accueil = nouveautés bien notées. Suivi par saison ou chapitre, jamais par épisode. Pas de score de goûts hors jeux avant un test réussi. « jpp » dans le sheet = abandonné.
