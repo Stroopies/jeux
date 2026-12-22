@@ -32,11 +32,20 @@ def test_score():
 
 def test_popularite():
     j = s.dt.date(2026, 12, 29)
-    cat = {i: {"votes": v, "annee": a} for i, v, a in (("vieux", 2400000, 2008), ("neuf", 9000, 2026), ("calme", 50000, 2015))}
-    p, mode = s.popularite(cat, {}, j, {"neuf": "2026-12-28", "calme": "2026-12-01"})
-    assert mode == "sorties" and p["neuf"] > p["calme"] and "vieux" not in p
-    p, mode = s.popularite(cat, {"2026-12-22": {"vieux": 2397000, "neuf": 5000, "calme": 49900}}, j, {})
+    cat = {i: {"votes": v} for i, v in (("vieux", 2400000), ("neuf", 9000), ("calme", 50000))}
+    vues = {f"t{k}": k + 1 for k in range(120)}
+    assert s.popularite(cat, {}, j, vues, {}) == (vues, "wikipedia")
+    assert s.popularite(cat, {}, j, {}, {"neuf": 95, "calme": 40}) == ({"neuf": 95}, "tvmaze")
+    p, mode = s.popularite(cat, {"2026-12-22": {"vieux": 2397000, "neuf": 5000, "calme": 49900}}, j, {}, {})
     assert p == {"vieux": 3000, "neuf": 4000} and mode == "7 jours"
+
+
+def test_vues():
+    assert s.moyenne_vues({"2026-12-20": 10, "2026-12-21": 20, "2026-12-22": None}) == 15
+    assert s.moyenne_vues(None) == 0
+    f = lambda v, a, fin=None, g=(): {"id": f"{v}-{a}", "votes": v, "annee": a, "fin": fin, "genres": list(g)}
+    cat = {x["id"]: x for x in (f(900, 2026), f(900, 2005, 2008), f(2000000, 2008, 2013), f(90000, 2024, None, ["Animation"]))}
+    assert s.candidats_vues(cat, s.dt.date(2026, 12, 22)) == ["2000000-2008", "900-2026"]
 
 
 def test_choisir_et_compact():

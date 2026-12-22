@@ -4,7 +4,7 @@ Lit   utilisateurs/{uid}/dig/serie_liste  (écrit par l'appli à l'import)
 Écrit utilisateurs/{uid}/dig/serie, serie_catalogue, serie_index (lus par l'appli ; les deux derniers en JSON gzip)
       robot_dig/votes_<date>               (relevés de votes, 9 jours, pour la popularité du moment)
 Le dépôt et les journaux sont PUBLICS : on n'affiche que des comptes, jamais un titre, une note, un uid ni un extrait de clé.
-Rien n'est écrit dans data/. « Information courtesy of IMDb (https://www.imdb.com). Used with permission. » ; dates : TVmaze (CC BY-SA).
+Rien n'est écrit dans data/. « Information courtesy of IMDb (https://www.imdb.com). Used with permission. » ; dates : TVmaze (CC BY-SA) ; popularité : vues Wikipédia (CC0).
 """
 import collections, csv, datetime as dt, gzip, json, os, re, sys, time, unicodedata
 
@@ -15,7 +15,9 @@ POIDS, MOYENNE = 5000, 7.0            # score = moyenne bayésienne : un petit n
 SCORE_MIN, MEILLEURES_MAX = 7.5, 1000
 NOUV_NOTE, NOUV_VOTES, NOUV_JOURS = 7.0, 500, 365
 MOMENT_MAX, GAIN_MIN = 200, 30       # gain minimal de votes par jour
-ACTIVITE_JOURS = 45
+VUES_CANDIDATS = 3000                # séries dont on demande les vues Wikipédia
+CACHE = "cache/tvmaze.json"          # index TVmaze du jour, public (jamais de données privées ici : le cache GitHub est lisible par des tiers)
+AGENT_WIKI = {"User-Agent": "Dig/1.0 (https://github.com/Stroopies/jeux) python-requests/2"}
 HORS_SERIE = {"Talk Show", "News", "Sports", "Game Show", "Award Show", "Panel Show", "Variety"}
 
 
@@ -112,6 +114,14 @@ def fiche_tvmaze(d):
 
 def index_tvmaze(ids):
     """Toutes les fiches TVmaze utiles, par identifiant IMDb : l'index complet tient en ~350 pages de 250 séries."""
+    jour = dt.date.today().isoformat()
+    try:   # index déjà lu aujourd'hui : on ne le relit pas, pour qu'une modification du robot soit visible vite
+        with open(CACHE, encoding="utf-8") as f:
+            d = json.load(f)
+        if d["jour"] == jour:
+            return d["fiches"]
+    except (OSError, ValueError, KeyError):
+        pass
     out = {}
     for page in range(2000):
         l = appel("/shows", {"page": page})
@@ -121,6 +131,9 @@ def index_tvmaze(ids):
             i = (d.get("externals") or {}).get("imdb")
             if i in ids:
                 out[i] = fiche_tvmaze(d)
+    os.makedirs(os.path.dirname(CACHE), exist_ok=True)
+    with open(CACHE, "w", encoding="utf-8") as f:
+        json.dump({"jour": jour, "fiches": out}, f)
     return out
 
 
@@ -168,33 +181,65 @@ def est_anime(s):
     return "Animation" in s["genres"]
 
 
-def activite_tvmaze(aujourdhui):
-    """{id IMDb: date du dernier épisode sorti} sur les dernières semaines (télé US et GB, plateformes du monde entier)."""
-    out = {}
-    for k in range(ACTIVITE_JOURS):
-        jour = (aujourdhui - dt.timedelta(days=k)).isoformat()
-        for url, p in (("/schedule", {"country": "US", "date": jour}), ("/schedule", {"country": "GB", "date": jour}), ("/schedule/web", {"date": jour})):
-            for e in appel(url, p) or []:
-                show = e.get("show") or (e.get("_embedded") or {}).get("show") or {}
-                i = (show.get("externals") or {}).get("imdb")
-                if i:
-                    out.setdefault(i, jour)
-    return out
+def candidats_vues(cat, aujourdhui):
+    """Séries susceptibles d'être populaires en ce moment : en cours, terminées depuis peu, ou très connues."""
+    def ok(s):
+        return not est_anime(s) and ((s["votes"] >= 500 and (not s["fin"] or s["fin"] >= aujourdhui.year - 1)) or s["votes"] >= 50000)
+    age = lambda s: max(0, aujourdhui.year - (s["annee"] or 1990)) + 1
+    return [s["id"] for s in sorted((s for s in cat.values() if ok(s)), key=lambda s: -s["votes"] / age(s) ** 0.5)[:VUES_CANDIDATS]]
 
 
-def popularite(cat, releves, aujourdhui, activite):
-    """{id: valeur} et mode. Votes gagnés sur IMDb depuis le plus ancien relevé de la semaine ; sans relevé d'un autre jour,
-    séries ayant sorti un épisode récemment, classées par votes par année d'existence."""
+def moyenne_vues(jours):
+    """Moyenne par jour des 7 derniers jours connus ({date: vues ou None})."""
+    v = [n for _, n in sorted((jours or {}).items()) if n is not None][-7:]
+    return round(sum(v) / len(v)) if v else 0
+
+
+def vues_wikipedia(ids):
+    """{id IMDb: vues par jour} de l'article anglais de chaque série. Wikidata relie IMDb et Wikipédia. Données CC0, un appel à la fois."""
+    import requests
+    ses = requests.Session()
+    ses.headers.update(AGENT_WIKI)
+
+    def appel_wiki(methode, url, **k):
+        for essai in range(4):
+            r = ses.request(methode, url, timeout=70, **k)
+            if r.status_code == 200:
+                return r.json()
+            time.sleep(min(60, int(r.headers.get("Retry-After") or 0) or 5 * (essai + 1)))
+        r.raise_for_status()
+        raise RuntimeError("Wikimedia")
+
+    articles = {}
+    for k in range(0, len(ids), 400):
+        q = ("SELECT ?imdb ?t WHERE { VALUES ?imdb {" + " ".join(f'"{i}"' for i in ids[k:k + 400]) + "} ?s wdt:P345 ?imdb . "
+             "?a schema:about ?s ; schema:isPartOf <https://en.wikipedia.org/> ; schema:name ?t . }")
+        for l in appel_wiki("POST", "https://query.wikidata.org/sparql", data={"query": q, "format": "json"})["results"]["bindings"]:
+            articles.setdefault(l["t"]["value"], set()).add(l["imdb"]["value"])
+    out, titres = {}, sorted(articles)
+    for k in range(0, len(titres), 50):
+        base = {"action": "query", "format": "json", "formatversion": 2, "prop": "pageviews", "pvipdays": 9, "maxlag": 5, "titles": "|".join(titres[k:k + 50])}
+        suite = {}
+        for _ in range(60):
+            d = appel_wiki("POST", "https://en.wikipedia.org/w/api.php", data={**base, **suite})
+            for p in (d.get("query") or {}).get("pages", []):
+                n = moyenne_vues(p.get("pageviews"))
+                for i in articles.get(p["title"], ()):
+                    out[i] = max(out.get(i, 0), n)
+            suite = d.get("continue")
+            if not suite:
+                break
+    return {i: n for i, n in out.items() if n}
+
+
+def popularite(cat, releves, aujourdhui, vues, poids):
+    """{id: valeur} et mode : vues Wikipédia ; si Wikipédia est en panne, votes gagnés sur IMDb ; à défaut, poids TVmaze."""
+    if len(vues) >= 100:
+        return vues, "wikipedia"
     vieux = [d for d in sorted(releves) if 1 <= (aujourdhui - dt.date.fromisoformat(d)).days <= 7]
-    out = {}
     if not vieux:
-        for i, jour in activite.items():
-            s = cat.get(i)
-            if s and s["votes"] >= 1000 and s["annee"]:
-                recul = (aujourdhui - dt.date.fromisoformat(jour)).days
-                out[i] = round(s["votes"] / (max(0, aujourdhui.year - s["annee"]) + 0.5) * 2 ** (-recul / 20), 1)
-        return out, "sorties"
-    base, jours = releves[vieux[0]], (aujourdhui - dt.date.fromisoformat(vieux[0])).days
+        return {i: p for i, p in poids.items() if p >= 80 and i in cat}, "tvmaze"
+    base, jours, out = releves[vieux[0]], (aujourdhui - dt.date.fromisoformat(vieux[0])).days, {}
     for i, s in cat.items():
         v = s["votes"]
         gain = v - base.get(i, 0 if v < 3000 else v)
@@ -257,8 +302,13 @@ def main():
     votes = {i: s["votes"] for i, s in cat.items() if s["votes"] >= 300}
     releves = lire_releves(db, aujourdhui)
     db.collection("robot_dig").document("votes_" + aujourdhui.isoformat()).set({"gz": paquet(votes)})
-    activite = {} if any(d != aujourdhui.isoformat() for d in releves) else activite_tvmaze(aujourdhui)
-    moment, mode = popularite(cat, releves, aujourdhui, activite)
+    cand, vues = candidats_vues(cat, aujourdhui), {}
+    try:
+        vues = vues_wikipedia(cand)
+    except Exception as e:   # panne non bloquante : on se rabat sur les votes gagnés
+        print("Wikipédia en panne :", type(e).__name__)
+    print(f"Wikipédia : vues connues pour {len(vues)} séries sur {len(cand)} ({(time.time() - debut) / 60:.1f} min)")
+    moment, mode = popularite(cat, releves, aujourdhui, vues, {i: f["poids"] for i, f in fiches.items()})
     m, n, p = choisir(cat, fiches, moment, aujourdhui)
     jours = lambda k: (aujourdhui - dt.timedelta(days=k)).isoformat()
     print(f"Meilleures : {len(m)} · nouvelles : {len(n)} dont {sum(fiches[s['id']]['debut'] >= jours(60) for s in n)} de moins de 60 jours · du moment : {len(p)} ({mode}, {len(releves)} relevé(s) avant aujourd'hui)")

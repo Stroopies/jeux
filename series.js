@@ -87,7 +87,8 @@ const Series = (() => {
   const affiche = x => { const i = (x.k || {}).img || (x.dates || {}).image; return `<div class="affiche">${i ? `<img loading="lazy" src="${esc(i)}" alt="" onerror="this.remove()">` : ""}<span>${esc(x.titre)}</span></div>`; };
   const saisonsTxt = k => k.m ? "mini-série" : k.sa ? `${k.sa} saison${k.sa > 1 ? "s" : ""}` : "";
   const infos = k => [k.a, saisonsTxt(k), (k.g || []).map(g => GENRES[g] || g).join(", ")].filter(Boolean).join(" · ");
-  const raison = k => D.ecran === "decouvrir" && D.vue === "populaires" && D.robot && /jour/.test(D.robot.mode) && k.w ? `+${ent(k.w)} votes en ${D.robot.mode}` : "";
+  const raison = k => { if (D.ecran !== "decouvrir" || D.vue !== "populaires" || !D.robot || !k.w) return ""; const m = D.robot.mode;
+    return m === "wikipedia" ? `${ent(k.w)} vues par jour sur Wikipédia` : /jour/.test(m) ? `+${ent(k.w)} votes en ${m}` : ""; };
   const bt = (act, txt, plein, extra = "") => `<button class="btn small${plein ? "" : " ghost"}" data-sact="${act}" ${extra}>${txt}</button>`;
   const blocScore = x => { const a = x.aj ? x.aj.a : 0; return x.k && x.k.c ? `<div class="scoreS" title="Public ${dec(x.k.c, 2)}, ajusté selon tes notes">${dec(pour(x), 2)}<small>${Math.abs(a) >= 0.05 ? `${a > 0 ? "▲" : "▼"} ${dec(Math.abs(a))} pour toi` : "score"}</small></div>` : ""; };
   function boutons(x) {
@@ -123,7 +124,7 @@ const Series = (() => {
     const tout = selection(D.xs, D.vue, jour()).filter(x => !masquee(x.k) && passeDocs(x.k) && x.s !== "non" && passe(x.k, D.filtres));
     const deja = tout.filter(x => x.s === "fini" || x.s === "encours"), l = D.vues ? tout : tout.filter(x => !deja.includes(x));
     const perso = D.gouts ? ` et ajusté selon tes ${D.gouts.N} notes` : "", officiel = `<a href="https://www.imdb.com/chart/tvmeter/" target="_blank" rel="noopener">classement officiel d'IMDb</a>`;
-    const aide = { populaires: (/jour/.test(D.robot.mode) ? `Séries qui gagnent le plus de votes sur IMDb depuis ${D.robot.mode}.` : "Séries avec un épisode récent, les plus votées d'abord. Dès demain : celles qui gagnent le plus de votes sur IMDb.") + ` Voir aussi le ${officiel}.`,
+    const aide = { populaires: (D.robot.mode === "wikipedia" ? "Séries les plus consultées sur Wikipédia (en anglais) ces 7 derniers jours." : /jour/.test(D.robot.mode) ? `Séries qui gagnent le plus de votes sur IMDb depuis ${D.robot.mode}.` : "Séries les plus suivies en ce moment selon TVmaze.") + ` Voir aussi le ${officiel}.`,
       meilleures: `Toutes les séries sorties, par score : la note IMDb, tirée vers 7 quand il y a peu de votes${perso}.`, nouvelles: `Commencées depuis moins d'un an, par score${perso}.` }[D.vue];
     return `<div class="decouvrir"><aside>${panneau()}</aside><div>${seg("vueD", [["populaires", "Populaires"], ["meilleures", "Meilleures"], ["nouvelles", "Nouvelles"]], D.vue)}
       <p class="meta">${aide}<br>${l.length} séries${deja.length ? ` · ${D.vues ? `${deja.length} déjà vues affichées · <button class="lien" data-sact="dejaVues">les masquer</button>` : `${deja.length} déjà vues masquées · <button class="lien" data-sact="dejaVues">les afficher</button>`}` : ""}</p>

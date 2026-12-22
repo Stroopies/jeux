@@ -21,6 +21,11 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
+      - run: echo "jour=$(date -u +%F)" >> "$GITHUB_ENV"
+      - uses: actions/cache@v4
+        with:
+          path: cache
+          key: tvmaze-${{ env.jour }}
       - run: pip install -q requests google-cloud-firestore
       - run: python scripts/fetch_series.py
         env:
