@@ -1,22 +1,20 @@
 {
- "started": "2026-12-22T08:01Z",
- "finished": "2026-12-22T08:12Z",
+ "started": "2026-12-22T08:46Z",
+ "finished": "2026-12-22T08:57Z",
  "ok": true,
  "dry_run": false,
  "search_pages": 112,
- "recent_releases": 11165,
- "candidates": 675,
- "new_games_added": 6,
- "new_games_updated": 97,
- "estimated_only": 549,
+ "recent_releases": 11177,
+ "candidates": 677,
+ "new_games_added": 0,
+ "new_games_updated": 102,
+ "estimated_only": 551,
  "reviews_ok": 126,
  "reviews_failed": 0,
  "sheet_linked": 337,
  "sheet_not_found": 0,
  "sheet_doubtful": 0,
  "sheet_refreshed": 0,
- "played_linked": 208,
- "played_with_rating": 188,
  "catalogue_pages": 0,
  "catalogue_next_page": 2,
  "catalogue_games": 150,
@@ -31,14 +29,6 @@
    "ok": 126,
    "echecs": 0
   },
-  "appdetails": {
-   "ok": 6,
-   "echecs": 0
-  },
-  "steamspy": {
-   "ok": 6,
-   "echecs": 0
-  },
   "steamspy_all": {
    "ok": 0,
    "echecs": 1
@@ -51,5 +41,5 @@
  "warnings": [
   "SteamSpy ne répond pas (page 2), reprise au prochain passage."
  ],
- "duration_min": 11.5
+ "duration_min": 11.0
 }
