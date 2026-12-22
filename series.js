@@ -75,6 +75,7 @@ const Series = (() => {
   const TRI = { populaires: x => x.k.w || 0, meilleures: pour, nouvelles: pour };
   const PERIODES = [[7, "1 semaine"], [31, "1 mois"], [92, "3 mois"], [365, "1 an"], [0, "Toutes"]];
   const periode = () => { const p = S.etat && S.etat.reglages.periode; return p == null ? 31 : p; };
+  const triPop = () => (S.etat && S.etat.reglages.triPop) || "vues";
   // jours : pour « populaires », ne garder que les séries ayant sorti un épisode dans cette période (0 = toutes)
   function selection(xs, vue, aujourdhui, jours = 0) {
     const min = jours && xs.some(x => x.k && x.k.de) ? new Date(new Date(aujourdhui) - jours * 864e5).toISOString().slice(0, 10) : "";
@@ -126,12 +127,13 @@ const Series = (() => {
   }
   function decouvrir() {
     const tout = selection(D.xs, D.vue, jour(), periode()).filter(x => !masquee(x.k) && passeDocs(x.k) && x.s !== "non" && passe(x.k, D.filtres));
+    if (D.vue === "populaires" && triPop() === "score") tout.sort((a, b) => pour(b) - pour(a));
     const deja = tout.filter(x => x.s === "fini" || x.s === "encours"), l = D.vues ? tout : tout.filter(x => !deja.includes(x));
     const perso = D.gouts ? ` et ajusté selon tes ${D.gouts.N} notes` : "", officiel = `<a href="https://www.imdb.com/chart/tvmeter/" target="_blank" rel="noopener">classement officiel d'IMDb</a>`;
     const aide = { populaires: (D.robot.mode === "wikipedia" ? "Séries les plus consultées sur Wikipédia (en anglais) ces 7 derniers jours." : /jour/.test(D.robot.mode) ? `Séries qui gagnent le plus de votes sur IMDb depuis ${D.robot.mode}.` : "Séries les plus suivies en ce moment selon TVmaze.") + ` Voir aussi le ${officiel}.`,
       meilleures: `Toutes les séries sorties, par score : la note IMDb, tirée vers 7 quand il y a peu de votes${perso}.`, nouvelles: `Commencées depuis moins d'un an, par score${perso}.` }[D.vue];
     return `<div class="decouvrir"><aside>${panneau()}</aside><div>${seg("vueD", [["populaires", "Populaires"], ["meilleures", "Meilleures"], ["nouvelles", "Nouvelles"]], D.vue)}
-      ${D.vue === "populaires" ? `<div class="chips periode"><span class="sub">Dernier épisode sorti depuis :</span>${PERIODES.map(([v, t]) => puce("periode", String(v), t, periode() === v)).join("")}</div>` : ""}
+      ${D.vue === "populaires" ? `<div class="chips periode"><span class="sub">Dernier épisode sorti depuis :</span>${PERIODES.map(([v, t]) => puce("periode", String(v), t, periode() === v)).join("")}</div><div class="chips periode"><span class="sub">Trier par :</span>${[["vues", "Popularité"], ["score", "Score"]].map(([v, t]) => puce("triPop", v, t, triPop() === v)).join("")}</div>` : ""}
       <p class="meta">${aide}<br>${l.length} séries${deja.length ? ` · ${D.vues ? `${deja.length} déjà vues affichées · <button class="lien" data-sact="dejaVues">les masquer</button>` : `${deja.length} déjà vues masquées · <button class="lien" data-sact="dejaVues">les afficher</button>`}` : ""}</p>
       ${l.length ? cartes(l, true) : vide(D.vue === "populaires" && periode() ? "Aucune série avec ces filtres sur cette période." : "Aucune série avec ces filtres.", `<button class="lien" data-sact="effacer">Effacer les filtres</button>`)}</div></div>`;
   }
@@ -242,6 +244,7 @@ const Series = (() => {
     connexion: () => $("#cloudBtn").click(), plus: () => { D.limite += PAS; rendre(); }, ecran: v => { D.ecran = v; D.limite = PAS; rendre(); scrollTo(0, 0); },
     vueD: v => { D.vue = v; D.limite = PAS; rendre(); }, vueM: v => { D.mes = v; D.limite = PAS; rendre(); }, dejaVues: () => { D.vues = !D.vues; rendre(); }, panneau: () => { D.ouvert = !D.ouvert; rendre(); },
     genre: v => { const g = D.filtres.genres, i = g.indexOf(v); i < 0 ? g.push(v) : g.splice(i, 1); rendre(); }, sortie: v => { D.filtres.sortie = v; rendre(); }, longueur: v => { D.filtres.longueur = v; rendre(); },
+    triPop: v => { S.etat.reglages.triPop = v; S.etat.reglages.maj = Date.now(); sauver(); rendre(); },
     periode: v => { S.etat.reglages.periode = +v; S.etat.reglages.maj = Date.now(); sauver(); rendre(); },
     docs: v => { S.etat.reglages.docs = v; S.etat.reglages.maj = Date.now(); sauver(); rendre(); }, chercher: () => ouvrirRecherche(),
     effacer: () => { if (docs() !== "tous") NAV.docs("tous"); D.filtres = { genres: [], sortie: "", longueur: "" }; rendre(); }, demasquer: v => langues(masquees().filter(l => l !== v)),
