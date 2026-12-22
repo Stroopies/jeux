@@ -10,7 +10,7 @@ import csv, datetime as dt, gzip, json, os, re, sys, time, unicodedata
 IMDB = "https://datasets.imdbws.com/"
 TYPES = {"tvSeries", "tvMiniSeries"}
 AGENT = {"User-Agent": "Dig (appli personnelle ; github.com/Stroopies/jeux)"}
-VOTES_MIN, NOTE_MIN, LISTE_MAX = 1000, 7.5, 60
+VOTES_MIN, NOTE_MIN, LISTE_MAX = 1000, 7.5, 250
 
 
 def norm(t):
@@ -76,7 +76,7 @@ def relier(titre, annee, idx):
     return c[0], "sur", []
 
 
-def tvmaze(imdb, pause=0.6):
+def tvmaze(imdb, pause=0.45):
     """Image, saisons et prochaine sortie. None si TVmaze ne connaît pas la série ; lève une exception en cas de panne."""
     import requests
     for essai in range(4):
@@ -100,7 +100,7 @@ def resumer(d, aujourdhui):
     sorties = [s for s in saisons if s.get("premiereDate") and s["premiereDate"] <= aujourdhui]
     suite = next((s for s in sorted(saisons, key=lambda s: s["number"]) if not s.get("premiereDate") or s["premiereDate"] > aujourdhui), None)
     ep = e.get("nextepisode") or {}
-    return {"tvmaze": d["id"], "lien": d.get("url"), "image": (d.get("image") or {}).get("medium"), "etat": d.get("status"),
+    return {"tvmaze": d["id"], "lien": d.get("url"), "image": (d.get("image") or {}).get("medium"), "etat": d.get("status"), "langue": d.get("language"),
             "debut": d.get("premiered"), "saisons": max((s["number"] for s in sorties), default=0),
             "derniere": max((s["premiereDate"] for s in sorties), default=None),
             "suite": {"saison": suite["number"], "date": suite.get("premiereDate")} if suite else None,
@@ -164,7 +164,7 @@ def main():
                 f["dates"] = dates(s["id"])
             fiches.append(f)
         connus = {f["serie"]["id"] for f in fiches if f["serie"] and f["confiance"] != "doute"}
-        neuves = [{**s, "dates": dates(s["id"])} for s in nouv if s["id"] not in connus][:LISTE_MAX * 3]
+        neuves = [{**s, "dates": dates(s["id"])} for s in nouv if s["id"] not in connus]
         neuves.sort(key=lambda s: (s["dates"] or {}).get("debut") or str(s["annee"]), reverse=True)
         ref.collection("dig").document("serie").set({"maj": int(time.time() * 1000), "fiches": fiches, "nouveautes": neuves[:LISTE_MAX]})
         print("Liens :", json.dumps(comptes, ensure_ascii=False, sort_keys=True))

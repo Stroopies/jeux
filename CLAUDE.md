@@ -11,6 +11,7 @@ Appli perso de suggestions de jeux pour Gaylor (et peut-être quelques proches).
 | `app.js` | données, état utilisateur (localStorage `pioche.v1`), rendu des 3 onglets, actions |
 | `nuage.js` | synchro Firebase (projet de Sillons, doc `utilisateurs/{uid}/pioche/etat`, la modif la plus récente gagne par jeu via `maj`) ; chargé seulement si on se connecte |
 | `manifest.webmanifest`, `icon-*.png` | appli installable |
+| `series.js` | Dig, onglet Séries : fusion import + robot + actions (`dig/serie_etat`, une entrée par série), suites, rendu |
 | `scoring.js` | score v2 (PUR, aucun DOM) : qualité par tranche d'avis + ressemblance, plafond par genre |
 | `data/*.json` | rempli par le robot (`steam_games` = sorties 60 j, `catalogue_games` + `catalogue_state` = bons jeux plus anciens via SteamSpy, `sheet_steam`, `robot_status`) ou importé du sheet (`sheet_games`, `upcoming`) ; `taxo.json` = genres + filtre adulte |
 | `scripts/fetch_steam.py` | robot ; `config.json` = ses seuils ; `data/appid_overrides.json` = corrections manuelles |
@@ -43,6 +44,6 @@ Appli perso de suggestions de jeux pour Gaylor (et peut-être quelques proches).
 - **Notes de Gaylor = privées** : `localStorage pioche.base` + Firestore `utilisateurs/{uid}/pioche/base`, jamais dans ce dépôt public (ni ses listes de films, séries, animés, webtoons). Retirées du dépôt le 22/12/2026, historique git compris.
 
 ## Dig (décidé le 22/12/2026 : Pioche s'étend aux autres médias, un à la fois, séries d'abord)
-- Accueil = nouveautés bien notées. Suivi par saison ou chapitre, jamais par épisode. Pas de score de goûts hors jeux avant un test réussi. « jpp » dans le sheet = abandonné.
+- Nom affiché : Dig (les clés `pioche.*` et l'adresse `/jeux` ne changent pas). Accueil = nouveautés bien notées, un rail par média. Suivi par saison ou chapitre, jamais par épisode. Pas de score de goûts hors jeux avant un test réussi. « jpp » dans le sheet = abandonné.
 - Sources, dans leurs conditions d'usage personnel : fichiers officiels IMDb (`datasets.imdbws.com`), TVmaze (dates), API officielle MyAnimeList, TMDB en complément. Leurs données restent dans un espace privé, jamais publiées ici. Pas de scraping, pas d'AniList. Chapitres de webtoon saisis à la main.
 - **Pas de second dépôt** : le robot de ce dépôt écrit les listes et les données IMDb/MAL dans Firestore (`utilisateurs/{uid}/dig/<media>`, accès réservé à Gaylor) avec un compte de service en secret GitHub `FIREBASE_SERVICE_ACCOUNT`. Journaux publics : seulement des comptes, jamais un titre, une note, un uid ni un extrait de clé (modèle : `robot/firestore_gouts.py` de Sillons).

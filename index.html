@@ -3,27 +3,40 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Pioche</title>
+<title>Dig</title>
 <meta name="theme-color" content="#14110f">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Pioche">
+<meta name="apple-mobile-web-app-title" content="Dig">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <header>
-  <div class="brand"><span class="logo">⛏</span> Pioche</div>
-  <nav id="tabs">
-    <button data-tab="aujourdhui" class="on">Aujourd'hui</button>
-    <button data-tab="explorer">Explorer</button>
-    <button data-tab="pile">Ma pile <span class="nb" id="nbPile"></span></button>
+  <div class="brand"><span class="logo">⛏</span> Dig</div>
+  <nav id="medias" aria-label="Médias">
+    <button data-media="accueil">Accueil</button>
+    <button data-media="jeux">Jeux</button>
+    <button data-media="series">Séries <span class="nb" id="nbSuites"></span></button>
   </nav>
   <button id="cloudBtn" class="cloud">Se connecter</button>
 </header>
 
 <main>
+  <section id="accueil">
+    <h2>Nouvelles séries <button class="lien" data-media="series">Tout voir</button></h2>
+    <div class="rail" id="railSeries"></div>
+    <h2 class="gap">Nouveaux jeux <button class="lien" data-media="jeux">Tout voir</button></h2>
+    <div class="rail" id="railJeux"></div>
+  </section>
+  <section id="series"><div id="seriesCorps"></div></section>
+  <div id="jeux">
+  <nav id="tabs">
+    <button data-tab="aujourdhui" class="on">Aujourd'hui</button>
+    <button data-tab="explorer">Explorer</button>
+    <button data-tab="pile">Ma pile <span class="nb" id="nbPile"></span></button>
+  </nav>
   <!-- Aujourd'hui -->
   <section id="aujourdhui" class="tab on">
     <p class="meta" id="robotInfo"></p>
@@ -73,6 +86,7 @@
       <p class="meta">Connecte-toi (bouton en haut, même compte Google que Sillons) pour retrouver tes statuts et tes notes sur tous tes appareils. Sans connexion, ils restent dans ce navigateur.</p>
     </details>
   </section>
+  </div>
 </main>
 
 <dialog id="noteDlg">
@@ -100,6 +114,7 @@
 <div id="toast" role="status" aria-live="polite"></div>
 
 <script src="scoring.js"></script>
+<script src="series.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

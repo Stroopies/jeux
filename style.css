@@ -71,7 +71,7 @@ dialog label{display:flex;flex-direction:column;gap:.3rem;color:var(--mut);font-
 .notes{display:grid;grid-template-columns:repeat(6,1fr);gap:.4rem}
 .nbtn{min-height:48px;border-radius:.6rem;border:1px solid var(--line);background:var(--panel2);color:var(--txt);font:inherit;font-size:1.1rem;font-weight:700;cursor:pointer}
 .nbtn:hover,.nbtn.on{background:var(--acc);color:#1b120b}
-#toast{position:fixed;left:50%;bottom:1.2rem;transform:translate(-50%,150%);background:var(--panel2);border:1px solid var(--line);border-radius:.8rem;padding:.7rem 1rem;max-width:min(560px,92vw);transition:transform .2s;z-index:20}
+#toast{position:fixed;left:50%;bottom:1.2rem;transform:translate(-50%,300%);background:var(--panel2);border:1px solid var(--line);border-radius:.8rem;padding:.7rem 1rem;max-width:min(560px,92vw);transition:transform .2s;z-index:20}
 #toast.on{transform:translate(-50%,0)}
 .lien{background:none;border:0;color:var(--gem);font:inherit;font-weight:700;cursor:pointer;margin-left:.5rem}
 :focus-visible{outline:3px solid var(--gem);outline-offset:2px}
@@ -101,3 +101,20 @@ header{position:relative}
 @media (min-width:701px) and (max-width:950px){.card{grid-template-columns:200px minmax(0,1fr) auto}}
 #addProches .chip{border-color:var(--line);white-space:normal;text-align:left}#addProches .chip.on{border-color:var(--acc);color:var(--acc)}#addProches:empty{display:none}
 #etatNotes.ok{color:var(--gem)}
+
+/* Dig : médias, rails et séries */
+#accueil,#series,#jeux{display:none}
+[data-media=accueil] #accueil,[data-media=series] #series,[data-media=jeux] #jeux{display:block}
+#tabs{margin-bottom:.8rem}#nbSuites:empty{display:none}
+.rail{display:flex;gap:.7rem;overflow-x:auto;padding-bottom:.6rem;scroll-snap-type:x proximity}
+.rail .empty{width:100%;margin:0}
+.vign{flex:0 0 138px;display:flex;flex-direction:column;gap:.3rem;text-align:left;background:none;border:0;padding:0;color:var(--txt);font:inherit;cursor:pointer;scroll-snap-align:start}
+.vign.large{flex-basis:270px}
+.affiche{position:relative;width:100%;aspect-ratio:2/3;border-radius:.5rem;overflow:hidden;background:linear-gradient(150deg,#4a3324,#20302d)}
+.affiche img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:1}
+.affiche span{position:absolute;left:.5rem;right:.5rem;bottom:.5rem;font-weight:700;font-size:.85rem;line-height:1.2}
+.noteS{font-size:.86rem;margin-top:.2rem}.noteS b{color:var(--acc);font-size:1.02rem}
+.card.cs{grid-template-columns:120px minmax(0,1fr) auto}
+.card.cs .side{justify-content:flex-end}
+@media (max-width:700px){.card.cs{grid-template-columns:104px minmax(0,1fr)}.card.cs .side{grid-column:2}.vign{flex-basis:124px}.vign.large{flex-basis:240px}}
+@media (max-width:700px){#medias{flex-basis:100%;order:3}}

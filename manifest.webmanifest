@@ -1,7 +1,7 @@
 {
-  "name": "Pioche — suggestions de jeux",
-  "short_name": "Pioche",
-  "description": "Creuser le catalogue pour trouver les jeux faits pour toi.",
+  "name": "Dig",
+  "short_name": "Dig",
+  "description": "Suivre et découvrir jeux et séries.",
   "lang": "fr",
   "start_url": "./",
   "scope": "./",

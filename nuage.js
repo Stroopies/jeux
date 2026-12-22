@@ -119,6 +119,20 @@ export async function ecrireListe(media, titres) {
   if ((await fs.getDocFromServer(doc)).data()?.titres?.length !== titres.length) throw new Error("vérification échouée");
 }
 
+// Suit les trois documents d'un média : liste importée, données du robot, actions de l'utilisateur
+export function suivreMedia(media, cb) {
+  const { db, fs } = fb, d = nom => fs.doc(db, "utilisateurs", NU.user.uid, "dig", nom), err = e => cb("erreur", message(e));
+  const stops = [["liste", media + "_liste"], ["robot", media], ["etat", media + "_etat"]]
+    .map(([quoi, nom]) => fs.onSnapshot(d(nom), s => { if (!s.metadata.hasPendingWrites) cb(quoi, s.exists() ? s.data() : null); }, err));
+  return () => stops.forEach(f => f());
+}
+// Une entrée par œuvre ({id: entrée ou null pour effacer}) : deux appareils ne s'écrasent pas
+export async function ecrireEtats(media, lot) {
+  const { db, fs } = fb, doc = fs.doc(db, "utilisateurs", NU.user.uid, "dig", media + "_etat"), ids = Object.keys(lot);
+  const series = Object.fromEntries(ids.map(id => [id, lot[id] ? JSON.parse(JSON.stringify(lot[id])) : fs.deleteField()]));
+  await fs.setDoc(doc, { series }, { mergeFields: ids.map(id => new fs.FieldPath("series", id)) });
+}
+
 function arreter() { stop?.(); stop = null; ref = null; }
 
 // Appelé par app.js à chaque changement local

@@ -35,6 +35,7 @@ function majNuage(nu) {
   b.classList.toggle("on", nu.etat === "ok");
   b.classList.toggle("bad", nu.etat === "erreur");
   if (nu.err && nu.etat !== "ok") toast("Synchro : " + nu.err);
+  if (nu.user) import("./nuage.js").then(m => m.NU.user && Series.ouvrir(m)); else if (nu.etat === "hors" && !nu.err) Series.fermer();
 }
 async function chargerNuage() {
   if (S.nuage) return S.nuage;
@@ -307,6 +308,7 @@ function rendre() {
   $("#upcoming").innerHTML = S.upcoming.map(u => `<li><span>${esc(u.title)}</span><span class="meta">${esc(u.date)}</span></li>`).join("");
 
   renderPile();
+  $("#railJeux").innerHTML = tri.slice(0, 12).map(x => `<button class="vign large" data-media="jeux"><div class="thumb${x.g.image ? "" : " vide"}">${x.g.image ? `<img loading="lazy" src="${esc(x.g.image)}" alt="" onerror="imageKo(this)">` : ""}<div class="ph">${esc(x.g.title[0] || "?")}</div></div><span class="title">${esc(x.g.title)}</span><span class="sub">${x.g.steamdb ? `<b>${fmt(x.g.steamdb)} %</b> SteamDB` : ""}${x.verdict === "Pour toi" ? ' <span class="why">◆ Pour toi</span>' : ""}</span></button>`).join("");
 }
 
 function renderRobot() {
@@ -416,38 +418,38 @@ const REPERES = {
   0: ["À fuir", "Rien à sauver."],
 };
 // Jeux déjà notés n+1, n et n-1 (sans le jeu en cours), les derniers notés d'abord
-function comparables(id, n) {
-  const notes = notesActuelles().filter(x => x.id !== id).reverse()
+function comparables(id, n, liste) {
+  const notes = liste || notesActuelles().filter(x => x.id !== id).reverse()
     .sort((a, b) => ((S.etat.jeux[b.id] || {}).maj || 0) - ((S.etat.jeux[a.id] || {}).maj || 0));
   return [n + 1, n, n - 1].filter(v => v >= 0 && v <= 10).map(v => ({ v, jeux: notes.filter(x => Math.round(x.note) === v) }));
 }
-function aideNote(id, n) {
+function aideNote(id, n, liste) {
   if (n == null) return `<ul class="echelle">${Object.keys(REPERES).reverse().map(v => `<li><b>${v}</b><span><strong>${REPERES[v][0]}</strong> ${REPERES[v][1]}</span></li>`).join("")}</ul>`;
   const puces = l => l.map(x => `<span class="puce">${esc(x.title)}${x.statut === "pause" ? " ⏸" : ""}</span>`).join("");
   return `<p class="repere"><strong>${n} · ${REPERES[n][0]}</strong><br>${REPERES[n][1]}</p>` +
-    comparables(id, n).map(({ v, jeux }) => `<section class="cmp${v === n ? " ici" : ""}"><h4>Tes ${v} <small>${jeux.length}</small></h4>` +
+    comparables(id, n, liste).map(({ v, jeux }) => `<section class="cmp${v === n ? " ici" : ""}"><h4>Tes ${v} <small>${jeux.length}</small></h4>` +
       (jeux.length ? `<div class="puces">${puces(jeux.slice(0, jeux.length > 9 ? 8 : 9))}</div>` + (jeux.length > 9 ? `<details><summary>Voir les ${jeux.length - 8} autres</summary><div class="puces">${puces(jeux.slice(8))}</div></details>` : "")
         : `<p class="meta">Aucun jeu pour l'instant.</p>`) + `</section>`).join("");
 }
 
-function demanderNote(id, garderStatut = false) {
-  const dlg = $("#noteDlg"), i = infoDe(id);
+function demanderNote(id, garderStatut = false, autre = null) {   // autre : note d'un autre média {titre, note, notes, ok}
+  const dlg = $("#noteDlg"), i = autre || infoDe(id);
   let choix = null;
   const choisir = n => {
     choix = n;
     $$("#noteBtns .nbtn").forEach(b => { const on = +b.dataset.n === n; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); });
-    $("#noteAide").innerHTML = aideNote(id, n);
+    $("#noteAide").innerHTML = aideNote(id, n, autre && autre.notes);
     $("#noteAide").scrollTop = 0;
     $("#noteOk").disabled = n == null;
     $("#noteOk").textContent = n == null ? "Choisis une note" : `Enregistrer ${n}/10`;
   };
-  $("#noteTitle").textContent = `Quelle note pour ${titreDe(id)} ?`;
+  $("#noteTitle").textContent = `Quelle note pour ${autre ? autre.titre : titreDe(id)} ?`;
   $("#noteBtns").innerHTML = Array.from({ length: 11 }, (_, n) => `<button type="button" data-n="${n}" class="nbtn" title="${REPERES[n][0]}">${n}</button>`).join("");
   $("#noteBtns").onclick = e => { const b = e.target.closest("[data-n]"); if (b) choisir(+b.dataset.n); };
   choisir(i && typeof i.note === "number" ? Math.round(i.note) : null);
   dlg.returnValue = "";
   dlg.onclose = () => {
-    if (dlg.returnValue === "ok" && choix != null) changer(id, garderStatut ? { note: choix } : { statut: "fini", note: choix, reprendre: false }, `${titreDe(id)} noté ${choix}/10${garderStatut ? ", toujours en pause" : ""}`);
+    if (dlg.returnValue === "ok" && choix != null) autre ? autre.ok(choix) : changer(id, garderStatut ? { note: choix } : { statut: "fini", note: choix, reprendre: false }, `${titreDe(id)} noté ${choix}/10${garderStatut ? ", toujours en pause" : ""}`);
   };
   dlg.showModal();
 }
@@ -466,6 +468,13 @@ document.addEventListener("change", e => {
 });
 
 // ---------- navigation et filtres ----------
+function choisirMedia(m) {
+  document.body.dataset.media = m;
+  $$("#medias button").forEach(b => b.classList.toggle("on", b.dataset.media === m));
+  try { sessionStorage.setItem("pioche.media", m); } catch {}
+  scrollTo(0, 0);
+}
+document.addEventListener("click", e => { const b = e.target.closest("[data-media]"); if (b && b !== document.body) choisirMedia(b.dataset.media); });
 $("#tabs").addEventListener("click", e => {
   const b = e.target.closest("button"); if (!b) return;
   $$("#tabs button").forEach(x => x.classList.toggle("on", x === b));
@@ -548,4 +557,6 @@ async function importer(texte) {
 $("#importBtn").addEventListener("click", () => $("#importFichier").click());
 $("#importFichier").addEventListener("change", async e => { const f = e.target.files[0]; e.target.value = ""; if (f) importer(await f.text()); });
 
+let media0 = "accueil"; try { media0 = sessionStorage.getItem("pioche.media") || media0; } catch {}
+choisirMedia(media0); Series.init();
 init();
