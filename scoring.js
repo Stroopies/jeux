@@ -5,7 +5,7 @@
 //   - goûts : ressemblance avec ses jeux notés ≥ 8 (tags TF-IDF pondérés par rang) + ce que ses réponses au test
 //     apprennent sur les étiquettes, en centile parmi les candidats. Le voisin le plus proche compte pour 60 %, les deux
 //     suivants 25 et 15 % (un genre peu exploré n'est pas pénalisé) ; un voisin noté 10 compte 1,3 fois plus qu'un 8.
-//   - un jeu noté dans le test garde sa réponse : ses goûts = rang de cette réponse
+//   - un jeu noté dans le test est calculé comme les autres : les réponses ne servent qu'à régler le calcul
 //   - au plus 3 jeux d'un même genre dans les 20 premiers
 // Utilisable dans le navigateur (window.Scoring) et dans Node (module.exports).
 (function (root) {
@@ -112,7 +112,6 @@
   // candidats : [{id, title, tags, steamdb, steamdbN, metacritic?}] ; notes : jeux notés
   function classer(candidats, notes, envies = []) {
     const prof = profil(notes, candidats.map(g => g.tags)), w = apprendreEnvies(envies, prof.idf);
-    const reponse = new Map(envies.map(e => [e.id, e.note])), rangR = centiles(envies.map(e => e.note));
     const groupes = {};
     for (const g of candidats) {
       const t = tranche(g);
@@ -121,12 +120,12 @@
     const rangQ = Object.fromEntries(Object.entries(groupes).map(([t, v]) => [t, centiles(v)]));
     const res = candidats.map(g => {
       const r = ressemblance(g.tags, prof, g.id), t = tranche(g);
-      return { g, r, envie: effetEnvies(g.tags, w, prof.idf), reponse: reponse.get(g.id) ?? null, qualite: t ? rangQ[t](noteQualite(g)) : null };
+      return { g, r, envie: effetEnvies(g.tags, w, prof.idf), qualite: t ? rangQ[t](noteQualite(g)) : null };
     });
     const rangA = centiles(res.map(x => x.r.valeur));
     const brut = x => rangA(x.r.valeur) + PART_ENVIES * x.envie.effet, rangG = centiles(res.map(brut));
     for (const x of res) {
-      x.gouts = x.reponse != null && envies.length >= MIN_ENVIES ? rangR(x.reponse) : rangG(brut(x));
+      x.gouts = rangG(brut(x));
       x.score = x.qualite == null ? null : PART_QUALITE * x.qualite + (1 - PART_QUALITE) * x.gouts;
     }
     const rangS = centiles(res.filter(x => x.score != null).map(x => x.score));

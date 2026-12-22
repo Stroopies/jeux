@@ -252,7 +252,7 @@ function carte(x, rang) {
       <details><summary>Détail</summary>
         <div class="detail">
           <div>${x.qualite != null ? `Score <b>${sur100(x.score)}</b> = ¾ Tes goûts <b>${sur100(x.gouts)}</b> (comparés aux autres suggestions) + ¼ Qualité <b>${sur100(x.qualite)}</b> (comparée aux jeux « ${Scoring.notoriete(g)} »)` : `Qualité : pas de note fiable (moins de 100 avis) · Tes goûts <b>${sur100(x.gouts)}</b>`}</div>
-          ${x.reponse != null ? `<div>Ta réponse au test : <b>${x.reponse}/10</b> (elle remplace le calcul des goûts)</div>` : x.envie.plus.length || x.envie.moins.length ? `<div>D'après ton test : ${[x.envie.plus.length ? `+ ${esc(x.envie.plus.join(", "))}` : "", x.envie.moins.length ? `− ${esc(x.envie.moins.join(", "))}` : ""].filter(Boolean).join(" · ")}</div>` : ""}
+          ${x.envie.plus.length || x.envie.moins.length ? `<div>D'après ton test : ${[x.envie.plus.length ? `+ ${esc(x.envie.plus.join(", "))}` : "", x.envie.moins.length ? `− ${esc(x.envie.moins.join(", "))}` : ""].filter(Boolean).join(" · ")}</div>` : ""}
           <div>Ressemble à : ${x.r.voisins.map(v => `${esc(v.title)} (noté ${fmt(v.note)}, proche à ${sur100(v.s)} %)`).join(", ") || "aucun de tes jeux aimés"}</div>
           <div class="alltags">${g.tags.slice(0, 12).map(t => `<span class="tag">${esc(t)}</span>`).join("")}</div>
           <div class="row">${liens} ${st === "encours" ? bouton("pause", "⏸ En pause") : ""}</div>
