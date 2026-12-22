@@ -4,12 +4,12 @@ const fiche = (id, titre) => ({ id, titre, annee: 2020, note: 8, votes: 5000, ge
 const robot = { fiches: [
   { cle: "a", confiance: "sur", serie: fiche("t1", "A"), dates: { saisons: 3, derniere: "2026-01-01" } },
   { cle: "b", confiance: "doute", serie: fiche("t2", "B"), autres: [fiche("t3", "B")] },
-  { cle: "c", confiance: "sur", serie: fiche("t4", "C"), dates: { saisons: 2, suite: { saison: 3, date: "2027-02-01" } } }],
-  nouveautes: [{ ...fiche("t9", "Neuve"), dates: null }, { ...fiche("t1", "A"), dates: null }] };
+  { cle: "c", confiance: "sur", serie: fiche("t4", "C"), dates: { saisons: 2, suite: { saison: 3, date: "2027-02-01" } } }] };
+const cat = [{ id: "t9", t: "Neuve", a: 2026, g: ["Drama"], n: 8.9, v: 4000, c: 7.84, d: "2026-06-01", w: 5, sa: 1 }, { id: "t1", t: "A", a: 2020, g: ["Crime"], n: 8.1, v: 67000, c: 8.02, d: "2020-01-01", w: 9, sa: 5 }];
 const liste = [{ cle: "a", t: "A", s: "fini", n: 9, sa: 3 }, { cle: "b", t: "B", s: "repere" }, { cle: "c", t: "C", s: "fini", n: 7 }, { cle: "d", t: "D", s: "fini", sa: 2, d: "2027" }];
 
 test("fusion : import, robot et actions", () => {
-  const xs = S.fusion(liste, robot, { t9: { s: "envie", titre: "Neuve" } }), p = id => xs.find(x => x.id === id);
+  const xs = S.fusion(liste, robot, { t9: { s: "envie", titre: "Neuve" } }, cat), p = id => xs.find(x => x.id === id);
   assert.equal(xs.length, 5);
   assert.equal(p("t1").vu, 2);
   assert.equal(p("c:b").doute.length, 2);
@@ -22,4 +22,12 @@ test("suites : sortie, datée, annoncée", () => {
   assert.deepEqual([q("t4").type, q("t4").date], ["datee", "2027-02-01"]);
   assert.deepEqual([q("c:d").type, q("c:d").texte], ["annoncee", "2027"]);
   assert.equal(S.suite({ s: "envie" }), null);
+});
+test("sélections et filtres", () => {
+  const xs = S.fusion([], { fiches: [] }, {}, cat), ids = v => S.selection(xs, v, "2026-12-22").map(x => x.id);
+  assert.deepEqual(ids("populaires"), ["t1", "t9"]);
+  assert.deepEqual(ids("meilleures"), ["t1", "t9"]);
+  assert.deepEqual(ids("nouvelles"), ["t9"]);
+  assert.ok(S.score(8.1, 67000) > S.score(8.9, 4000));
+  assert.ok(S.passe(cat[1], { genres: ["Crime"], sortie: "2020", longueur: "4" }) && !S.passe(cat[0], { genres: ["Crime"], sortie: "", longueur: "" }));
 });

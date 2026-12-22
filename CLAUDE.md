@@ -11,7 +11,7 @@ Appli perso de suggestions de jeux pour Gaylor (et peut-être quelques proches).
 | `app.js` | données, état utilisateur (localStorage `pioche.v1`), rendu des 3 onglets, actions |
 | `nuage.js` | synchro Firebase (projet de Sillons, doc `utilisateurs/{uid}/pioche/etat`, la modif la plus récente gagne par jeu via `maj`) ; chargé seulement si on se connecte |
 | `manifest.webmanifest`, `icon-*.png` | appli installable |
-| `series.js` | Dig, onglet Séries : fusion import + robot + actions (`dig/serie_etat`, une entrée par série), suites, rendu |
+| `series.js` | séries : Découvrir (Populaires / Meilleures / Nouvelles + filtres) / Suivi / Mes séries, fiche, recherche. Modèle pour les futurs médias |
 | `scoring.js` | score v2 (PUR, aucun DOM) : qualité par tranche d'avis + ressemblance, plafond par genre |
 | `data/*.json` | rempli par le robot (`steam_games` = sorties 60 j, `catalogue_games` + `catalogue_state` = bons jeux plus anciens via SteamSpy, `sheet_steam`, `robot_status`) ou importé du sheet (`sheet_games`, `upcoming`) ; `taxo.json` = genres + filtre adulte |
 | `scripts/fetch_steam.py` | robot ; `config.json` = ses seuils ; `data/appid_overrides.json` = corrections manuelles |
@@ -47,3 +47,7 @@ Appli perso de suggestions de jeux pour Gaylor (et peut-être quelques proches).
 - Nom affiché : Dig (les clés `pioche.*` et l'adresse `/jeux` ne changent pas). Accueil = nouveautés bien notées, un rail par média. Suivi par saison ou chapitre, jamais par épisode. Pas de score de goûts hors jeux avant un test réussi. « jpp » dans le sheet = abandonné.
 - Sources, dans leurs conditions d'usage personnel : fichiers officiels IMDb (`datasets.imdbws.com`), TVmaze (dates), API officielle MyAnimeList, TMDB en complément. Leurs données restent dans un espace privé, jamais publiées ici. Pas de scraping, pas d'AniList. Chapitres de webtoon saisis à la main.
 - **Pas de second dépôt** : le robot de ce dépôt écrit les listes et les données IMDb/MAL dans Firestore (`utilisateurs/{uid}/dig/<media>`, accès réservé à Gaylor) avec un compte de service en secret GitHub `FIREBASE_SERVICE_ACCOUNT`. Journaux publics : seulement des comptes, jamais un titre, une note, un uid ni un extrait de clé (modèle : `robot/firestore_gouts.py` de Sillons).
+- **Navigation (réunion 2, 22/12/2026)** : le média (barre du bas sur téléphone), puis toujours Découvrir / Suivi / Mes … Toucher une carte ouvre la fiche. Jeux à aligner plus tard, avec son accord.
+- **Score séries** = (votes × note IMDb + 5 000 × 7) / (votes + 5 000). « Meilleures » ≥ 7,5 (1 000 max). « Populaires » = votes IMDb gagnés sur 7 jours / √(votes + 5 000), gain ≥ 300 ; relevés quotidiens dans Firestore `robot_dig/votes_<date>` ; TVmaze `weight` tant qu'il n'y a pas 3 jours de recul.
+- **Animé** = genre Animation (IMDb) + langue japonaise, chinoise ou coréenne (TVmaze) : exclu des séries. Langues masquées : réglage `reglages.langues`, langues indiennes par défaut.
+- Refusé : épisodes cochés, notifications, statistiques, « où regarder », curseurs. Ensuite : « Ce soir » (3 propositions), import des séries de « To Watch ».

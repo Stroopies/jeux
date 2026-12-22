@@ -16,17 +16,17 @@
 <header>
   <div class="brand"><span class="logo">⛏</span> Dig</div>
   <nav id="medias" aria-label="Médias">
-    <button data-media="accueil">Accueil</button>
-    <button data-media="jeux">Jeux</button>
-    <button data-media="series">Séries <span class="nb" id="nbSuites"></span></button>
+    <button data-media="accueil"><i>⌂</i>Accueil</button>
+    <button data-media="series"><i>▤</i>Séries<span id="nbSuites"></span></button>
+    <button data-media="jeux"><i>✚</i>Jeux</button>
   </nav>
+  <button id="rechBtn" class="cloud" aria-label="Rechercher une série">⌕<span> Rechercher une série</span></button>
   <button id="cloudBtn" class="cloud">Se connecter</button>
 </header>
 
 <main>
   <section id="accueil">
-    <h2>Nouvelles séries <button class="lien" data-media="series">Tout voir</button></h2>
-    <div class="rail" id="railSeries"></div>
+    <div id="accueilSeries"></div>
     <h2 class="gap">Nouveaux jeux <button class="lien" data-media="jeux">Tout voir</button></h2>
     <div class="rail" id="railJeux"></div>
   </section>
@@ -89,6 +89,8 @@
   </div>
 </main>
 
+<dialog id="ficheDlg"><div id="ficheCorps"></div><form method="dialog" class="actions"><button class="btn ghost">Fermer</button></form></dialog>
+<dialog id="rechDlg"><input id="rechTxt" type="search" placeholder="Titre ou lien IMDb…" aria-label="Rechercher une série"><div id="rechRes"></div><form method="dialog" class="actions"><button class="btn ghost">Fermer</button></form></dialog>
 <dialog id="noteDlg">
   <form method="dialog">
     <h3 id="noteTitle"></h3>

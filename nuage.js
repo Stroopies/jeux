@@ -126,6 +126,13 @@ export function suivreMedia(media, cb) {
     .map(([quoi, nom]) => fs.onSnapshot(d(nom), s => { if (!s.metadata.hasPendingWrites) cb(quoi, s.exists() ? s.data() : null); }, err));
   return () => stops.forEach(f => f());
 }
+// Paquet JSON gzip écrit par le robot (catalogue, index de recherche)
+export async function lirePaquet(nom) {
+  const { db, fs } = fb, s = await fs.getDoc(fs.doc(db, "utilisateurs", NU.user.uid, "dig", nom));
+  if (!s.exists()) return null;
+  const flux = new Blob([s.data().gz.toUint8Array()]).stream().pipeThrough(new DecompressionStream("gzip"));
+  return { maj: s.data().maj, donnees: await new Response(flux).json() };
+}
 // Une entrée par œuvre ({id: entrée ou null pour effacer}) : deux appareils ne s'écrasent pas
 export async function ecrireEtats(media, lot) {
   const { db, fs } = fb, doc = fs.doc(db, "utilisateurs", NU.user.uid, "dig", media + "_etat"), ids = Object.keys(lot);

@@ -25,9 +25,31 @@ def test_relier():
     assert s.relier("Inconnue", 2020, IDX)[1] == "introuvable"
 
 
-def test_nouveautes():
-    assert [x["id"] for x in s.nouveautes(CAT, 2026)] == ["t2", "t3"]
-    assert [x["id"] for x in s.nouveautes(CAT, 2026, {"t2"})] == ["t3"]
+def test_score():
+    assert s.score(8.1, 67000) > s.score(8.9, 4000) > s.score(9.3, 1200)
+    assert s.score(9.2, 500000) == 9.18
+
+
+def test_anime():
+    dessin = {"genres": ["Animation", "Action"]}
+    assert s.est_anime(dessin, {"langue": "Japanese"})
+    assert not s.est_anime(dessin, {"langue": "English"}) and not s.est_anime(dessin, None) and not s.est_anime({"genres": ["Drama"]}, {"langue": "Japanese"})
+
+
+def test_popularite():
+    j = s.dt.date(2026, 12, 29)
+    v = {"vieux": 2400000, "neuf": 9000, "calme": 50000}
+    assert s.popularite(v, {}, j, {"neuf": 95, "calme": 10}) == ({"neuf": 95 * 1.45}, "tvmaze")
+    p, mode = s.popularite(v, {"2026-12-22": {"vieux": 2397000, "neuf": 5000, "calme": 49900}}, j, {})
+    assert p["neuf"] > p["vieux"] and "calme" not in p and mode == "votes sur 7 jours"
+
+
+def test_choisir_et_compact():
+    f = {"t2": {"debut": "2026-06-01", "langue": "English", "image": "x"}, "t3": {"debut": "2025-01-01", "type": "Talk Show"}}
+    m, n, p = s.choisir(CAT, f, {"t2": 3.0, "t3": 9.0}, s.dt.date(2026, 12, 22))
+    assert [x["id"] for x in m] == ["t1"] and [x["id"] for x in n] == ["t2"] and [x["id"] for x in p] == ["t2"]
+    c = s.compact(CAT["t2"], f["t2"], [1, 8], 3.0)
+    assert c["ep"] == 8 and c["img"] == "x" and "m" not in c
 
 
 def test_resumer():
