@@ -25,7 +25,8 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: cache
-          key: tvmaze-${{ env.jour }}
+          key: tvmaze2-${{ env.jour }}
+          restore-keys: tvmaze-${{ env.jour }}
       - run: pip install -q requests google-cloud-firestore
       - run: python scripts/fetch_series.py
         env:

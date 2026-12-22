@@ -60,3 +60,18 @@ def test_resumer():
     d = {"id": 5, "status": "Running", "_embedded": {"seasons": [{"number": 1, "premiereDate": "2025-01-01"}, {"number": 2, "premiereDate": None}]}}
     r = s.resumer(d, "2026-01-01")
     assert r["saisons"] == 1 and r["suite"] == {"saison": 2, "date": None} and r["episode"] is None
+
+
+def test_derniers_episodes(tmp_path, monkeypatch):
+    monkeypatch.setattr(s, "CACHE", str(tmp_path / "c/tvmaze.json"))
+    appels = []
+    def faux(url, params=None):
+        appels.append(url)
+        return {"_embedded": {"previousepisode": {"airdate": "2026-12-20"}}} if url.endswith("1") else {}
+    monkeypatch.setattr(s, "appel", faux)
+    c = {i: {"genres": [], "fin": fin} for i, fin in (("a", None), ("b", None), ("vieille", 2013), ("finie", 2026))}
+    f = {"a": {"tvmaze": 1}, "b": {"tvmaze": 2}, "vieille": {"tvmaze": 3}, "finie": {"tvmaze": 4, "fini": "2026-11-30"}}
+    j = s.dt.date(2026, 12, 22)
+    for _ in range(2):   # la seconde fois vient du cache
+        assert s.derniers_episodes({i: 5 for i in c}, c, f, j) == {"a": "2026-12-20", "finie": "2026-11-30"}
+    assert len(appels) == 2

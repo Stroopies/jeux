@@ -73,9 +73,13 @@ const Series = (() => {
     return true;
   }
   const TRI = { populaires: x => x.k.w || 0, meilleures: pour, nouvelles: pour };
-  function selection(xs, vue, aujourdhui) {
+  const PERIODES = [[7, "1 semaine"], [31, "1 mois"], [92, "3 mois"], [365, "1 an"], [0, "Toutes"]];
+  const periode = () => { const p = S.etat && S.etat.reglages.periode; return p == null ? 31 : p; };
+  // jours : pour « populaires », ne garder que les séries ayant sorti un épisode dans cette période (0 = toutes)
+  function selection(xs, vue, aujourdhui, jours = 0) {
+    const min = jours && xs.some(x => x.k && x.k.de) ? new Date(new Date(aujourdhui) - jours * 864e5).toISOString().slice(0, 10) : "";
     const an = new Date(new Date(aujourdhui) - 365 * 864e5).toISOString().slice(0, 10);
-    const ok = { populaires: k => k.w > 0, meilleures: k => k.c >= 7.5, nouvelles: k => (k.d || "") >= an && k.d <= aujourdhui && k.n >= 7 && k.v >= 500 }[vue];
+    const ok = { populaires: k => k.w > 0 && (k.de || "") >= min, meilleures: k => k.c >= 7.5, nouvelles: k => (k.d || "") >= an && k.d <= aujourdhui && k.n >= 7 && k.v >= 500 }[vue];
     return xs.filter(x => x.k && ok(x.k) && !(x.k.g || []).includes("Animation")).sort((a, b) => TRI[vue](b) - TRI[vue](a));
   }
 
@@ -101,7 +105,7 @@ const Series = (() => {
   const carte = (x, rang) => { const k = x.k || {}; return `<li class="card cs" data-sid="${esc(x.id)}">
       <button class="ouvrir" data-sact="fiche" aria-label="Fiche de ${esc(x.titre)}">${affiche(x)}</button>
       <div class="body"><div class="tete"><button class="titreS" data-sact="fiche">${rang ? `<span class="muted">${rang}.</span> ` : ""}${esc(x.titre)}${x.s === "envie" && D.ecran === "mes" ? ' <span class="coeur">♥</span>' : ""}</button>${blocScore(x)}</div>
-        <div class="sub">${esc(infos(k))}</div>${k.n ? `<div class="sub">IMDb ${dec(k.n)} · ${ent(k.v)} votes</div>` : ""}${raison(k) ? `<div class="sub noto">${raison(k)}</div>` : ""}
+        <div class="sub">${esc(infos(k))}</div>${k.n ? `<div class="sub">IMDb ${dec(k.n)} · ${ent(k.v)} votes</div>` : ""}${raison(k) ? `<div class="sub noto">${raison(k)}${k.de ? ` · épisode du ${dateFr(k.de)}` : ""}</div>` : ""}
         <div class="actsS">${boutons(x)}<button class="btn small ghost plusS" data-sact="fiche" aria-label="Plus">⋯</button></div></div></li>`; };
   const cartes = (l, rang) => `<ol class="list grilleS">${l.slice(0, D.limite).map((x, i) => carte(x, rang ? i + 1 : 0)).join("")}</ol>` + (l.length > D.limite ? `<button class="btn ghost more" data-sact="plus">Afficher plus</button>` : "");
   const seg = (nom, choix, actif) => `<div class="seg" role="group">${choix.map(([v, t]) => `<button data-sact="${nom}" data-v="${v}" class="${v === actif ? "on" : ""}" aria-pressed="${v === actif}">${t}</button>`).join("")}</div>`;
@@ -121,14 +125,15 @@ const Series = (() => {
         <select id="masquerL" aria-label="Masquer une langue"><option value="">+ Masquer…</option>${l.includes("inde") ? "" : `<option value="inde">Langues indiennes</option>`}${connues.map(y => `<option value="${esc(y)}">${esc(LANGUES[y] || y)}</option>`).join("")}</select></div></div>`;
   }
   function decouvrir() {
-    const tout = selection(D.xs, D.vue, jour()).filter(x => !masquee(x.k) && passeDocs(x.k) && x.s !== "non" && passe(x.k, D.filtres));
+    const tout = selection(D.xs, D.vue, jour(), periode()).filter(x => !masquee(x.k) && passeDocs(x.k) && x.s !== "non" && passe(x.k, D.filtres));
     const deja = tout.filter(x => x.s === "fini" || x.s === "encours"), l = D.vues ? tout : tout.filter(x => !deja.includes(x));
     const perso = D.gouts ? ` et ajusté selon tes ${D.gouts.N} notes` : "", officiel = `<a href="https://www.imdb.com/chart/tvmeter/" target="_blank" rel="noopener">classement officiel d'IMDb</a>`;
     const aide = { populaires: (D.robot.mode === "wikipedia" ? "Séries les plus consultées sur Wikipédia (en anglais) ces 7 derniers jours." : /jour/.test(D.robot.mode) ? `Séries qui gagnent le plus de votes sur IMDb depuis ${D.robot.mode}.` : "Séries les plus suivies en ce moment selon TVmaze.") + ` Voir aussi le ${officiel}.`,
       meilleures: `Toutes les séries sorties, par score : la note IMDb, tirée vers 7 quand il y a peu de votes${perso}.`, nouvelles: `Commencées depuis moins d'un an, par score${perso}.` }[D.vue];
     return `<div class="decouvrir"><aside>${panneau()}</aside><div>${seg("vueD", [["populaires", "Populaires"], ["meilleures", "Meilleures"], ["nouvelles", "Nouvelles"]], D.vue)}
+      ${D.vue === "populaires" ? `<div class="chips periode"><span class="sub">Dernier épisode sorti depuis :</span>${PERIODES.map(([v, t]) => puce("periode", String(v), t, periode() === v)).join("")}</div>` : ""}
       <p class="meta">${aide}<br>${l.length} séries${deja.length ? ` · ${D.vues ? `${deja.length} déjà vues affichées · <button class="lien" data-sact="dejaVues">les masquer</button>` : `${deja.length} déjà vues masquées · <button class="lien" data-sact="dejaVues">les afficher</button>`}` : ""}</p>
-      ${l.length ? cartes(l, true) : vide("Aucune série avec ces filtres.", `<button class="lien" data-sact="effacer">Effacer les filtres</button>`)}</div></div>`;
+      ${l.length ? cartes(l, true) : vide(D.vue === "populaires" && periode() ? "Aucune série avec ces filtres sur cette période." : "Aucune série avec ces filtres.", `<button class="lien" data-sact="effacer">Effacer les filtres</button>`)}</div></div>`;
   }
   const ligne = (x, sous, droite, acts = "") => `<li class="ligneS" data-sid="${esc(x.id)}"><button class="ouvrir" data-sact="fiche" aria-label="Fiche de ${esc(x.titre)}">${affiche(x)}</button><div><button class="titreS" data-sact="fiche">${esc(x.titre)}</button><div class="sub">${sous}</div>${acts ? `<div class="actsS">${acts}</div>` : ""}</div><span class="meta">${droite}</span></li>`;
   const suites = () => D.xs.filter(x => x.s === "fini").map(x => ({ x, q: suite(x) })).filter(o => o.q);
@@ -157,7 +162,7 @@ const Series = (() => {
     D.xs = fusion(D.liste, D.robot, D.etat, D.cat); D.gouts = apprendre(D.xs); for (const x of D.xs) if (x.k) x.aj = ajuster(x.k, D.gouts); D.parId = new Map(D.xs.map(x => [x.id, x]));
     const nb = suites().filter(o => o.q.type === "sortie").length, past = nb ? ` <span class="pastille">${nb}</span>` : "";
     $("#nbSuites").innerHTML = past;
-    const libres = v => selection(D.xs, v, jour()).filter(x => !x.s && !masquee(x.k) && passeDocs(x.k)).slice(0, 14);
+    const libres = v => selection(D.xs, v, jour(), periode()).filter(x => !x.s && !masquee(x.k) && passeDocs(x.k)).slice(0, 14);
     const rail = (t, v) => `<h2 class="gap">${t} <button class="lien" data-sact="allerD" data-v="${v}">Tout voir</button></h2><div class="rail">${libres(v).map(x => `<button class="vign" data-sact="fiche" data-sid="${esc(x.id)}">${affiche(x)}<span class="sub"><b class="noto">${dec(pour(x), 2)}</b> · ${x.k.a}</span></button>`).join("")}</div>`;
     accueil.innerHTML = `<button class="champ" data-sact="chercher">${LOUPE} Rechercher une série…</button>` + (nb ? `<button class="bloc alerte" data-sact="allerS">${nb} suite${nb > 1 ? "s" : ""} à rattraper <span>Voir ›</span></button>` : "") + rail("Séries populaires", "populaires") + rail("Nouvelles séries", "nouvelles");
     el.innerHTML = `<nav class="sousnav">${[["decouvrir", "Découvrir"], ["suivi", "Suivi" + past], ["mes", "Mes séries"]].map(([v, t]) => `<button data-sact="ecran" data-v="${v}" class="${v === D.ecran ? "on" : ""}">${t}</button>`).join("")}</nav><button class="champ" data-sact="chercher">${LOUPE} Rechercher une série…</button>` +
@@ -237,6 +242,7 @@ const Series = (() => {
     connexion: () => $("#cloudBtn").click(), plus: () => { D.limite += PAS; rendre(); }, ecran: v => { D.ecran = v; D.limite = PAS; rendre(); scrollTo(0, 0); },
     vueD: v => { D.vue = v; D.limite = PAS; rendre(); }, vueM: v => { D.mes = v; D.limite = PAS; rendre(); }, dejaVues: () => { D.vues = !D.vues; rendre(); }, panneau: () => { D.ouvert = !D.ouvert; rendre(); },
     genre: v => { const g = D.filtres.genres, i = g.indexOf(v); i < 0 ? g.push(v) : g.splice(i, 1); rendre(); }, sortie: v => { D.filtres.sortie = v; rendre(); }, longueur: v => { D.filtres.longueur = v; rendre(); },
+    periode: v => { S.etat.reglages.periode = +v; S.etat.reglages.maj = Date.now(); sauver(); rendre(); },
     docs: v => { S.etat.reglages.docs = v; S.etat.reglages.maj = Date.now(); sauver(); rendre(); }, chercher: () => ouvrirRecherche(),
     effacer: () => { if (docs() !== "tous") NAV.docs("tous"); D.filtres = { genres: [], sortie: "", longueur: "" }; rendre(); }, demasquer: v => langues(masquees().filter(l => l !== v)),
     masquerDe: v => { langues([...masquees(), v]); $("#ficheDlg").close(); toast(`${LANGUES[v] || v} : masqué partout`, () => langues(masquees().filter(l => l !== v))); },

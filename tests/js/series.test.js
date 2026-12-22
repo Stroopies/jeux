@@ -38,3 +38,8 @@ test("apprentissage : une chaîne bien notée remonte, borné, rien sous 20 note
   assert.equal(S.apprendre(xs.slice(0, 10)), null);
   assert.equal(S.ajuster(xs[0].k, null).a, 0);
 });
+test("populaires : période du dernier épisode", () => {
+  const x = (id, de, w) => ({ id, k: { w, c: 8, de, g: [] } }), xs = [x("a", "2026-12-20", 5), x("b", "2026-11-10", 9), x("c", undefined, 20)];
+  const ids = j => S.selection(xs, "populaires", "2026-12-22", j).map(y => y.id);
+  assert.deepEqual(ids(31), ["a"]); assert.deepEqual(ids(92), ["b", "a"]); assert.deepEqual(ids(0), ["c", "b", "a"]);
+});

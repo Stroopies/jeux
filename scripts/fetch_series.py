@@ -16,6 +16,7 @@ SCORE_MIN, MEILLEURES_MAX = 7.5, 1000
 NOUV_NOTE, NOUV_VOTES, NOUV_JOURS = 7.0, 500, 365
 MOMENT_MAX, GAIN_MIN = 200, 30       # gain minimal de votes par jour
 VUES_CANDIDATS = 3000                # séries dont on demande les vues Wikipédia
+RECENTS_EXAMINES = 500                # séries les plus vues dont on cherche la date du dernier épisode
 CACHE = "cache/tvmaze.json"          # index TVmaze du jour, public (jamais de données privées ici : le cache GitHub est lisible par des tiers)
 AGENT_WIKI = {"User-Agent": "Dig/1.0 (https://github.com/Stroopies/jeux) python-requests/2"}
 HORS_SERIE = {"Talk Show", "News", "Sports", "Game Show", "Award Show", "Panel Show", "Variety"}
@@ -109,7 +110,7 @@ def fiche_tvmaze(d):
         texte = texte[:260].rsplit(" ", 1)[0] + "…"
     return {"tvmaze": d["id"], "lien": d.get("url"), "image": (d.get("image") or {}).get("medium"), "etat": d.get("status"),
             "langue": d.get("language"), "pays": (ch.get("country") or {}).get("code"), "chaine": ch.get("name"), "type": d.get("type"),
-            "poids": d.get("weight") or 0, "debut": d.get("premiered"), "resume": texte}
+            "poids": d.get("weight") or 0, "debut": d.get("premiered"), "fini": d.get("ended"), "resume": texte}
 
 
 def index_tvmaze(ids):
@@ -248,21 +249,53 @@ def popularite(cat, releves, aujourdhui, vues, poids):
     return out, f"{jours} jour{'s' if jours > 1 else ''}"
 
 
-def compact(s, f, ep, moment):
+def derniers_episodes(moment, cat, fiches, aujourdhui, limite=RECENTS_EXAMINES):
+    """{id: date du dernier épisode sorti} des séries populaires, gardé en cache pour la journée."""
+    chemin = os.path.join(os.path.dirname(CACHE), "derniers.json")
+    try:
+        with open(chemin, encoding="utf-8") as f:
+            d = json.load(f)
+        memo = d["dates"] if d["jour"] == aujourdhui.isoformat() else {}
+    except (OSError, ValueError, KeyError):
+        memo = {}
+    pannes, out = 0, {}
+    for i in sorted((i for i in moment if i in cat and i in fiches and not est_anime(cat[i])), key=lambda i: -moment[i])[:limite]:
+        if i not in memo:
+            fin = cat[i]["fin"]
+            if fiches[i].get("fini"):
+                memo[i] = fiches[i]["fini"]
+            elif fin and fin < aujourdhui.year - 1:
+                memo[i] = None
+            elif pannes < 3:
+                try:
+                    d = appel(f"/shows/{fiches[i]['tvmaze']}", {"embed": "previousepisode"}) or {}
+                    memo[i] = ((d.get("_embedded") or {}).get("previousepisode") or {}).get("airdate") or None
+                except Exception:
+                    pannes += 1
+        if memo.get(i):
+            out[i] = memo[i]
+    os.makedirs(os.path.dirname(chemin), exist_ok=True)
+    with open(chemin, "w", encoding="utf-8") as f:
+        json.dump({"jour": aujourdhui.isoformat(), "dates": memo}, f)
+    return out
+
+
+def compact(s, f, ep, moment, dernier=None):
     f, ep = f or {}, ep or [0, 0]
     d = {"id": s["id"], "t": s["titre"], "a": s["annee"], "g": s["genres"], "n": s["note"], "v": s["votes"], "c": score(s["note"], s["votes"]),
          "m": s["mini"], "sa": ep[0], "ep": ep[1], "img": f.get("image"), "l": f.get("langue"), "p": f.get("pays"), "ch": f.get("chaine"),
-         "d": f.get("debut"), "et": f.get("etat"), "r": f.get("resume"), "u": f.get("lien"), "w": moment}
+         "d": f.get("debut"), "et": f.get("etat"), "r": f.get("resume"), "u": f.get("lien"), "w": moment, "de": dernier}
     return {k: v for k, v in d.items() if v not in (None, "", [], False, 0)}
 
 
-def choisir(cat, fiches, moment, aujourdhui):
+def choisir(cat, fiches, moment, aujourdhui, derniers=None):
     """Séries à montrer : meilleures, nouvelles, populaires du moment. Dessins animés et plateaux télé exclus."""
     depuis = (aujourdhui - dt.timedelta(days=NOUV_JOURS)).isoformat()
     ok = [s for s in cat.values() if not est_anime(s) and (fiches.get(s["id"]) or {}).get("type") not in HORS_SERIE]
     m = sorted((s for s in ok if score(s["note"], s["votes"]) >= SCORE_MIN), key=lambda s: -score(s["note"], s["votes"]))[:MEILLEURES_MAX]
     n = [s for s in ok if ((fiches.get(s["id"]) or {}).get("debut") or "") >= depuis and s["note"] >= NOUV_NOTE and s["votes"] >= NOUV_VOTES]
-    p = sorted((s for s in ok if s["id"] in moment), key=lambda s: -moment[s["id"]])[:MOMENT_MAX]
+    p = sorted((s for s in ok if s["id"] in moment), key=lambda s: -moment[s["id"]])
+    p = p[:MOMENT_MAX] + [s for s in p[MOMENT_MAX:] if (derniers or {}).get(s["id"], "") >= depuis]   # + les moins vues, si elles ont un épisode récent
     return m, n, p
 
 
@@ -309,8 +342,10 @@ def main():
         print("Wikipédia en panne :", type(e).__name__)
     print(f"Wikipédia : vues connues pour {len(vues)} séries sur {len(cand)} ({(time.time() - debut) / 60:.1f} min)")
     moment, mode = popularite(cat, releves, aujourdhui, vues, {i: f["poids"] for i, f in fiches.items()})
-    m, n, p = choisir(cat, fiches, moment, aujourdhui)
+    derniers = derniers_episodes(moment, cat, fiches, aujourdhui)
+    m, n, p = choisir(cat, fiches, moment, aujourdhui, derniers)
     jours = lambda k: (aujourdhui - dt.timedelta(days=k)).isoformat()
+    print("Populaires avec un épisode récent :", ", ".join(f"{sum(derniers.get(s['id'], '') >= jours(k) for s in p)} en {k} j" for k in (7, 31, 92, 365)), f"({(time.time() - debut) / 60:.1f} min)")
     print(f"Meilleures : {len(m)} · nouvelles : {len(n)} dont {sum(fiches[s['id']]['debut'] >= jours(60) for s in n)} de moins de 60 jours · du moment : {len(p)} ({mode}, {len(releves)} relevé(s) avant aujourd'hui)")
     print(f"Animés écartés : {sum(est_anime(s) for s in cat.values())} · langues des sélections :", json.dumps(dict(collections.Counter((fiches.get(s['id']) or {}).get('langue') or '?' for s in {x['id']: x for x in m + n + p}.values()).most_common(14)), ensure_ascii=False))
     if not listes:
@@ -346,7 +381,7 @@ def main():
         sel = {s["id"]: s for s in m + n + p + [cat[i] for i in connus] + [cat[i] for i in ajouts]}
         maj = int(time.time() * 1000)
         suivies = {i: d for i in ajouts if (d := dates(i))}
-        gz = paquet([compact(s, fiches.get(i), ep.get(i), moment.get(i)) for i, s in sel.items()])
+        gz = paquet([compact(s, fiches.get(i), ep.get(i), moment.get(i), derniers.get(i)) for i, s in sel.items()])
         c.document("serie_catalogue").set({"maj": maj, "gz": gz})
         c.document("serie_index").set({"maj": maj, "gz": index})
         c.document("serie").set({"maj": maj, "fiches": sorties, "dates": suivies, "mode": mode})   # en dernier : l'appli recharge le catalogue quand maj change
