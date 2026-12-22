@@ -222,6 +222,7 @@ function calculer() {
 }
 
 // ---------- rendu ----------
+const sur100 = v => Math.round(v * 100);
 function pourquoi(x) {
   const v = x.r.voisins[0], c = x.r.contre;
   if (v && x.gouts >= 0.3)
@@ -248,15 +249,15 @@ function carte(x, rang) {
       <div class="why">${pourquoi(x)}</div>
       <details><summary>Détail</summary>
         <div class="detail">
-          <div>Qualité : ${x.qualite != null ? `top ${Math.max(1, Math.round((1 - x.qualite) * 100))} % des jeux « ${Scoring.notoriete(g)} »` : "pas de note fiable (moins de 100 avis)"} · Tes goûts : top ${Math.max(1, Math.round((1 - x.gouts) * 100))} % des suggestions</div>
-          <div>Ressemble à : ${x.r.voisins.map(v => `${esc(v.title)} (${fmt(v.note)})`).join(", ") || "aucun de tes jeux aimés"}</div>
+          <div>${x.qualite != null ? `Score <b>${sur100(x.score)}</b> = moyenne de Qualité <b>${sur100(x.qualite)}</b> (comparée aux jeux « ${Scoring.notoriete(g)} ») et Tes goûts <b>${sur100(x.gouts)}</b> (comparés aux autres suggestions)` : `Qualité : pas de note fiable (moins de 100 avis) · Tes goûts <b>${sur100(x.gouts)}</b>`}</div>
+          <div>Ressemble à : ${x.r.voisins.map(v => `${esc(v.title)} (noté ${fmt(v.note)}, proche à ${sur100(v.s)} %)`).join(", ") || "aucun de tes jeux aimés"}</div>
           <div class="alltags">${g.tags.slice(0, 12).map(t => `<span class="tag">${esc(t)}</span>`).join("")}</div>
           <div class="row">${liens} ${st === "encours" ? bouton("pause", "⏸ En pause") : ""}</div>
         </div>
       </details>
     </div>
     <div class="side">
-      <span class="verdict ${verdictCls}">${x.verdict}</span>
+      <div class="verdictBloc">${x.score != null ? `<div class="scoreS" title="Moitié qualité, moitié tes goûts">${sur100(x.score)}<small>/ 100</small></div>` : ""}<span class="verdict ${verdictCls}">${x.verdict}</span></div>
       <div class="acts">${bouton("envie", "♡")}${bouton("encours", "▶")}${bouton("fini", "✓")}${bouton("non", "✕")}</div>
     </div>
   </li>`;
@@ -304,11 +305,11 @@ function rendre() {
   $("#nouvList").innerHTML = tri.slice(0, 40).map((x, k) => carte(x, k + 1)).join("") || `<li class="empty">Le robot n'a pas encore trouvé de sortie récente.</li>`;
   const enCours = S.res.filter(x => { const i = infoDe(x.g.id); return i && (i.statut === "encours" || (i.statut === "pause" && i.reprendre)); });
   $("#blocReprendre").innerHTML = enCours.length ? `<h2>En cours et à reprendre</h2><ol class="list">${enCours.map(x => carte(x)).join("")}</ol>` : "";
-  renderRobot();
+  renderRobot(); renderTest();
   $("#upcoming").innerHTML = S.upcoming.map(u => `<li><span>${esc(u.title)}</span><span class="meta">${esc(u.date)}</span></li>`).join("");
 
   renderPile();
-  $("#railJeux").innerHTML = tri.slice(0, 12).map(x => `<button class="vign large" data-media="jeux"><div class="thumb${x.g.image ? "" : " vide"}">${x.g.image ? `<img loading="lazy" src="${esc(x.g.image)}" alt="" onerror="imageKo(this)">` : ""}<div class="ph">${esc(x.g.title[0] || "?")}</div></div><span class="title">${esc(x.g.title)}</span><span class="sub">${x.g.steamdb ? `<b>${fmt(x.g.steamdb)} %</b> SteamDB` : ""}${x.verdict === "Pour toi" ? ' <span class="why">◆ Pour toi</span>' : ""}</span></button>`).join("");
+  $("#railJeux").innerHTML = tri.slice(0, 12).map(x => `<button class="vign large" data-media="jeux"><div class="thumb${x.g.image ? "" : " vide"}">${x.g.image ? `<img loading="lazy" src="${esc(x.g.image)}" alt="" onerror="imageKo(this)">` : ""}<div class="ph">${esc(x.g.title[0] || "?")}</div></div><span class="title">${esc(x.g.title)}</span><span class="sub">${x.g.steamdb ? `<b>${fmt(x.g.steamdb)} %</b> SteamDB` : ""}${x.score != null ? ` <span class="why">◆ ${sur100(x.score)}${x.verdict === "Pour toi" ? " Pour toi" : ""}</span>` : ""}</span></button>`).join("");
 }
 
 function renderRobot() {
@@ -529,6 +530,47 @@ $("#addDlg").addEventListener("close", () => {
   if (!g && !base && $("#addTags").value.trim()) maj.tags = Scoring.normTags($("#addTags").value);
   changer(id, maj, `${maj.t} ajouté (${STATUTS[statut]})`);
 });
+
+// ---------- test d'envie (à l'aveugle : ni score, ni avis, ni ressemblance) ----------
+const TEST_N = 100;
+const test = () => S.etat.reglages.test || null;
+const testRestants = t => t.ids.filter(id => t.n[id] == null && S.parId.has(id));
+const testNotes = t => Object.values(t.n).filter(v => v > 0).length;
+function garderTest(t) { S.etat.reglages.test = t; S.etat.reglages.maj = Date.now(); sauver(); renderTest(); }
+function renderTest() {
+  const t = test(), el = $("#testInfo"), reste = t && testRestants(t).length;
+  el.innerHTML = !t ? `<div><b>Test à l'aveugle</b><br><span class="muted">${TEST_N} jeux, une note de 1 à 10 selon ton envie d'y jouer. Tu peux t'arrêter et reprendre quand tu veux.</span></div><button class="btn" data-test="ouvrir">Commencer</button>`
+    : reste ? `<div><b>Test à l'aveugle</b> · ${testNotes(t)} notés, ${reste} restants</div><button class="btn" data-test="ouvrir">Reprendre</button><button class="btn ghost" data-test="fichier">Télécharger mes réponses</button>`
+    : `<div><b>Test à l'aveugle terminé</b> · ${testNotes(t)} jeux notés</div><button class="btn" data-test="fichier">Télécharger mes réponses</button>`;
+}
+function montrerTest() {
+  const t = test(), id = testRestants(t)[0], faits = Object.keys(t.n).length;
+  if (!id) {
+    $("#testCorps").innerHTML = `<h3>C'est fini, merci !</h3><p>${testNotes(t)} jeux notés. Télécharge tes réponses et envoie le fichier à Claude.</p><div class="row"><button class="btn" data-test="fichier">Télécharger mes réponses</button></div>`; return;
+  }
+  const g = S.parId.get(id), infos = [g.platform, g.year, dureeTxt(g), estCoop(g) ? "coop" : ""].filter(Boolean).join(" · ");
+  $("#testCorps").innerHTML = `<div class="sub">${faits + 1} sur ${t.ids.length}</div><progress max="${t.ids.length}" value="${faits}"></progress>
+    ${g.image ? `<img src="${esc(g.image)}" alt="" onerror="this.remove()">` : ""}<h3>${esc(g.title)}</h3><div class="sub">${esc(infos)}</div>
+    <div class="alltags">${g.tags.slice(0, 12).map(x => `<span class="tag">${esc(x)}</span>`).join("")}</div>
+    ${g.appid ? `<p class="sub"><a href="https://store.steampowered.com/app/${g.appid}/" target="_blank" rel="noopener">Bande-annonce et description sur Steam</a></p>` : ""}
+    <p><b>As-tu envie d'y jouer ?</b> <span class="muted">1 = pas du tout, 10 = tout de suite</span></p>
+    <div class="notesTest">${Array.from({ length: 10 }, (_, k) => `<button data-test="note" data-v="${k + 1}">${k + 1}</button>`).join("")}</div>
+    <div class="row"><button class="btn small ghost" data-test="retour"${faits ? "" : " disabled"}>← Précédent</button><button class="btn small ghost" data-test="note" data-v="0">Déjà joué ou sans avis</button></div>`;
+}
+function actionTest(quoi, v) {
+  if (quoi === "ouvrir") {
+    if (!test()) garderTest({ ids: Scoring.tirerTest(filtrer(S.res, { avecFiltres: false }).filter(x => !infoDe(x.g.id)), TEST_N), n: {}, ordre: [] });
+    montrerTest(); if (!$("#testDlg").open) $("#testDlg").showModal();
+  } else if (quoi === "fichier") $("#exportBtn").click();
+  else {
+    const t = structuredClone(test());
+    if (quoi === "retour") { const d = t.ordre.pop(); if (d) delete t.n[d]; }
+    else { const id = testRestants(t)[0]; if (!id) return; t.n[id] = +v; t.ordre.push(id); }
+    garderTest(t); montrerTest();
+  }
+}
+document.addEventListener("click", e => { const b = e.target.closest("[data-test]"); if (b) actionTest(b.dataset.test, b.dataset.v); });
+document.addEventListener("keydown", e => { if ($("#testDlg").open && /^[0-9]$/.test(e.key) && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) actionTest("note", e.key === "0" ? 10 : +e.key); });
 
 const sauvegarde = () => JSON.stringify({ ...S.etat, base: lireBase() });
 $("#exportBtn").addEventListener("click", () => {

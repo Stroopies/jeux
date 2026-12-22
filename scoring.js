@@ -156,7 +156,18 @@
     return out.concat(reportes).filter((x, i, a) => a.indexOf(x) === i);
   }
 
-  const api = { normTags, steamdbRating, profil, sansEdition, fusionnerEditions, ressemblance, tranche, notoriete, classer, ordonner, centiles,
+  // Tirage du test d'envie : un tiers de « Pour toi », un tiers de bons jeux que les goûts font descendre (genres peu
+  // explorés), un tiers au hasard dans le reste. Alternés, pour qu'un test arrêté en route reste équilibré.
+  function tirerTest(res, n, hasard = Math.random) {
+    const paquets = [[], [], []];
+    for (const x of res) if (x.score != null) paquets[x.verdict === "Pour toi" ? 0 : x.qualite >= 0.7 && x.gouts < 0.6 ? 1 : 2].push(x.g.id);
+    for (const p of paquets) for (let i = p.length - 1; i > 0; i--) { const j = Math.floor(hasard() * (i + 1)); [p[i], p[j]] = [p[j], p[i]]; }
+    const out = [];
+    while (out.length < n && paquets.some(p => p.length)) for (const p of paquets) if (p.length && out.length < n) out.push(p.pop());
+    return out;
+  }
+
+  const api = { tirerTest, normTags, steamdbRating, profil, sansEdition, fusionnerEditions, ressemblance, tranche, notoriete, classer, ordonner, centiles,
                 TRANCHES, PLANCHER_AVIS, NOTE_AIME };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.Scoring = api;

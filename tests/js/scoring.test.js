@@ -68,3 +68,10 @@ test("les mentions d'édition sont retirées du titre", () => {
   for (const t of ["Skyrim Special Edition", "Skyrim: Game of the Year Edition", "Skyrim™ Remastered", "Skyrim - Definitive Edition Remastered", "Skyrim HD"]) assert.equal(S.sansEdition(t), "skyrim");
   assert.equal(S.sansEdition("The Last Edition"), "the");
 });
+test("test d'envie : tirage équilibré, sans doublon ni jeu sans note", () => {
+  const mk = (p, k, o) => Array.from({ length: k }, (_, i) => ({ g: { id: p + i }, score: 0.5, verdict: "À considérer", qualite: 0.5, gouts: 0.5, ...o }));
+  const res = [...mk("a", 50, { verdict: "Pour toi" }), ...mk("b", 50, { qualite: 0.9, gouts: 0.3 }), ...mk("c", 200, {}), ...mk("d", 9, { score: null })];
+  const l = S.tirerTest(res, 30), nb = p => l.filter(i => i[0] === p).length;
+  assert.deepEqual([nb("a"), nb("b"), nb("c"), new Set(l).size], [10, 10, 10, 30]);
+  assert.equal(S.tirerTest(res.slice(0, 5), 30).length, 5);
+});
