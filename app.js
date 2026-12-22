@@ -43,6 +43,9 @@ async function chargerNuage() {
     lire: () => S.etat,
     ecrire: e => { S.etat.jeux = e.jeux; suivreAlias(); S.etat.reglages = { ...S.etat.reglages, ...e.reglages }; sauverLocal(); appliquerReglages(); rendre(); },
     etat: majNuage,
+    lireBase,
+    baseRecue: b => { if (ecrireBase(b)) location.reload(); },
+    baseEnLigne: () => { S.baseEnLigne = true; majEtatNotes(); },
   });
   S.nuage = m;
   return m;
@@ -73,6 +76,19 @@ function suivreAlias() {
 
 async function charger(path, defaut) {
   try { const r = await fetch(path + "?v=" + Date.now()); return r.ok ? await r.json() : defaut; } catch { return defaut; }
+}
+
+// ---------- notes importées du sheet : privées ----------
+// Elles vivent dans ce navigateur (pioche.base) et dans le compte Firebase (doc pioche/base), jamais dans le dépôt public.
+const LS_BASE = "pioche.base";
+function lireBase() { try { const b = JSON.parse(localStorage.getItem(LS_BASE)); return Array.isArray(b) && b.length ? b : null; } catch { return null; } }
+function ecrireBase(b) { try { localStorage.setItem(LS_BASE, JSON.stringify(b)); return true; } catch { return false; } }
+function majEtatNotes() {
+  const b = lireBase(), n = b ? b.length : 0, el = $("#etatNotes");
+  el.textContent = !n ? "Tes notes importées ne sont pas sur cet appareil : connecte-toi (bouton en haut) ou restaure une sauvegarde."
+    : S.baseEnLigne ? `✓ Tes ${n} notes importées sont enregistrées dans ton compte et sur cet appareil.`
+    : `Tes ${n} notes importées ne sont que sur cet appareil : connecte-toi (bouton en haut) pour les enregistrer dans ton compte.`;
+  el.classList.toggle("ok", !!(n && S.baseEnLigne));
 }
 
 // ---------- données ----------
@@ -127,11 +143,16 @@ async function init() {
   S.jeux = fus.jeux; S.parId = new Map(S.jeux.map(g => [g.id, g])); S.alias = fus.alias;
   for (const g of sheet.games) if (sur(links[g.title])) { const id = "s" + links[g.title].appid; S.alias.set(idDe(g.title), fus.alias.get(id) || id); }
   // Jeux notés (base du sheet) : identifiés par leur appid quand le robot l'a trouvé
-  for (const p of played.played) {
-    const l = pSteam[p.title], appid = sur(l) ? l.appid : null, titre = (l && l.nom) || p.title;
+  let base = lireBase();
+  if (!base && played.played.length) {   // premier passage : copie des notes du sheet vers le stockage privé
+    base = played.played.map(p => { const l = pSteam[p.title]; return { title: (l && l.nom) || p.title, court: p.title, note: p.note, tags: p.tags || [], appid: sur(l) ? l.appid : null }; });
+    ecrireBase(base);
+  }
+  for (const p of base || []) {
+    const appid = p.appid, titre = p.title;
     const brut = appid ? "s" + appid : (S.jeux.find(x => norm(x.title) === norm(titre)) || {}).id || idDe(titre), id = S.alias.get(brut) || brut;
-    if (idDe(p.title) !== id) S.alias.set(idDe(p.title), id);   // ancien identifiant, d'avant la correction du nom
-    S.finisBase.set(id, { id, title: titre, court: p.title, note: p.note, tags: Scoring.normTags(p.tags), appid });
+    if (idDe(p.court) !== id) S.alias.set(idDe(p.court), id);   // ancien identifiant, d'avant la correction du nom
+    S.finisBase.set(id, { id, title: titre, court: p.court, note: p.note, tags: Scoring.normTags(p.tags), appid });
   }
   migrerAncien();
   suivreAlias();
@@ -146,7 +167,7 @@ async function init() {
   appliquerReglages();
   $("#allTitles").innerHTML = [...new Set([...S.jeux.map(g => g.title), ...[...S.finisBase.values()].map(p => p.title)])]
     .sort().map(t => `<option value="${esc(t)}">`).join("");
-  rendre();
+  rendre(); majEtatNotes();
   let connecte = null; try { connecte = localStorage.getItem("pioche.nuage"); } catch {}
   if (connecte) chargerNuage().catch(e => console.warn("Synchro indisponible", e));
 }
@@ -505,15 +526,24 @@ $("#addDlg").addEventListener("close", () => {
   changer(id, maj, `${maj.t} ajouté (${STATUTS[statut]})`);
 });
 
+const sauvegarde = () => JSON.stringify({ ...S.etat, base: lireBase() });
 $("#exportBtn").addEventListener("click", async () => {
-  try { await navigator.clipboard.writeText(JSON.stringify(S.etat)); toast("Sauvegarde copiée : garde-la dans une note"); }
-  catch { const t = $("#backup"); t.hidden = false; t.value = JSON.stringify(S.etat); t.select(); toast("Copie impossible ici : sélectionne le texte et copie-le"); }
+  try { await navigator.clipboard.writeText(sauvegarde()); toast("Sauvegarde copiée : garde-la dans une note"); }
+  catch { const t = $("#backup"); t.hidden = false; t.value = sauvegarde(); t.select(); toast("Copie impossible ici : sélectionne le texte et copie-le"); }
 });
 $("#importBtn").addEventListener("click", () => {
   const t = $("#backup");
   if (t.hidden) { t.hidden = false; t.value = ""; t.focus(); return toast("Colle ta sauvegarde puis clique à nouveau sur Restaurer"); }
-  try { const e = JSON.parse(t.value); if (!e.jeux) throw 0; for (const j of Object.values(e.jeux)) j.maj = Date.now(); e.reglages = { ...(e.reglages || {}), maj: Date.now() }; S.etat = e; sauver(); t.hidden = true; rendre(); toast("Sauvegarde restaurée"); }
-  catch { toast("Ce texte n'est pas une sauvegarde valide"); }
+  try {
+    const e = JSON.parse(t.value);
+    if (!e.jeux) throw 0;
+    for (const j of Object.values(e.jeux)) j.maj = Date.now();
+    S.etat.jeux = { ...S.etat.jeux, ...e.jeux };   // complète l'état : un jeu absent de la sauvegarde n'est pas effacé
+    if (e.reglages) S.etat.reglages = { ...e.reglages, maj: Date.now() };
+    sauver();
+    if (Array.isArray(e.base) && e.base.length && !lireBase()) { ecrireBase(e.base); return location.reload(); }
+    t.hidden = true; rendre(); toast("Sauvegarde restaurée");
+  } catch { toast("Ce texte n'est pas une sauvegarde valide"); }
 });
 
 init();

@@ -39,3 +39,8 @@ Appli perso de suggestions de jeux pour Gaylor (et peut-être quelques proches).
 - Jeux adultes **visibles par défaut** (filtres « masqués » / « seulement eux »). Coop : pas que le lundi.
 - Même origine que Sillons (`stroopies.github.io`) : clés localStorage préfixées `pioche.`.
 - Interface et textes en **français**.
+- **Notes de Gaylor = privées** : `localStorage pioche.base` + Firestore `utilisateurs/{uid}/pioche/base`, jamais dans ce dépôt public (ni ses listes de films, séries, animés, webtoons). `data/played*.json` sont à retirer, historique compris, dès qu'il confirme que ses notes sont dans son compte.
+
+## Dig (décidé le 22/12/2026 : Pioche s'étend aux autres médias, un à la fois, séries d'abord)
+- Accueil = nouveautés bien notées. Suivi par saison ou chapitre, jamais par épisode. Pas de score de goûts hors jeux avant un test réussi. « jpp » dans le sheet = abandonné.
+- Sources, dans leurs conditions d'usage personnel : fichiers officiels IMDb (`datasets.imdbws.com`), TVmaze (dates), API officielle MyAnimeList, TMDB en complément. Leurs données restent dans un espace privé, jamais publiées ici. Pas de scraping, pas d'AniList. Chapitres de webtoon saisis à la main.

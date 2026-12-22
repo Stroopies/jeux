@@ -100,3 +100,4 @@ header{position:relative}
 .cmp summary{color:var(--gem);cursor:pointer;font-size:.85rem;padding:.4rem 0}
 @media (min-width:701px) and (max-width:950px){.card{grid-template-columns:200px minmax(0,1fr) auto}}
 #addProches .chip{border-color:var(--line);white-space:normal;text-align:left}#addProches .chip.on{border-color:var(--acc);color:var(--acc)}#addProches:empty{display:none}
+#etatNotes.ok{color:var(--gem)}

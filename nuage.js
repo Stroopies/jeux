@@ -85,6 +85,7 @@ function demarrer(u) {
   try { localStorage.setItem("pioche.nuage", "1"); } catch {}
   NU.user = { uid: u.uid, nom: u.displayName || u.email || "" }; NU.etat = "synchro"; signal();
   const { db, fs } = fb;
+  synchroBase(u).catch(e => console.warn("Notes importées non synchronisées", e));
   ref = fs.doc(db, "utilisateurs", u.uid, "pioche", "etat");
   stop = fs.onSnapshot(ref, snap => {
     if (snap.metadata.hasPendingWrites) return;
@@ -96,6 +97,18 @@ function demarrer(u) {
     NU.etat = "ok"; NU.err = ""; signal();
     if (canon(fus) !== dernierDistant) envoyer(0);   // ce téléphone avait des changements que le nuage n'a pas
   }, e => { NU.etat = "erreur"; NU.err = message(e); signal(); });
+}
+
+// Notes importées du sheet : un document à part, écrit une seule fois, relu pour confirmer
+async function synchroBase(u) {
+  const { db, fs } = fb, doc = fs.doc(db, "utilisateurs", u.uid, "pioche", "base");
+  const lire = async () => { const s = await fs.getDocFromServer(doc); return s.exists() && Array.isArray(s.data().notes) && s.data().notes.length ? s.data().notes : null; };
+  const locale = hooks.lireBase();
+  let enLigne = await lire();
+  if (!enLigne && locale) { await fs.setDoc(doc, { notes: locale, maj: Date.now() }); enLigne = await lire(); }
+  if (!enLigne) return;
+  if (!locale) return hooks.baseRecue(enLigne);
+  hooks.baseEnLigne();
 }
 
 function arreter() { stop?.(); stop = null; ref = null; }
