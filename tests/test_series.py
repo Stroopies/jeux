@@ -33,7 +33,7 @@ def test_score():
 def test_anime():
     dessin = {"genres": ["Animation", "Action"]}
     assert s.est_anime(dessin, {"langue": "Japanese"})
-    assert not s.est_anime(dessin, {"langue": "English"}) and not s.est_anime(dessin, None) and not s.est_anime({"genres": ["Drama"]}, {"langue": "Japanese"})
+    assert not s.est_anime(dessin, {"langue": "English"}) and s.est_anime(dessin, None) and not s.est_anime({"genres": ["Drama"]}, {"langue": "Japanese"})
 
 
 def test_popularite():

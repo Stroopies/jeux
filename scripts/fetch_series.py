@@ -164,7 +164,8 @@ def score(note, votes):
 
 
 def est_anime(s, f):
-    return "Animation" in s["genres"] and (f or {}).get("langue") in LANGUES_ANIME
+    # dessin animé inconnu de TVmaze : presque toujours un animé (les séries occidentales connues y sont)
+    return "Animation" in s["genres"] and ((f or {}).get("langue") in LANGUES_ANIME or not (f or {}).get("langue"))
 
 
 def popularite(votes, releves, aujourdhui, poids):
