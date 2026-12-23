@@ -17,6 +17,7 @@
   const FORCE = 2, BRUIT_NOTE = 1, BRUIT_ENVIE = 2, LIBRE = 25;   // variances ; LIBRE : niveau propre à chaque origine du test
   const AMPLEUR = 1.2, ECART_PUBLIC = 0.4;                        // étalement des goûts et des avis du public, en points
   const PENTE_PART = 1.5, MOITIE = 0.35;                          // part des goûts = 50 % quand le plus proche ressemble à 35 %
+  const ECART_ADULTE = 0.2;                                       // 18+ : l'avis du public ne dit rien de ses envies (mesuré sur 118 réponses)
   const TOLERANCE = 0.5, DECLIN = 0.5;                                // écart de note publique sans effet, puis vitesse à laquelle l'influence s'efface
   const RANG_BAS = 0.02, PENTE_BAS = 0.1;                         // sous les 2 % les plus mal notés : 0,1 point par point SteamDB ou Metacritic
   const MOYENNE_DEPART = 7, INCONNU = 0.4;
@@ -68,7 +69,7 @@
   }
 
   // Ce que ses notes et ses envies apprennent. notes, envies : [{id, title, tags, note, steamdb…}] ; docs : tags du catalogue
-  function apprendre(notes, envies, docs, { egal = false, min = 1 } = {}) {
+  function apprendre(notes, envies, docs, { egal = false, min = 1, ecart = ECART_PUBLIC } = {}) {
     const ok = l => l.filter(p => typeof p.note === "number" && normTags(p.tags).length), N = ok(notes), E = ok(envies), tous = [...N, ...E], n = tous.length;
     const idf = idfOf([...N.map(p => normTags(p.tags)), ...docs.map(normTags).filter(t => t.length)], min);
     const base = (N.reduce((s, p) => s + p.note, 0) + 5 * MOYENNE_DEPART) / (N.length + 5);
@@ -85,7 +86,7 @@
     for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) alpha[i] += inv[i * n + j] * reste[j];
     const index = new Map(); V.forEach((v, i) => { for (const [t, x] of v) (index.get(t) || index.set(t, []).get(t)).push([i, x]); });
     const place = new Map(); tous.forEach((p, i) => { if (p.id != null) (place.get(p.id) || place.set(p.id, []).get(p.id)).push(i); });
-    return { tous, nNotes: N.length, egal, idf, base, V, pente, inv, alpha, index, place };
+    return { tous, nNotes: N.length, egal, ecart, idf, base, V, pente, inv, alpha, index, place };
   }
 
   // Apports de chaque jeu connu à la prévision d'un jeu. Sa propre note ou réponse, s'il en a une, est retirée du calcul.
@@ -113,7 +114,7 @@
   // Règle de Gaylor : plus le plus proche ressemble, plus ses goûts comptent ; le public (null = inconnu) fait le reste
   function melanger(m, a, public_) {
     const c = Math.pow(a.connu, PENTE_PART), part = c / (c + Math.pow(MOITIE, PENTE_PART));
-    const malus = public_ == null ? 0 : Math.min(0, public_ - plancher(m.base));   // nettement mauvais pour le public : ses goûts partent de plus bas
+    const malus = public_ == null ? 0 : Math.min(0, public_ - plancher(m));   // nettement mauvais pour le public : ses goûts partent de plus bas
     const gouts = Math.max(1, Math.min(10, m.base + malus + a.jeux + a.test));
     return { a, part, gouts, malus, public: public_, prevu: part * gouts + (1 - part) * (public_ ?? m.base) };
   }
@@ -122,7 +123,7 @@
     const bonus = a.jeux + a.test, p = a.plus[0];
     return p && bonus >= 0.3 && p.apport > 0.7 * bonus ? p : null;
   }
-  const plancher = base => base + ECART_PUBLIC * quantileNormal(RANG_BAS);
+  const plancher = m => m.base + m.ecart * quantileNormal(RANG_BAS);
   // Étiquettes partagées avec un élément noté, de la plus importante à la moins importante
   function communs(g, i, m) { const v = vec(normTags(g.tags), m.idf, m.egal), b = m.V[i]; return [...v].filter(([t]) => b.has(t)).map(([t, y]) => [t, y * b.get(t)]).sort((x, y) => y[1] - x[1]).filter(x => x[1] >= 0.01).map(x => x[0]); }
 
@@ -159,11 +160,11 @@
 
   // ---------- calcul complet ----------
   // candidats : [{id, title, tags, steamdb, steamdbN, metacritic?}] ; notes : jeux notés
-  function classer(candidats, notes, envies = []) {
+  function classer(candidats, notes, envies = [], { ecart = ECART_PUBLIC } = {}) {
     const groupes = {};
     for (const g of candidats) { const t = tranche(g); if (t) (groupes[t] = groupes[t] || []).push(noteQualite(g)); }
     const rangQ = Object.fromEntries(Object.entries(groupes).map(([t, v]) => [t, centiles(v)]));
-    const m = apprendre(notes, envies, candidats.map(g => g.tags));
+    const m = apprendre(notes, envies, candidats.map(g => g.tags), { ecart });
     // Avis du public sur son échelle : un jeu au milieu du catalogue vaut sa moyenne
     const valeurs = { steam: Object.entries(groupes).flatMap(([t, v]) => (t === "console" ? [] : v)), console: groupes.console || [] };
     const rangP = { steam: centiles(valeurs.steam), console: centiles(valeurs.console) };
@@ -171,7 +172,7 @@
     const avis = g => {
       const t = tranche(g); if (!t) return null;
       const k = t === "console" ? t : "steam", v = noteQualite(g), c = valeurs[k].length ? rangP[k](v) : 0.5;
-      return Math.max(1, m.base + ECART_PUBLIC * quantileNormal(Math.max(RANG_BAS, Math.min(1 - RANG_BAS, c))) - PENTE_BAS * Math.max(0, bas[k] - v || 0));
+      return Math.max(1, m.base + m.ecart * quantileNormal(Math.max(RANG_BAS, Math.min(1 - RANG_BAS, c))) - PENTE_BAS * Math.max(0, bas[k] - v || 0));
     };
     m.publics = m.tous.map(x => avis(x) ?? m.base);   // Minecraft, League of Legends… sans note : supposés moyens, sinon leurs copies ratées resteraient en haut
     const prevoir = g => { const p = avis(g); return melanger(m, apports(g, m, p), p); };
@@ -284,7 +285,7 @@
     return [...out.values()].map(o => ({ tag: o.tag, jeux: o.jeux, envies: o.envies, gout: o.somme / (o.poids + 4), moyenne: o.jeux.length ? moy(o.jeux) : null }));
   }
 
-  const api = { apprendre, apports, melanger, pilier, communs, ECART_PUBLIC, goutsParTag, intrus, tirerTest, tirerHaut, normTags, steamdbRating, sansEdition, fusionnerEditions, tranche, notoriete, classer, ordonner, centiles,
+  const api = { apprendre, apports, melanger, pilier, communs, ECART_PUBLIC, ECART_ADULTE, goutsParTag, intrus, tirerTest, tirerHaut, normTags, steamdbRating, sansEdition, fusionnerEditions, tranche, notoriete, classer, ordonner, centiles,
                 TRANCHES, PLANCHER_AVIS, INCONNU };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.Scoring = api;

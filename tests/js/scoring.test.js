@@ -158,3 +158,10 @@ test("pilier et suite du test : haut de liste, varié, mélangé", () => {
   const l = S.tirerHaut(res, 30);
   assert.ok(new Set(l).size === 30 && l.filter(i => i < 20).length >= 3 && l.filter(i => i < 41).length >= 24);
 });
+
+test("18+ : le public départage à peine, mais un jeu vraiment mauvais descend quand même", () => {
+  const fond = [...Array(100)].map((_, i) => jeu("f" + i, ["f" + (i % 9)], 78 + i * 0.19, 500)), n = [...Array(10)].map((_, i) => ({ id: "k" + i, title: "k" + i, tags: ["k" + i], note: 7, steamdb: 86, steamdbN: 500 }));
+  const l = [...fond, jeu("top", ["z"], 97, 500), jeu("bof", ["z"], 80, 500), jeu("nul", ["z"], 40, 500)];
+  const p = o => Object.fromEntries(S.classer(l, n, [], o).map(x => [x.g.title, x.prevu])), a = p({ ecart: S.ECART_ADULTE }), b = p();
+  assert.ok(a.top - a.bof < 0.8 && b.top - b.bof > 1 && a.nul < a.bof - 2);
+});

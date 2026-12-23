@@ -267,7 +267,7 @@ function calculer() {
   S.res = ["jeux", "adultes"].flatMap(m => {
     const n = notes.filter(x => mondeId(x.id) === m).map(avecQualite);
     S.nbNotes[m] = n.length;
-    const c = Scoring.classer(pool.filter(g => mondeDe(g) === m), n, envies.filter(e => mondeId(e.id) === m).map(avecQualite));
+    const c = Scoring.classer(pool.filter(g => mondeDe(g) === m), n, envies.filter(e => mondeId(e.id) === m).map(avecQualite), m === "adultes" ? { ecart: Scoring.ECART_ADULTE } : undefined);
     S.estimer[m] = c.estimer; S.communs[m] = c.communs;
     return c;
   });
