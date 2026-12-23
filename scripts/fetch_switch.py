@@ -7,6 +7,7 @@ genres, catégories, résumé ; CC BY-SA ; pochette affichée depuis Wikimedia, 
 Les étiquettes imitent celles de Steam, pour que le score de goûts compare tout avec les mêmes mots (fonction etiquettes).
 """
 import datetime as dt
+import hashlib
 import json
 import re
 import sys
@@ -288,7 +289,7 @@ def fiche(j):
 def main():
     f = DATA / "console_games.json"
     ancien = json.loads(f.read_text(encoding="utf-8")) if f.exists() else {}
-    code = Path(__file__).stat().st_size   # le code a changé : on refait sans attendre
+    code = hashlib.sha1(Path(__file__).read_bytes()).hexdigest()[:12]   # empreinte, pas la taille : deux versions peuvent avoir la même. le code a changé : on refait sans attendre
     if ancien.get("code") == code and (dt.date.today() - dt.date.fromisoformat(ancien["jour"])).days < 3 and "--forcer" not in sys.argv:
         print("Jeux Switch : liste récente, rien à faire")
         return 0
