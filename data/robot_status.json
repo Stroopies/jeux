@@ -1,15 +1,15 @@
 {
- "started": "2026-12-23T13:44Z",
- "finished": "2026-12-23T14:01Z",
+ "started": "2026-12-23T14:25Z",
+ "finished": "2026-12-23T14:42Z",
  "ok": true,
  "dry_run": false,
  "search_pages": 112,
- "recent_releases": 11182,
+ "recent_releases": 11188,
  "candidates": 684,
  "new_games_added": 0,
- "new_games_updated": 110,
- "estimated_only": 554,
- "reviews_ok": 130,
+ "new_games_updated": 109,
+ "estimated_only": 555,
+ "reviews_ok": 129,
  "reviews_failed": 0,
  "sheet_linked": 337,
  "sheet_not_found": 0,
@@ -25,7 +25,7 @@
    "echecs": 0
   },
   "reviews": {
-   "ok": 130,
+   "ok": 129,
    "echecs": 0
   },
   "steamspy": {
