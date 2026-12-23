@@ -106,7 +106,7 @@ def champ(t, nom):
 
 def note_critique(t):
     """Note Metacritic sur 100 citée par l'article, celle de la Switch si plusieurs consoles."""
-    for nom in ("NS_MC", "NS2_MC", "MC", r"\w+_MC"):   # l'article donne une note par console, ou une seule ligne pour toutes
+    for nom in ("MC_NS", "MC_NS2", "MC", r"MC_\w+"):   # l'article donne une note par console, ou une seule ligne pour toutes
         v = re.sub(r"\{\{\s*abbr\s*\|([^|}]*)\|[^}]*\}\}", r"\1", champ(t, nom), flags=re.I)
         m = (re.search(r"(?:\bNS2?\b|Switch(?: 2)?)[^0-9\n]{0,25}(\d{2,3})\s*/\s*100", v) or re.search(r"(\d{2,3})\s*/\s*100", v)
              or re.match(r"(\d{2})\s*%?\s*$", v))

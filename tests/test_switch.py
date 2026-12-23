@@ -29,7 +29,15 @@ def test_note_switch():
 
 
 def test_note_par_console_et_references():
-    t = f.sans_refs('A<ref name="a/b" /> reste\n{{Video game reviews\n|WIIU_MC = 88/100<ref name=x/>\n|NS_MC = 92/100<ref>y</ref>\n}}')
+    # Extrait réel de l'article Mario Kart 8 (23/12/2026)
+    t = f.sans_refs("""A<ref name="a/b" /> reste
+{{Video game reviews
+| NS = true
+| VB_NS = 90/100<ref name=VB/>
+<!-- Aggregators -->| MC_WIIU = 88/100<ref name="metacritic" />{{efn|Score based on 82 reviews<ref name="metacritic" />|name=MCWIIU}}
+| MC_NS = 92/100<ref name="MCNS" />{{Efn|Score based on 95 reviews<ref name="MCNS" />|name=MCScore}}
+| OC_WIIU = 88% recommend<ref>{{cite web|url=https://x}}</ref>
+}}""")
     assert "reste" in t and f.note_critique(t) == 92
     assert f.note_critique("{{Video game reviews\n| MC = 79\n}}") == 79 and f.note_critique("{{Video game reviews\n| MC = wikidata\n}}") is None
 
