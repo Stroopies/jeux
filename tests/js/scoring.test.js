@@ -102,6 +102,6 @@ test("peu de jeux aimés : la qualité remplace les goûts, puis les goûts pren
   const c = Array.from({ length: 30 }, (_, i) => ({ id: "c" + i, title: "c" + i, tags: ["t" + (i % 5)], steamdb: 70 + i, steamdbN: 500 }));
   const vide = S.classer(c, []);
   assert.ok(vide.every(x => x.score === x.qualite && x.partGouts === 0));
-  const huit = S.classer(c, Array.from({ length: 8 }, (_, i) => ({ id: "n" + i, title: "n" + i, tags: ["t1"], note: 9 })));
-  assert.equal(huit[0].partGouts, 0.75);
+  const trois = S.classer(c, Array.from({ length: 3 }, (_, i) => ({ id: "n" + i, title: "n" + i, tags: ["t1"], note: 9 })));
+  assert.equal(trois[0].partGouts, 0.75);
 });

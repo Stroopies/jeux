@@ -138,8 +138,9 @@
       const r = ressemblance(g.tags, prof, g.id), t = tranche(g);
       return { g, r, envie: effetEnvies(g.tags, w, prof.idf), qualite: t ? rangQ[t](noteQualite(g)) : null };
     });
-    // Avec très peu de jeux aimés (les 18+ au début), les goûts ne veulent encore rien dire : la qualité prend leur place
-    const confiance = Math.min(1, (notes.filter(n => n.note >= NOTE_AIME).length + envies.length / 4) / 8), partGouts = (1 - PART_QUALITE) * confiance;
+    // Sans aucun jeu aimé, les goûts ne veulent rien dire : la qualité prend leur place. Plein poids dès 3 jeux aimés
+    // (à 8, les 18+ restaient triés par qualité : corrélation 0,94 avec elle pour 3 notes)
+    const confiance = Math.min(1, (notes.filter(n => n.note >= NOTE_AIME).length + envies.length / 10) / 3), partGouts = (1 - PART_QUALITE) * confiance;
     const rangA = centiles(res.map(x => x.r.valeur));
     const brut = x => rangA(x.r.valeur) + PART_ENVIES * x.envie.effet, rangG = centiles(res.map(brut));
     for (const x of res) {
