@@ -1,4 +1,4 @@
-// Tests hors ligne du score v2 : node --test tests/js
+// Tests hors ligne du score v4 : node --test tests/js
 const test = require("node:test"), assert = require("node:assert");
 const S = require("../../scoring.js");
 
@@ -34,8 +34,9 @@ test("la ressemblance favorise les jeux proches des jeux aimés et cite un voisi
   const c = [jeu("JRPG", ["jrpg", "open world", "anime"], 90, 5000), jeu("Foot", ["sports", "football"], 90, 5000)];
   const res = S.classer(c, notes);
   const jrpg = res.find(x => x.g.title === "JRPG"), foot = res.find(x => x.g.title === "Foot");
-  assert.ok(jrpg.gouts > foot.gouts);
-  assert.equal(jrpg.r.voisins[0].title, "Xenoblade 2");
+  assert.ok(jrpg.prevu > foot.prevu);
+  assert.equal(jrpg.a.plus[0].title, "Xenoblade 2");
+  assert.ok(foot.a.moins[0].title === "FIFA" && foot.prevu < foot.base);   // une note basse fait baisser
 });
 
 test("au plus 3 jeux d'un même genre dans les 20 premiers", () => {
@@ -48,7 +49,7 @@ test("au plus 3 jeux d'un même genre dans les 20 premiers", () => {
 test("un jeu noté en pause n'est pas comparé à lui-même", () => {
   const g = jeu("Hades", ["roguelike", "action"], 95, 50000);
   const [x] = S.classer([g], [...notes, { id: g.id, title: "Hades", tags: g.tags, note: 9 }]);
-  assert.ok(x.r.voisins.every(v => v.title !== "Hades"));
+  assert.ok([...x.a.plus, ...x.a.moins].every(v => v.title !== "Hades"));
 });
 
 test("un remaster et l'original ne font qu'une fiche, avec la meilleure note", () => {
@@ -69,25 +70,24 @@ test("les mentions d'édition sont retirées du titre", () => {
   assert.equal(S.sansEdition("The Last Edition"), "the");
 });
 test("test d'envie : tirage équilibré, sans doublon ni jeu sans note", () => {
-  const mk = (p, k, o) => Array.from({ length: k }, (_, i) => ({ g: { id: p + i }, score: 0.5, verdict: "À considérer", qualite: 0.5, gouts: 0.5, ...o }));
-  const res = [...mk("a", 50, { verdict: "Pour toi" }), ...mk("b", 50, { qualite: 0.9, gouts: 0.3 }), ...mk("c", 200, {}), ...mk("d", 9, { score: null })];
+  const mk = (p, k, o) => Array.from({ length: k }, (_, i) => ({ g: { id: p + i }, score: 0.5, verdict: "À considérer", inconnu: false, ...o }));
+  const res = [...mk("a", 50, { verdict: "Pour toi" }), ...mk("b", 50, { inconnu: true }), ...mk("c", 200, {}), ...mk("d", 9, { score: null })];
   const l = S.tirerTest(res, 30), nb = p => l.filter(i => i[0] === p).length;
   assert.deepEqual([nb("a"), nb("b"), nb("c"), new Set(l).size], [10, 10, 10, 30]);
   assert.equal(S.tirerTest(res.slice(0, 5), 30).length, 5);
 });
-test("genre peu exploré : un seul voisin très proche et noté 10 suffit à bien classer", () => {
-  const n = [{ id: "a", title: "Seul", tags: ["marche", "espace"], note: 10 }, ...["x", "y", "z"].map(i => ({ id: i, title: i, tags: ["idle", "clic"], note: 8 }))];
-  const v = tags => S.ressemblance(tags, S.profil(n, [["marche"], ["idle"]])).valeur;
-  assert.ok(v(["marche", "espace"]) > 0.7 && v(["marche", "espace"]) < 1.2 * v(["idle", "clic"]));
+test("genre inconnu : prévision neutre, ni punie ni favorisée", () => {
+  const n = [...Array(12)].map((_, i) => ({ id: "n" + i, title: "n" + i, tags: ["idle", "clic"], note: i % 2 ? 9 : 5 })).concat([{ id: "m", title: "m", tags: ["foot"], note: 2 }, { id: "b", title: "b", tags: ["rythme"], note: 10 }]);
+  const c = ["voile", "foot", "rythme"].map(x => jeu(x, [x], 85, 500)), R = Object.fromEntries(S.classer(c, n).map(x => [x.g.title, x]));
+  assert.ok(Math.abs(R.voile.prevu - R.voile.base) < 0.05 && R.voile.inconnu && !R.foot.inconnu);
+  assert.ok(R.rythme.prevu > R.voile.prevu && R.voile.prevu > R.foot.prevu);
 });
-test("test d'envie : ses réponses déplacent les goûts, sans figer le score des jeux notés", () => {
-  const cand = Array.from({ length: 60 }, (_, i) => ({ id: "c" + i, title: "c" + i, tags: [i % 2 ? "cute" : "gore", "t" + (i % 7)], steamdb: 80 + i / 10, steamdbN: 500 }));
+test("test d'envie : ses réponses déplacent la prévision, et celle d'un jeu testé ignore sa propre réponse", () => {
+  const cand = Array.from({ length: 60 }, (_, i) => ({ id: "c" + i, title: "c" + i, tags: [i % 2 ? "cute" : "gore", "t" + (i % 7)], steamdb: 85, steamdbN: 500 }));
   const env = cand.slice(0, 30).map((g, i) => ({ id: g.id, tags: g.tags, note: i % 2 ? 9 : 2, origine: "recent" })); env[0].note = 10;
-  const res = S.classer(cand, notes, env), moy = p => { const l = res.slice(30).filter(x => x.g.tags[0] === p); return l.reduce((s, x) => s + x.gouts, 0) / l.length; };
-  assert.ok(moy("cute") > moy("gore") + 0.2);
-  assert.ok(res[0].gouts < 0.6 && res.every(x => x.gouts >= 0 && x.gouts <= 1));
-  assert.ok(res[31].envie.plus.includes("cute"));
-  assert.equal(S.apprendreEnvies(env.slice(0, 5), new Map()), null);
+  const res = S.classer(cand, [], env);
+  assert.ok(res[31].prevu > res[30].prevu + 0.5);
+  assert.ok(res[0].prevu < res[1].prevu);   // noté 10 au test, mais prévu comme les autres « gore »
 });
 test("catalogue : démos, VR et titres non traduits écartés", () => {
   for (const [t, g] of [["Tukoni: Prologue", []], ["Homicipher: Demo", []], ["Moss II VR", []], ["Job Simulator", ["vr", "funny"]], ["月影魅像-解放之羽-", []]]) assert.ok(S.intrus(t, g), t);
@@ -98,12 +98,9 @@ test("jeux adultes peu connus : notés dès 20 avis, comparés entre eux", () =>
   assert.equal(S.tranche({ steamdb: 80, steamdbN: 25 }), null);
   assert.equal(S.tranche({ adulte: 1, steamdb: 80, steamdbN: 5000 }), "moyen");
 });
-test("peu de jeux aimés : la qualité remplace les goûts, puis les goûts prennent leur place", () => {
-  const c = Array.from({ length: 30 }, (_, i) => ({ id: "c" + i, title: "c" + i, tags: ["t" + (i % 5)], steamdb: 70 + i, steamdbN: 500 }));
-  const vide = S.classer(c, []);
-  assert.ok(vide.every(x => x.score === x.qualite && x.partGouts === 0));
-  const trois = S.classer(c, Array.from({ length: 3 }, (_, i) => ({ id: "n" + i, title: "n" + i, tags: ["t1"], note: 9 })));
-  assert.equal(trois[0].partGouts, 0.75);
+test("aucune note : la prévision suit la qualité, bornée à ± 0,3", () => {
+  const vide = S.classer([jeu("a", ["x"], 60, 500), jeu("b", ["y"], 85, 500), jeu("c", ["z"], 97, 500)], []);
+  assert.deepEqual(vide.map(x => Math.round(x.prevu * 100) / 100), [6.7, 7, 7.3]);
 });
 test("goûts par tag : écart à la moyenne, un seul jeu ne fait pas un goût", () => {
   const n = [...Array(6)].map((_, i) => ({ title: "a" + i, note: 9, tags: ["bien", "tous"] })).concat([...Array(6)].map((_, i) => ({ title: "b" + i, note: 5, tags: ["bof", "tous"] })), [{ title: "c", note: 9, tags: ["rare"] }]);
@@ -111,18 +108,20 @@ test("goûts par tag : écart à la moyenne, un seul jeu ne fait pas un goût", 
   assert.ok(g.bien.gout > 1 && g.bof.gout < -1 && Math.abs(g.tous.gout) < 0.2 && g.rare.gout < 0.5);
   assert.equal(g.bien.jeux.length, 6); assert.equal(g.bien.moyenne, 9); assert.equal(g.bien.envies.length, 1);
 });
-test("score estimé d'un jeu noté : sa propre note ne compte pas", () => {
-  const c = Array.from({ length: 40 }, (_, i) => ({ id: "c" + i, title: "c" + i, tags: ["t" + (i % 8), "u" + (i % 3)], steamdb: 70 + i / 2, steamdbN: 500 }));
-  const n = [["a", "t1"], ["b", "t1"], ["d", "t2"], ["seul", "unique"]].map(([id, t]) => ({ id, title: id, tags: [t], note: 9 }));
-  const e = S.classer(c, n).estimer, x = id => e({ ...n.find(y => y.id === id), steamdb: 80, steamdbN: 500 });
-  assert.ok(x("a").gouts > 0.8 && x("a").voisin.title === "b");      // un autre jeu proche est aimé
-  assert.ok(x("seul").gouts < 0.6 && x("seul").voisin === null);     // rien d'autre ne lui ressemble
-  assert.ok(e({ id: "a", tags: ["t1"] }).partiel);
+test("note prévue d'un jeu déjà noté : identique à celle sans sa note, et somme des apports exacte", () => {
+  const c = Array.from({ length: 40 }, (_, i) => jeu("c" + i, ["t" + (i % 8), "u" + (i % 3)], 85, 500));
+  const n = [["a", "t1", 10], ["b", "t1", 9], ["d", "t2", 5], ["e", "u1", 6]].map(([id, x, note]) => ({ id, title: id, tags: [x], note }));
+  const g = { id: "a", tags: ["t1"], steamdb: 85, steamdbN: 500 }, avec = S.classer(c, n).estimer(g).prevu, sans = S.classer(c, n.slice(1)).estimer({ ...g, id: "z" }).prevu;
+  assert.ok(Math.abs(avec - sans) < 0.35 && avec > 7);
+  for (const x of S.classer(c, n)) assert.ok(Math.abs(x.base + x.q + x.a.jeux + x.a.test - x.prevu) < 1e-9);
+  assert.ok(S.classer(c, n).estimer({ id: "a", tags: ["t1"] }).partiel);
 });
-test("explication des goûts : tags communs, tags qui éloignent, repères", () => {
-  const c = Array.from({ length: 40 }, (_, i) => ({ id: "c" + i, title: "c" + i, tags: ["t" + (i % 8), "u" + (i % 5)], steamdb: 80, steamdbN: 500 }));
-  const R = S.classer(c, [{ id: "a", title: "a", tags: ["t1", "u3"], note: 9 }]), e = R.expliquer(R.find(x => x.g.tags[0] === "t1" && x.g.tags[1] !== "u3"));
-  assert.deepEqual(e.voisins[0].communs, ["t1"]);
-  assert.equal(e.ecarts.length, 1); assert.ok(e.ecarts[0].startsWith("u"));
-  assert.ok(e.haut >= e.mediane);
+test("tags partagés avec un jeu noté", () => {
+  const R = S.classer([jeu("c", ["t1", "u2"], 85, 500), jeu("d", ["t2"], 85, 500)], [{ id: "a", title: "a", tags: ["t1", "u3"], note: 9 }]);
+  assert.deepEqual(R.communs(R[0].g, R[0].a.plus[0].i), ["t1"]);
+});
+
+test("au plus 2 jeux inspirés du même jeu noté dans les 20 premiers", () => {
+  const l = Array.from({ length: 30 }, (_, i) => ({ score: 1 - i / 100, a: { plus: [{ i: i < 8 ? 1 : 100 + i, apport: 0.5 }] } }));
+  assert.equal(S.ordonner(l, () => null).slice(0, 20).filter(x => x.a.plus[0].i === 1).length, 2);
 });

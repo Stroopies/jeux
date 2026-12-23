@@ -58,7 +58,7 @@
       <div class="chips" id="platforms"></div>
     </div>
     <div class="filters">
-      <label>Trier par <select id="fTri"><option value="">Score pour toi</option><option value="note">Note Steam</option><option value="date">Plus récents</option></select></label>
+      <label>Trier par <select id="fTri"><option value="">Note prévue</option><option value="inconnu">Terrain inconnu</option><option value="note">Note Steam</option><option value="date">Plus récents</option></select></label>
       <label>Taille <select id="fTaille"><option value="">Toutes</option><option>Confidentiel</option><option>Connu</option><option>Très connu</option><option>Console</option></select></label>
       <label>Durée <select id="fDuree"><option value="">Toutes</option><option value="court">≤ 10 h</option><option value="moyen">10 à 30 h</option><option value="long">&gt; 30 h</option></select></label>
       <label class="toggle"><input type="checkbox" id="fCoop"> Coop</label>
@@ -85,11 +85,11 @@
     <h2 class="gap">Mes jeux finis <span class="hint" id="finisInfo"></span></h2>
     <div class="toolbar">
       <input id="searchFinis" type="search" placeholder="Filtrer mes jeux…">
-      <label class="triT">Trier par <select id="triFinis"><option value="note">Ta note</option><option value="estime">Score estimé</option><option value="ecart">Plus gros écarts</option></select></label>
+      <label class="triT">Trier par <select id="triFinis"><option value="note">Ta note</option><option value="estime">Note prévue</option><option value="ecart">Plus gros écarts</option></select></label>
       <button id="addGame" class="btn">+ Ajouter un jeu</button>
     </div>
-    <p class="meta">« Estimé » : le score que Dig aurait donné à ce jeu si tu ne l'avais pas noté. « ~ » : sans note publique, d'après tes goûts seulement.</p>
-    <table class="played"><thead><tr><th>Jeu</th><th>Ta note</th><th>Estimé /100</th><th></th></tr></thead><tbody id="finisBody"></tbody></table>
+    <p class="meta">« Prévu » : la note que Dig aurait devinée sans connaître la tienne. Il reste prudent, donc près de ta moyenne. « ~ » : sans avis du public.</p>
+    <table class="played"><thead><tr><th>Jeu</th><th>Ta note</th><th>Prévu</th><th></th></tr></thead><tbody id="finisBody"></tbody></table>
     <p class="meta" id="etatNotes"></p>
     <details class="reglages">
       <summary>Réglages</summary>

@@ -168,3 +168,4 @@ header{position:relative}
 .est{white-space:nowrap}.est span{font-size:.78rem}.est .plus{color:var(--gem)}.est .moins{color:var(--acc)}
 @media (max-width:700px){.est span{display:block}}
 .expl{margin:.5rem 0;padding:.6rem .8rem;border-left:3px solid var(--gem);background:var(--panel2);border-radius:.3rem}.expl p{margin:.35rem 0}.expl ul{margin:.35rem 0;padding-left:1.1rem}.expl li{margin:.3rem 0}.expl .tag{background:var(--panel)}
+.expl .plus{color:var(--gem)}.expl .moins{color:var(--acc)}.verdict.vd{color:var(--gem);border:1px dashed var(--gem)}

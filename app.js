@@ -14,7 +14,7 @@ const idDe = (title, appid) => appid ? "s" + appid : "t:" + norm(title);
 
 const S = {
   jeux: [], parId: new Map(), finisBase: new Map(), alias: new Map(), upcoming: [], status: null, taxo: { genres: {}, adulte: { tags: [], rang_max: 8 } },
-  plat: "Tous", limite: PAS, nouveauxIds: new Set(), monde: "jeux", limiteTags: 30, estimer: {}, expliquer: {}, nbNotes: {}, desc: new Map(), res: [], etat: null,
+  plat: "Tous", limite: PAS, nouveauxIds: new Set(), monde: "jeux", limiteTags: 30, estimer: {}, communs: {}, nbNotes: {}, desc: new Map(), res: [], etat: null,
 };
 
 // ---------- état local (statuts, notes, réglages) ----------
@@ -251,6 +251,9 @@ function enviesActuelles() {
     .map(([id, note]) => { const g = S.parId.get(id); return { id, note, tags: g.tags, origine: g.repere ? "sheet" : g.recent ? "recent" : "ancien" }; });
 }
 
+// Un jeu noté, avec sa note publique si le catalogue la connaît
+const avecQualite = p => { const { steamdb, steamdbN, metacritic, adulte } = S.parId.get(p.id) || {}; return { ...p, steamdb, steamdbN, metacritic, adulte }; };
+
 function calculer() {
   const notes = notesActuelles();
   const finis = new Set(notes.filter(n => n.statut === "fini").map(n => Scoring.sansEdition(n.title)));
@@ -262,34 +265,35 @@ function calculer() {
   S.cleCalcul = cle;
   // Chaque monde a ses notes, ses réponses au test et ses rangs : l'un n'influence jamais l'autre
   S.res = ["jeux", "adultes"].flatMap(m => {
-    const n = notes.filter(x => mondeId(x.id) === m);
+    const n = notes.filter(x => mondeId(x.id) === m).map(avecQualite);
     S.nbNotes[m] = n.length;
-    const c = Scoring.classer(pool.filter(g => mondeDe(g) === m), n, envies.filter(e => mondeId(e.id) === m));
-    S.estimer[m] = c.estimer; S.expliquer[m] = c.expliquer;
+    const c = Scoring.classer(pool.filter(g => mondeDe(g) === m), n, envies.filter(e => mondeId(e.id) === m).map(avecQualite));
+    S.estimer[m] = c.estimer; S.communs[m] = c.communs;
     return c;
   });
   S.parRes = new Map(S.res.map(x => [x.g.id, x]));
 }
 
 // ---------- rendu ----------
-// Le score de goûts en clair : à quoi le jeu ressemble, par quels tags, ce qui l'éloigne, et ce qu'il faudrait pour être haut
-function expliquerGouts(x) {
-  const m = mondeDe(x.g), e = S.expliquer[m] && S.expliquer[m](x); if (!e) return "";
-  const quoi = m === "adultes" ? "des 18+" : "des jeux", tags = l => l.map(t => `<span class="tag">${esc(t)}</span>`).join(" "), G = sur100(x.gouts);
-  if (!e.voisins.length) return `<div class="expl"><b>Pourquoi ${G} en goûts ?</b><p>Aucun de tes jeux notés 8 ou plus ne lui ressemble.</p></div>`;
-  const effet = x.envie.plus.length || x.envie.moins.length ? `<p>Ton test ajuste ce résultat : ${[x.envie.plus.length ? `monte grâce à ${tags(x.envie.plus)}` : "", x.envie.moins.length ? `baisse à cause de ${tags(x.envie.moins)}` : ""].filter(Boolean).join(", ")}</p>` : "";
-  return `<div class="expl"><b>Pourquoi ${G} en goûts ?</b>
-    <p>Il ressemble à <b>${sur100(e.valeur)} %</b> à tes jeux notés 8 ou plus. Au milieu du classement ${quoi}, c'est ${sur100(e.mediane)} % ; pour être dans les 10 % les plus proches, il faut ${sur100(e.haut)} %. ${G} veut dire : te correspond mieux que ${G} % ${quoi}.</p>
-    <ul>${e.voisins.map(v => `<li>${esc(v.title)} <b>${fmt(v.note)}</b> · proche à ${sur100(v.s)} %${v.communs.length ? ` par ${tags(v.communs)}` : ""}</li>`).join("")}</ul>
-    ${e.ecarts.length ? `<p>Ce qui l'éloigne, absent de ces jeux : ${tags(e.ecarts)}</p>` : ""}${effet}</div>`;
+// La note prévue en clair : une addition, dont chaque terme est montré
+const signe2 = v => (v >= 0 ? "+" : "−") + fmt(Math.abs(v), 2);
+function expliquer(x) {
+  const m = mondeDe(x.g), tags = l => l.map(t => `<span class="tag">${esc(t)}</span>`).join(" "), { a } = x;
+  const ligne = v => `<li><b class="${v.apport >= 0 ? "plus" : "moins"}">${signe2(v.apport)}</b> ${esc(v.title)} (noté ${fmt(v.note)}) ${tags(S.communs[m](x.g, v.i))}</li>`;
+  const cites = [...a.plus, ...a.moins].filter(v => Math.abs(v.apport) >= 0.02), autres = a.jeux - cites.reduce((s, v) => s + v.apport, 0);
+  return `<div class="expl"><b>Pourquoi ${fmt(x.prevu, 1)} ?</b>
+    <p>${fmt(x.base, 2)} (ta moyenne) ${signe2(x.q)} (avis du public) ${signe2(a.jeux)} (tes jeux proches)${Math.abs(a.test) >= 0.005 ? ` ${signe2(a.test)} (ton test d'envie)` : ""} = <b>${fmt(x.prevu, 2)}</b></p>
+    ${x.inconnu ? `<p>Terrain inconnu : aucun jeu que tu as noté ne lui ressemble vraiment. Dig ne sait pas, donc il reste près de ta moyenne. Ce n'est ni un bon ni un mauvais signe.</p>` : ""}
+    ${cites.length ? `<ul>${cites.map(ligne).join("")}${Math.abs(autres) >= 0.02 ? `<li><b class="${autres >= 0 ? "plus" : "moins"}">${signe2(autres)}</b> tous tes autres jeux</li>` : ""}</ul>` : ""}</div>`;
 }
 const resume = g => S.desc.get(g.appid) || g.resume || "";
 const sur100 = v => Math.round(v * 100);
 function pourquoi(x) {
-  const v = x.r.voisins[0], c = x.r.contre;
-  if (v && x.gouts >= 0.3)
-    return `Comme ${esc(v.title)} (${fmt(v.note)})` + (c ? ` <span class="muted">· mais aussi ${esc(c.title)} (${fmt(c.note)})</span>` : "");
-  return `Hors de tes sentiers <span class="muted">· ${x.qualite != null ? "top " + Math.max(1, Math.round((1 - x.qualite) * 100)) + " % des jeux de sa taille" : "pas encore de note"}</span>`;
+  const p = x.a.plus[0], c = x.a.moins[0], gros = v => v && Math.abs(v.apport) >= 0.08;
+  if (x.inconnu) return `Terrain inconnu <span class="muted">· ${x.qualite != null ? "top " + Math.max(1, Math.round((1 - x.qualite) * 100)) + " % des jeux de sa taille" : "pas encore de note"}</span>`;
+  if (gros(p)) return `Comme ${esc(p.title)} (${fmt(p.note)})${gros(c) ? ` <span class="muted">· mais aussi ${esc(c.title)} (${fmt(c.note)})</span>` : ""}`;
+  if (gros(c)) return `<span class="muted">Comme ${esc(c.title)} (${fmt(c.note)})</span>`;
+  return `<span class="muted">Rien de marquant dans tes notes</span>`;
 }
 
 function carte(x, rang) {
@@ -297,7 +301,7 @@ function carte(x, rang) {
   const repli = g.appid ? `https://cdn.cloudflare.steamstatic.com/steam/apps/${g.appid}/header.jpg` : "", img = g.image || repli;
   const note = g.steamdb ? `SteamDB ${fmt(g.steamdb)} %` : g.metacritic ? `Metacritic ${g.metacritic.critic}` : "";
   const avis = g.steamdbN ? `${fmtInt(g.steamdbN)} avis` : "";
-  const verdictCls = { "Pour toi": "v1", "À considérer": "v2", "Probablement pas": "v3" }[x.verdict] || "v3";
+  const verdictCls = { "Pour toi": "v1", "À considérer": "v2", "À découvrir": "vd", "Probablement pas": "v3" }[x.verdict] || "v3";
   const liens = g.appid ? `<a href="https://store.steampowered.com/app/${g.appid}/" target="_blank" rel="noopener">Steam</a> · <a href="https://steamdb.info/app/${g.appid}/" target="_blank" rel="noopener">SteamDB</a>`
     : g.article ? `<a href="${esc(g.article)}" target="_blank" rel="noopener">Wikipédia</a>`
     : `<a href="https://store.steampowered.com/search/?term=${encodeURIComponent(g.title)}" target="_blank" rel="noopener">Chercher sur Steam</a>`;
@@ -313,15 +317,15 @@ function carte(x, rang) {
       ${resume(g) ? `<div class="desc">${esc(resume(g))}</div>` : ""}
       <details><summary>Détail</summary>
         <div class="detail">
-          <div>${x.qualite != null ? `Score <b>${sur100(x.score)}</b> = ${Math.round(100 * x.partGouts)} % Tes goûts <b>${sur100(x.gouts)}</b> (comparés aux autres suggestions${estAdulte(g) ? " 18+" : ""}) + ${Math.round(100 - 100 * x.partGouts)} % Qualité <b>${sur100(x.qualite)}</b> (comparée aux jeux « ${Scoring.notoriete(g)} »)` : `Qualité : pas de note fiable (moins de 100 avis) · Tes goûts <b>${sur100(x.gouts)}</b>`}</div>
-          ${expliquerGouts(x)}
+          ${expliquer(x)}
+          <div>Avis du public : ${x.qualite != null ? `${note}, mieux que ${sur100(x.qualite)} % des jeux « ${Scoring.notoriete(g)} »` : "pas de note fiable (trop peu d'avis)"}</div>
           <div class="alltags">${g.tags.slice(0, 12).map(t => `<span class="tag">${esc(t)}</span>`).join("")}</div>
           <div class="row">${liens} <button class="btn small ghost" data-act="monde">${estAdulte(g) ? "Ranger dans les jeux" : "Ranger dans les 18+"}</button> ${st === "encours" ? bouton("pause", "⏸ En pause") : ""}</div>
         </div>
       </details>
     </div>
     <div class="side">
-      <div class="verdictBloc">${x.score != null ? `<div class="scoreS" title="Tes goûts et la qualité">${sur100(x.score)}<small>/ 100</small></div>` : ""}<span class="verdict ${verdictCls}">${x.verdict}</span></div>
+      <div class="verdictBloc">${x.score != null ? `<div class="scoreS" title="Note que Dig pense que tu lui donnerais">${fmt(x.prevu, 1)}<small>/ 10 prévu</small></div>` : ""}<span class="verdict ${verdictCls}">${x.verdict}</span></div>
       <div class="acts">${bouton("envie", "♡")}${bouton("encours", "▶")}${bouton("fini", "✓")}${bouton("non", "✕")}</div>
     </div>
   </li>`;
@@ -361,12 +365,12 @@ function rendre() {
   // Tri par note : note SteamDB (Metacritic pour les jeux console), utile là où ses notes en disent peu sur ses goûts (jeux adultes…)
   const fTri = $("#fTri").value, date = g => g.releaseDate || g.date || (g.year ? String(g.year) : ""), noteDe = g => g.steamdb || (g.metacritic || {}).critic || 0;
   const liste = fTri === "note" ? filtrer(notes, { avecFiltres: true }).sort((x, y) => noteDe(y.g) - noteDe(x.g))
+    : fTri === "inconnu" ? Scoring.ordonner(filtrer(notes, { avecFiltres: true }).filter(x => x.inconnu).map(x => ({ x, score: x.qualite })), y => genreDe(y.x)).map(y => y.x)
     : fTri === "date" ? filtrer(notes, { avecFiltres: true }).sort((x, y) => date(y.g).localeCompare(date(x.g)))
     : [...Scoring.ordonner(filtrer(notes, { avecFiltres: true }), genreDe), ...filtrer(sansNote, { avecFiltres: true })];
   $("#exploList").innerHTML = liste.slice(0, S.limite).map((x, k) => carte(x, k + 1)).join("") || `<li class="empty">Aucun jeu ne correspond.</li>`;
   $("#more").hidden = liste.length <= S.limite;
-  const pg = Math.round(100 * ((S.res.find(x => mondeDe(x.g) === S.monde) || {}).partGouts || 0));
-  $("#exploInfo").textContent = `${liste.length} jeux · ${fTri ? (fTri === "note" ? "classés par note Steam, sans tenir compte de tes goûts" : "du plus récent au plus ancien") : `classés à ${pg} % sur tes goûts (tes ${S.nbNotes[S.monde]} jeux ${S.monde === "adultes" ? "18+ " : ""}notés et ton test) et à ${100 - pg} % sur la qualité (comparée aux jeux de même taille) · au plus 3 jeux d'un même genre dans les 20 premiers`}`;
+  $("#exploInfo").textContent = `${liste.length} jeux · ${fTri ? (fTri === "note" ? "classés par note Steam, sans tenir compte de tes goûts" : fTri === "inconnu" ? "sans équivalent parmi tes jeux notés, les mieux notés du public d'abord" : "du plus récent au plus ancien") : `classés par note prévue, d'après tes ${S.nbNotes[S.monde]} jeux ${S.monde === "adultes" ? "18+ " : ""}notés et ton test · 20 premiers variés : 3 par genre, 2 par jeu dont ils s'inspirent`}`;
 
   // Aujourd'hui
   const recents = Scoring.ordonner(filtrer(S.res.filter(x => x.g.recent && x.score != null), { avecFiltres: false }), genreDe);
@@ -381,7 +385,7 @@ function rendre() {
 
   renderPile(); renderGouts();
   const accueil = S.res.filter(x => x.g.recent && x.score != null && !estAdulte(x.g) && !((infoDe(x.g.id) || {}).statut === "non") && !estExclu(x.g)).sort((x, y) => S.nouveauxIds.has(y.g.id) - S.nouveauxIds.has(x.g.id) || y.score - x.score);
-  $("#railJeux").innerHTML = accueil.slice(0, 12).map(x => `<button class="vign large" data-media="jeux"><div class="thumb${x.g.image ? "" : " vide"}">${x.g.image ? `<img loading="lazy" src="${esc(x.g.image)}" alt="" onerror="imageKo(this)">` : ""}<div class="ph">${esc(x.g.title[0] || "?")}</div></div><span class="title">${esc(x.g.title)}</span><span class="sub">${x.g.steamdb ? `<b>${fmt(x.g.steamdb)} %</b> SteamDB` : ""}${x.score != null ? ` <span class="why">◆ ${sur100(x.score)}${x.verdict === "Pour toi" ? " Pour toi" : ""}</span>` : ""}</span></button>`).join("");
+  $("#railJeux").innerHTML = accueil.slice(0, 12).map(x => `<button class="vign large" data-media="jeux"><div class="thumb${x.g.image ? "" : " vide"}">${x.g.image ? `<img loading="lazy" src="${esc(x.g.image)}" alt="" onerror="imageKo(this)">` : ""}<div class="ph">${esc(x.g.title[0] || "?")}</div></div><span class="title">${esc(x.g.title)}</span><span class="sub">${x.g.steamdb ? `<b>${fmt(x.g.steamdb)} %</b> SteamDB` : ""}${x.score != null ? ` <span class="why">◆ ${fmt(x.prevu, 1)}${x.verdict === "Pour toi" ? " Pour toi" : ""}</span>` : ""}</span></button>`).join("");
 }
 
 function renderRobot() {
@@ -440,9 +444,9 @@ function renderPile() {
   const triF = $("#triFinis").value, finis = tous.filter(p => !q || norm(p.title).includes(q))
     .sort(triF === "estime" ? (x, y) => y.est.score - x.est.score : triF === "ecart" ? (x, y) => Math.abs(y.ecart) - Math.abs(x.ecart) : (x, y) => y.note - x.note);
   $("#finisInfo").textContent = `${finis.length} jeux${S.monde === "adultes" ? " 18+" : ""} · moyenne ${fmt(finis.reduce((s, p) => s + p.note, 0) / (finis.length || 1), 1)}`;
-  $("#finisBody").innerHTML = finis.map(p => { const e = p.est, v = e && sur100(e.score);
-    const pourquoi = e ? `Goûts ${sur100(e.gouts)}${e.partiel ? ", pas de note publique" : `, qualité ${sur100(e.qualite)}`}${e.voisin ? `. Proche de ${e.voisin.title} (${fmt(e.voisin.note)})` : ""}` : "";
-    return `<tr data-id="${esc(p.id)}"><td>${esc(p.title)}</td><td><button class="btn small ghost" data-act="fini">${fmt(p.note)}</button></td><td class="est" title="${esc(pourquoi)}">${e ? `<b>${e.partiel ? "~" : ""}${v}</b>${(p.ecart >= 0.4 && e.score < 0.65) || (p.ecart <= -0.4 && e.score > 0.75) ? ` <span class="${p.ecart > 0 ? "plus" : "moins"}">${p.ecart > 0 ? "sous-estimé" : "surestimé"}</span>` : ""}` : "–"}</td><td class="lacts"><button class="btn small ghost" data-act="supprimer" title="Retirer de mes jeux">✕</button></td></tr>`; }).join("");
+  $("#finisBody").innerHTML = finis.map(p => { const e = p.est, v = e && fmt(e.prevu, 1);
+    const pourquoi = e ? [...e.a.plus.slice(0, 2), ...e.a.moins.slice(0, 2)].map(y => `${signe2(y.apport)} ${y.title} (${fmt(y.note)})`).join(", ") : "";
+    return `<tr data-id="${esc(p.id)}"><td>${esc(p.title)}</td><td><button class="btn small ghost" data-act="fini">${fmt(p.note)}</button></td><td class="est" title="${esc(pourquoi)}">${e ? `<b>${e.partiel ? "~" : ""}${v}</b>${Math.abs(p.ecart) >= 0.5 ? ` <span class="${p.ecart > 0 ? "plus" : "moins"}">${p.ecart > 0 ? "sous-estimé" : "surestimé"}</span>` : ""}` : "–"}</td><td class="lacts"><button class="btn small ghost" data-act="supprimer" title="Retirer de mes jeux">✕</button></td></tr>`; }).join("");
 }
 
 // ---------- actions ----------
