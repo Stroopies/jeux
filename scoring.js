@@ -94,7 +94,7 @@
     for (const [t, x] of v) for (const [i, y] of m.index.get(t) || []) s[i] += x * y;
     let al = m.alpha;
     if (soi.length) { al = Float64Array.from(al); const k = soi[0], f = al[k] / m.inv[k * n + k]; for (let i = 0; i < n; i++) al[i] -= m.inv[i * n + k] * f; for (const i of soi) al[i] = 0; }
-    const garde = new Float64Array(n).fill(1); let jeux = 0, test = 0, connu = 0; const plus = [], moins = [];
+    const garde = new Float64Array(n).fill(1); let jeux = 0, test = 0, connu = 0, proche = null; const plus = [], moins = [];
     const garder = (l, i, a, max) => { const val = Math.abs(a); if (l.length === max && val <= Math.abs(l[max - 1][1])) return; let k = l.length; while (k && Math.abs(l[k - 1][1]) < val) k--; l.splice(k, 0, [i, a]); if (l.length > max) l.pop(); };
     for (let i = 0; i < n; i++) {
       if (!(s[i] > 0) || soi.includes(i)) continue;
@@ -102,11 +102,11 @@
       const pi = m.publics ? m.publics[i] : null;
       if (publicG != null && pi != null) a *= garde[i] = Math.exp(-Math.max(0, (a > 0 ? pi - publicG : publicG - pi) - TOLERANCE) / DECLIN);
       if (i >= m.nNotes) { test += a; continue; }
-      jeux += a; if (s[i] > connu) connu = s[i];
+      jeux += a; if (s[i] > connu) { connu = s[i]; proche = [i, a]; }
       garder(a > 0 ? plus : moins, i, a, 3);
     }
     const voisin = ([i, a]) => ({ i, title: m.tous[i].title, note: m.tous[i].note, s: s[i], apport: a, garde: garde[i] });
-    return { jeux, test, connu, plus: plus.map(voisin), moins: moins.map(voisin) };
+    return { jeux, test, connu, proche: proche && voisin(proche), plus: plus.map(voisin), moins: moins.map(voisin) };
   }
 
   // Règle de Gaylor : plus le plus proche ressemble, plus ses goûts comptent ; le public (null = inconnu) fait le reste
@@ -221,7 +221,7 @@
     const out = [], reportes = [], compte = {};
     for (const x of tri) {
       // Au plus `max` par genre, et 2 venant du même jeu noté (sinon un seul 10 remplit le haut de la liste)
-      const gnr = genreDe(x), src = x.a && x.a.plus[0] && x.a.plus[0].apport >= 0.4 ? "jeu:" + x.a.plus[0].i : null;
+      const gnr = genreDe(x), src = x.a && x.a.proche && x.a.proche.s >= INCONNU ? "jeu:" + x.a.proche.i : null;
       if (out.length < tete && ((gnr && (compte[gnr] || 0) >= max) || (src && (compte[src] || 0) >= 2))) { reportes.push(x); continue; }
       if (gnr) compte[gnr] = (compte[gnr] || 0) + 1;
       if (src) compte[src] = (compte[src] || 0) + 1;

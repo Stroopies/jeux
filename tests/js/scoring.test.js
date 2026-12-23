@@ -139,6 +139,12 @@ test("tags partagés avec un jeu noté", () => {
 });
 
 test("au plus 2 jeux inspirés du même jeu noté dans les 20 premiers", () => {
-  const l = Array.from({ length: 30 }, (_, i) => ({ score: 1 - i / 100, a: { plus: [{ i: i < 8 ? 1 : 100 + i, apport: 0.5 }] } }));
-  assert.equal(S.ordonner(l, () => null).slice(0, 20).filter(x => x.a.plus[0].i === 1).length, 2);
+  const l = Array.from({ length: 30 }, (_, i) => ({ score: 1 - i / 100, a: { proche: { i: i < 8 ? 1 : 100 + i, s: 0.5 } } }));
+  assert.equal(S.ordonner(l, () => null).slice(0, 20).filter(x => x.a.proche.i === 1).length, 2);
+});
+
+test("le plus ressemblant est cité, pas le mieux noté", () => {
+  const n = [{ id: "aw", title: "Animal Well", tags: ["x", "y", "z"], note: 9 }, { id: "hk", title: "Hollow Knight", tags: ["x", "y", "k", "l"], note: 10 }, ...[...Array(8)].map((_, i) => ({ id: "n" + i, title: "n" + i, tags: ["n" + i], note: 7 }))];
+  const [x] = S.classer([jeu("MONOMOON", ["x", "y", "z", "k"], 93, 2339), jeu("b", ["q"], 85, 500)], n);
+  assert.ok(x.a.proche.title === "Animal Well" && x.a.proche.s === x.a.connu);
 });
