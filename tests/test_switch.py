@@ -28,6 +28,12 @@ def test_note_switch():
     assert f.note_critique("{{Video game reviews\n| MC = 74/100\n}}") == 74 and f.note_critique("rien") is None
 
 
+def test_note_par_console_et_references():
+    t = f.sans_refs('A<ref name="a/b" /> reste\n{{Video game reviews\n|WIIU_MC = 88/100<ref name=x/>\n|NS_MC = 92/100<ref>y</ref>\n}}')
+    assert "reste" in t and f.note_critique(t) == 92
+    assert f.note_critique("{{Video game reviews\n| MC = 79\n}}") == 79 and f.note_critique("{{Video game reviews\n| MC = wikidata\n}}") is None
+
+
 def test_etiquettes_et_fiche():
     t = f.sans_refs(ARTICLE)
     j = {"article": "Exemple (2021 video game)", "consoles": ["Nintendo Switch"], "date": "2021-10-08", "note": 88, "genres": ["metroidvania"], "genre": "Metroidvania",

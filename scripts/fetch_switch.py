@@ -95,8 +95,8 @@ def lister():
 
 def sans_refs(t):
     t = re.sub(r"<!--.*?-->", "", t, flags=re.S)
-    t = re.sub(r"<ref[^>/]*/>", "", t)
-    return re.sub(r"<ref.*?</ref>", "", t, flags=re.S)
+    t = re.sub(r"<ref\b[^>]*/>", "", t)   # référence vide : à retirer d'abord, sinon la règle suivante avale le texte jusqu'à la prochaine
+    return re.sub(r"<ref\b.*?</ref>", "", t, flags=re.S)
 
 
 def champ(t, nom):
@@ -106,10 +106,13 @@ def champ(t, nom):
 
 def note_critique(t):
     """Note Metacritic sur 100 citée par l'article, celle de la Switch si plusieurs consoles."""
-    v = champ(t, "MC")
-    v = re.sub(r"\{\{\s*abbr\s*\|([^|}]*)\|[^}]*\}\}", r"\1", v, flags=re.I)
-    m = re.search(r"(?:\bNS2?\b|Switch(?: 2)?)[^0-9\n]{0,25}(\d{2,3})\s*/\s*100", v) or re.search(r"(\d{2,3})\s*/\s*100", v)
-    return int(m.group(1)) if m else None
+    for nom in ("NS_MC", "NS2_MC", "MC", r"\w+_MC"):   # l'article donne une note par console, ou une seule ligne pour toutes
+        v = re.sub(r"\{\{\s*abbr\s*\|([^|}]*)\|[^}]*\}\}", r"\1", champ(t, nom), flags=re.I)
+        m = (re.search(r"(?:\bNS2?\b|Switch(?: 2)?)[^0-9\n]{0,25}(\d{2,3})\s*/\s*100", v) or re.search(r"(\d{2,3})\s*/\s*100", v)
+             or re.match(r"(\d{2})\s*%?\s*$", v))
+        if m:
+            return int(m.group(1))
+    return None
 
 
 def texte(t):
