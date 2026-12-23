@@ -277,15 +277,17 @@ function calculer() {
 // ---------- rendu ----------
 // La note prévue en clair : part des goûts et part du public, puis ce que chaque jeu proche apporte aux goûts
 const signe2 = v => (v >= 0 ? "+" : "−") + fmt(Math.abs(v), 2);
+const ecart = v => (v.garde < 0.9 ? ` <span class="muted">(compte à ${sur100(v.garde)} % : ${v.apport > 0 ? "nettement mieux" : "nettement moins bien"} noté du public)</span>` : "");
 function expliquer(x) {
   const m = mondeDe(x.g), tags = l => l.map(t => `<span class="tag">${esc(t)}</span>`).join(" "), { a } = x, pc = sur100(x.part);
-  const ligne = v => `<li><b class="${v.apport >= 0 ? "plus" : "moins"}">${signe2(v.apport)}</b> ${esc(v.title)}, noté <b>${fmt(v.note)}</b>, ressemble à ${sur100(v.s)} % ${tags(S.communs[m](x.g, v.i))}</li>`;
+  const ligne = v => `<li><b class="${v.apport >= 0 ? "plus" : "moins"}">${signe2(v.apport)}</b> ${esc(v.title)}, noté <b>${fmt(v.note)}</b>, ressemble à ${sur100(v.s)} %${ecart(v)} ${tags(S.communs[m](x.g, v.i))}</li>`;
   const cites = [...a.plus, ...a.moins].filter(v => Math.abs(v.apport) >= 0.03).sort((v, w) => w.s - v.s), autres = a.jeux - cites.reduce((s, v) => s + v.apport, 0);
+  const malus = x.malus < -0.03 ? `<li><b class="moins">${signe2(x.malus)}</b> très mal noté par le public</li>` : "";
   return `<div class="expl"><b>Pourquoi ${fmt(x.prevu, 1)} ?</b>
     <p><b>${pc} %</b> tes goûts (<b>${fmt(x.gouts, 1)}</b>) + <b>${100 - pc} %</b> avis du public (<b>${x.public == null ? `${fmt(x.base, 1)}, faute d'avis` : fmt(x.public, 1)}</b>)</p>
     <div class="partBarre"><i style="width:${pc}%"></i></div>
     <p>${a.connu > 0 ? `Le jeu noté le plus proche lui ressemble à ${sur100(a.connu)} %${x.inconnu ? " seulement : Dig connaît mal ce genre chez toi et s'appuie davantage sur le public" : ""}.` : "Aucun de tes jeux notés ne lui ressemble : seul le public compte."}</p>
-    ${cites.length ? `<p>Tes goûts : ${fmt(x.base, 1)} (ta moyenne), puis</p><ul>${cites.map(ligne).join("")}${Math.abs(autres) >= 0.03 ? `<li><b class="${autres >= 0 ? "plus" : "moins"}">${signe2(autres)}</b> tes autres jeux</li>` : ""}${Math.abs(a.test) >= 0.03 ? `<li><b class="${a.test >= 0 ? "plus" : "moins"}">${signe2(a.test)}</b> ton test d'envie</li>` : ""}</ul>` : ""}</div>`;
+    ${cites.length || malus ? `<p>Tes goûts : ${fmt(x.base, 1)} (ta moyenne), puis</p><ul>${malus}${cites.map(ligne).join("")}${Math.abs(autres) >= 0.03 ? `<li><b class="${autres >= 0 ? "plus" : "moins"}">${signe2(autres)}</b> tes autres jeux</li>` : ""}${Math.abs(a.test) >= 0.03 ? `<li><b class="${a.test >= 0 ? "plus" : "moins"}">${signe2(a.test)}</b> ton test d'envie</li>` : ""}</ul>` : ""}</div>`;
 }
 const resume = g => S.desc.get(g.appid) || g.resume || "";
 const sur100 = v => Math.round(v * 100);

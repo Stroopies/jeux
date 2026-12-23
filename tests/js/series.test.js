@@ -40,6 +40,8 @@ test("note prévue : proche d'une série aimée, sans thèmes = public seul, sa 
   assert.ok(p(C).part === 0 && p(C).prevu === p(C).public && p(C).prevu > G.m.base);
   assert.ok(!p(xs[1]).a.plus.some(v => v.title === "n1"));
   assert.ok(S.etiquettes({ th: ["Works about cooking", "@Christopher Storer"] }).join() === "works about cooking,@christopher storer,·cooking");
+  const ratee = x('r', ['Drug trafficking', '@Vince Gilligan'], null, 5.5), pr = S.prevoir(ratee, G);
+  assert.ok(pr.prevu < 5 && pr.malus < 0);
   assert.equal(S.apprendre(xs.slice(0, 10), Sc), null);
   assert.equal(S.prevoir(xs[0], null), null);
 });

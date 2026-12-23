@@ -1,9 +1,11 @@
-// Score v5 (23/12/2026), principe de Gaylor : une NOTE PRÉVUE sur 10 = part × ses goûts + (1 − part) × avis du public.
+// Score v6 (23/12/2026), principe de Gaylor : une NOTE PRÉVUE sur 10 = part × ses goûts + (1 − part) × avis du public.
 //   - la part des goûts dépend de la ressemblance du jeu noté le plus proche : 20 % -> 30, 35 % -> 50, 50 % -> 63, 95 % -> 82.
 //     Un jeu qui ne ressemble à rien de connu est donc jugé surtout sur les avis du public
 //   - ses goûts : sa moyenne + ce que ses jeux notés apportent OU enlèvent ; un jeu très proche pèse beaucoup plus qu'un
 //     jeu un peu proche (ressemblance au carré). Processus gaussien, noyau = cosinus TF-IDF des étiquettes au carré
 //   - avis du public : rang de la note SteamDB (ou Metacritic) dans le catalogue, ramené à son échelle de notes (5,6 à 8,8)
+//   - écart de qualité (v6, idée de Gaylor) : un jeu aimé tire moins vers le haut un jeu bien plus mal noté que lui (copie ratée),
+//     un jeu peu aimé tire moins vers le bas un jeu bien mieux noté que lui (la crème d'un genre dont il n'a testé que le moyen)
 //   - réglé sur ses 238 notes et 95 envies, chaque jeu prévu sans sa propre note
 //   - dans les 20 premiers : au plus 3 jeux d'un même genre, et 2 inspirés du même jeu noté
 // Utilisable dans le navigateur (window.Scoring) et dans Node (module.exports).
@@ -14,6 +16,8 @@
   const FORCE = 2, BRUIT_NOTE = 1, BRUIT_ENVIE = 2, LIBRE = 25;   // variances ; LIBRE : niveau propre à chaque origine du test
   const AMPLEUR = 2.4, ECART_PUBLIC = 0.8;                        // étalement des goûts et des avis du public, en points
   const PENTE_PART = 1.5, MOITIE = 0.35;                          // part des goûts = 50 % quand le plus proche ressemble à 35 %
+  const TOLERANCE = 1, DECLIN = 1;                                // écart de note publique sans effet, puis vitesse à laquelle l'influence s'efface
+  const RANG_BAS = 0.02, PENTE_BAS = 0.1;                         // sous les 2 % les plus mal notés : 0,1 point par point SteamDB ou Metacritic
   const MOYENNE_DEPART = 7, INCONNU = 0.4;
 
   const normTags = tags => (typeof tags === "string" ? tags.split(",") : tags || [])
@@ -84,29 +88,35 @@
   }
 
   // Apports de chaque jeu connu à la prévision d'un jeu. Sa propre note ou réponse, s'il en a une, est retirée du calcul.
-  function apports(g, m) {
+  // publicG : avis du public sur g ; m.publics : avis du public sur chaque jeu connu
+  function apports(g, m, publicG = null) {
     const n = m.tous.length, v = vec(normTags(g.tags), m.idf, m.egal), s = new Float64Array(n), soi = g.id == null ? [] : m.place.get(g.id) || [];
     for (const [t, x] of v) for (const [i, y] of m.index.get(t) || []) s[i] += x * y;
     let al = m.alpha;
     if (soi.length) { al = Float64Array.from(al); const k = soi[0], f = al[k] / m.inv[k * n + k]; for (let i = 0; i < n; i++) al[i] -= m.inv[i * n + k] * f; for (const i of soi) al[i] = 0; }
-    let jeux = 0, test = 0, connu = 0; const plus = [], moins = [];
+    const garde = new Float64Array(n).fill(1); let jeux = 0, test = 0, connu = 0; const plus = [], moins = [];
     const garder = (l, i, a, max) => { const val = Math.abs(a); if (l.length === max && val <= Math.abs(l[max - 1][1])) return; let k = l.length; while (k && Math.abs(l[k - 1][1]) < val) k--; l.splice(k, 0, [i, a]); if (l.length > max) l.pop(); };
     for (let i = 0; i < n; i++) {
       if (!(s[i] > 0) || soi.includes(i)) continue;
-      const a = AMPLEUR * FORCE * s[i] * s[i] * m.pente[i] * al[i];
+      let a = AMPLEUR * FORCE * s[i] * s[i] * m.pente[i] * al[i];
+      const pi = m.publics ? m.publics[i] : null;
+      if (publicG != null && pi != null) a *= garde[i] = Math.exp(-Math.max(0, (a > 0 ? pi - publicG : publicG - pi) - TOLERANCE) / DECLIN);
       if (i >= m.nNotes) { test += a; continue; }
       jeux += a; if (s[i] > connu) connu = s[i];
       garder(a > 0 ? plus : moins, i, a, 3);
     }
-    const voisin = ([i, a]) => ({ i, title: m.tous[i].title, note: m.tous[i].note, s: s[i], apport: a });
+    const voisin = ([i, a]) => ({ i, title: m.tous[i].title, note: m.tous[i].note, s: s[i], apport: a, garde: garde[i] });
     return { jeux, test, connu, plus: plus.map(voisin), moins: moins.map(voisin) };
   }
 
   // Règle de Gaylor : plus le plus proche ressemble, plus ses goûts comptent ; le public (null = inconnu) fait le reste
   function melanger(m, a, public_) {
-    const c = Math.pow(a.connu, PENTE_PART), part = c / (c + Math.pow(MOITIE, PENTE_PART)), gouts = Math.max(1, Math.min(10, m.base + a.jeux + a.test));
-    return { a, part, gouts, public: public_, prevu: part * gouts + (1 - part) * (public_ ?? m.base) };
+    const c = Math.pow(a.connu, PENTE_PART), part = c / (c + Math.pow(MOITIE, PENTE_PART));
+    const malus = public_ == null ? 0 : Math.min(0, public_ - plancher(m.base));   // nettement mauvais pour le public : ses goûts partent de plus bas
+    const gouts = Math.max(1, Math.min(10, m.base + malus + a.jeux + a.test));
+    return { a, part, gouts, malus, public: public_, prevu: part * gouts + (1 - part) * (public_ ?? m.base) };
   }
+  const plancher = base => base + ECART_PUBLIC * quantileNormal(RANG_BAS);
   // Étiquettes partagées avec un élément noté, de la plus importante à la moins importante
   function communs(g, i, m) { const v = vec(normTags(g.tags), m.idf, m.egal), b = m.V[i]; return [...v].filter(([t]) => b.has(t)).map(([t, y]) => [t, y * b.get(t)]).sort((x, y) => y[1] - x[1]).filter(x => x[1] >= 0.01).map(x => x[0]); }
 
@@ -149,9 +159,16 @@
     const rangQ = Object.fromEntries(Object.entries(groupes).map(([t, v]) => [t, centiles(v)]));
     const m = apprendre(notes, envies, candidats.map(g => g.tags));
     // Avis du public sur son échelle : un jeu au milieu du catalogue vaut sa moyenne
-    const rangP = { steam: centiles(Object.entries(groupes).flatMap(([t, v]) => (t === "console" ? [] : v))), console: centiles(groupes.console || []) };
-    const avis = g => { const t = tranche(g); if (!t) return null; const c = rangP[t === "console" ? t : "steam"](noteQualite(g)); return m.base + ECART_PUBLIC * quantileNormal(Math.max(0.02, Math.min(0.98, c || 0.5))); };
-    const prevoir = g => melanger(m, apports(g, m), avis(g));
+    const valeurs = { steam: Object.entries(groupes).flatMap(([t, v]) => (t === "console" ? [] : v)), console: groupes.console || [] };
+    const rangP = { steam: centiles(valeurs.steam), console: centiles(valeurs.console) };
+    const bas = Object.fromEntries(Object.entries(valeurs).map(([k, v]) => [k, [...v].sort((a, b) => a - b)[Math.floor(RANG_BAS * v.length)]]));
+    const avis = g => {
+      const t = tranche(g); if (!t) return null;
+      const k = t === "console" ? t : "steam", v = noteQualite(g), c = valeurs[k].length ? rangP[k](v) : 0.5;
+      return Math.max(1, m.base + ECART_PUBLIC * quantileNormal(Math.max(RANG_BAS, Math.min(1 - RANG_BAS, c))) - PENTE_BAS * Math.max(0, bas[k] - v || 0));
+    };
+    m.publics = m.tous.map(x => avis(x) ?? m.base);   // Minecraft, League of Legends… sans note : supposés moyens, sinon leurs copies ratées resteraient en haut
+    const prevoir = g => { const p = avis(g); return melanger(m, apports(g, m, p), p); };
     const res = candidats.map(g => {
       const p = prevoir(g), t = tranche(g);
       return { g, ...p, base: m.base, inconnu: p.a.connu < INCONNU, qualite: t ? rangQ[t](noteQualite(g)) : null, score: t ? p.prevu / 10 : null };
@@ -164,7 +181,7 @@
     // Tags partagés avec un jeu noté, du plus important au moins important
     res.communs = (g, i) => communs(g, i, m).slice(0, 4);
     // Note qu'il aurait prévue pour un jeu déjà noté, sans connaître cette note
-    res.estimer = g => { const p = prevoir(g); return { prevu: p.prevu, score: p.prevu / 10, partiel: !tranche(g), a: p.a, gouts: p.gouts, public: p.public, part: p.part }; };
+    res.estimer = g => { const p = prevoir(g); return { prevu: p.prevu, score: p.prevu / 10, partiel: !tranche(g), a: p.a, malus: p.malus, gouts: p.gouts, public: p.public, part: p.part }; };
     return res;
   }
 

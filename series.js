@@ -48,12 +48,14 @@ const Series = (() => {
     const m = Sc.apprendre(d.map(x => ({ id: x.id, title: x.titre, note: x.n, tags: etiquettes(x.k) })), [], xs.filter(x => x.k && !(x.s === "fini" && x.n != null)).map(x => etiquettes(x.k)), { egal: true, min: 5 });
     // Public : une série aussi bien notée que celles qu'il choisit d'habitude vaut sa moyenne
     const moy = d.reduce((s, x) => s + x.k.c, 0) / d.length, ec = Math.sqrt(d.reduce((s, x) => s + (x.k.c - moy) ** 2, 0) / d.length) || 1;
-    return { N: d.length, m, moy, ec, Sc };
+    const G = { N: d.length, m, moy, ec, Sc }; m.publics = d.filter(x => etiquettes(x.k).length).map(x => avis(x.k, G));
+    return G;
   }
+  const avis = (k, G) => Math.max(1, G.m.base + G.Sc.ECART_PUBLIC * Math.min(2, (k.c - G.moy) / G.ec));   // pas de plancher : une série ratée descend bas
   function prevoir(x, G) {
     if (!G || !x.k || !x.k.c) return null;
-    const g = { id: x.id, tags: etiquettes(x.k) };
-    return G.Sc.melanger(G.m, G.Sc.apports(g, G.m), G.m.base + G.Sc.ECART_PUBLIC * Math.max(-2, Math.min(2, (x.k.c - G.moy) / G.ec)));
+    const p = avis(x.k, G);
+    return G.Sc.melanger(G.m, G.Sc.apports({ id: x.id, tags: etiquettes(x.k) }, G.m, p), p);
   }
   function predire() {   // une seule fois tant que ni ses notes ni le catalogue n'ont changé
     const cle = JSON.stringify([D.catMaj, D.xs.length, D.xs.filter(x => x.s === "fini" && x.n != null).map(x => [x.id, x.n])]);
@@ -64,10 +66,11 @@ const Series = (() => {
     const p = x.pv; if (!p) return "";
     const pc = Math.round(p.part * 100), sg = v => (v >= 0 ? "+" : "−") + dec(Math.abs(v), 2), { a } = p, base = D.gouts.m.base, g = { tags: etiquettes(x.k) };
     const cites = [...a.plus, ...a.moins].filter(v => Math.abs(v.apport) >= 0.03).sort((v, w) => w.s - v.s), autres = a.jeux - cites.reduce((s, v) => s + v.apport, 0);
+    const malus = p.malus < -0.03 ? `<li><b class="moins">${sg(p.malus)}</b> très mal notée par le public</li>` : "";
     const li = (v, t) => `<li><b class="${v >= 0 ? "plus" : "moins"}">${sg(v)}</b> ${t}</li>`, tags = i => D.gouts.Sc.communs(g, i, D.gouts.m).filter(t => t[0] !== "·").slice(0, 4).map(t => `<span class="tag">${esc(t.replace("@", "de "))}</span>`).join(" ");
     return `<details class="explS"><summary>Pourquoi ${dec(p.prevu)} ?</summary><div class="expl"><p><b>${pc} %</b> tes goûts (<b>${dec(p.gouts)}</b>) + <b>${100 - pc} %</b> avis du public (<b>${dec(p.public)}</b>, d'après IMDb)</p><div class="partBarre"><i style="width:${pc}%"></i></div>
       <p>${a.connu > 0 ? `La série notée la plus proche lui ressemble à ${Math.round(a.connu * 100)} %.` : "Aucune de tes séries notées ne lui ressemble : seul le public compte."}</p>
-      ${cites.length ? `<p>Tes goûts : ${dec(base)} (ta moyenne), puis</p><ul>${cites.map(v => li(v.apport, `${esc(v.title)}, notée <b>${fmt(v.note)}</b>, ressemble à ${Math.round(v.s * 100)} % ${tags(v.i)}`)).join("")}${Math.abs(autres) >= 0.03 ? li(autres, "tes autres séries") : ""}</ul>` : ""}</div></details>`;
+      ${cites.length || malus ? `<p>Tes goûts : ${dec(base)} (ta moyenne), puis</p><ul>${malus}${cites.map(v => li(v.apport, `${esc(v.title)}, notée <b>${fmt(v.note)}</b>, ressemble à ${Math.round(v.s * 100)} %${v.garde < 0.9 ? ` <span class="muted">(compte à ${Math.round(v.garde * 100)} % : ${v.apport > 0 ? "nettement mieux" : "nettement moins bien"} notée du public)</span>` : ""} ${tags(v.i)}`)).join("")}${Math.abs(autres) >= 0.03 ? li(autres, "tes autres séries") : ""}</ul>` : ""}</div></details>`;
   }
   const pour = x => (x.pv ? x.pv.prevu : x.k && x.k.c ? x.k.c : 0);
   const docs = () => (S.etat && S.etat.reglages.docs) || "tous";

@@ -84,6 +84,16 @@ test("genre inconnu : jugé sur le public ; plus un jeu ressemble, plus les goû
   assert.ok(R.rythme.part > R.mixte.part && R.mixte.part > 0 && R.rythme.part > 0.75);
   assert.ok(R.rythme.prevu > R.foot.prevu + 1);                    // aimé mais moins bien noté du public
 });
+test("copie ratée d'un jeu adoré : tout en bas ; crème d'un genre où il n'a testé que du moyen : peu pénalisée", () => {
+  const fond = [...Array(100)].map((_, i) => jeu("f" + i, ["f" + (i % 9)], 78 + i * 0.19, 500));
+  const note = (title, tags, note, steamdb) => ({ id: title, title, tags, note, steamdb, steamdbN: 500 });
+  const n = [note("adoré", ["a", "b"], 10, 96), note("bof", ["c", "d"], 4, 79), ...[...Array(10)].map((_, i) => note("k" + i, ["k" + i], 7, 86))];
+  const R = Object.fromEntries(S.classer([...fond, jeu("copie ratée", ["a", "b"], 45, 500), jeu("copie moyenne", ["a", "b"], 80, 500), jeu("copie réussie", ["a", "b"], 95, 500), jeu("crème", ["c", "d"], 97, 500), jeu("bof 2", ["c", "d"], 79, 500)], n).map(x => [x.g.title, x]));
+  const sansNote = S.classer([...fond, jeu("copie", ["a", "b"], 45, 500)], [{ id: "m", title: "Minecraft", tags: ["a", "b"], note: 10 }, ...n.slice(1)]).find(x => x.g.title === "copie");
+  assert.ok(sansNote.prevu < 5);
+  assert.ok(R["copie ratée"].prevu < 4.5 && R["copie moyenne"].prevu < R["copie réussie"].prevu - 1 && R["copie réussie"].prevu > 8);
+  assert.ok(R["crème"].prevu > R["bof 2"].prevu + 1.5 && R["crème"].prevu > 6.5 && R["crème"].a.moins[0].garde < 0.5);
+});
 test("exemple de Gaylor : le 6 très ressemblant l'emporte sur le 10 peu ressemblant", () => {
   const n = [{ id: "a", title: "proche", tags: ["x", "y", "z"], note: 5 }, { id: "b", title: "loin", tags: ["w", "z", "v", "u"], note: 10 }, ...[...Array(10)].map((_, i) => ({ id: "k" + i, title: "k" + i, tags: ["k" + i], note: 7 }))];
   const [x] = S.classer([jeu("g", ["x", "y", "z"], 85, 500), jeu("h", ["q"], 85, 500)], n);
@@ -120,7 +130,7 @@ test("note prévue d'un jeu déjà noté : identique à celle sans sa note, et s
   const n = [["a", "t1", 10], ["b", "t1", 9], ["d", "t2", 5], ["e", "u1", 6]].map(([id, x, note]) => ({ id, title: id, tags: [x], note }));
   const g = { id: "a", tags: ["t1"], steamdb: 85, steamdbN: 500 }, avec = S.classer(c, n).estimer(g).prevu, sans = S.classer(c, n.slice(1)).estimer({ ...g, id: "z" }).prevu;
   assert.ok(Math.abs(avec - sans) < 0.6 && avec > 7);
-  for (const x of S.classer(c, n)) assert.ok(Math.abs(x.part * Math.max(1, Math.min(10, x.base + x.a.jeux + x.a.test)) + (1 - x.part) * x.public - x.prevu) < 1e-9);
+  for (const x of S.classer(c, n)) assert.ok(Math.abs(x.part * Math.max(1, Math.min(10, x.base + x.malus + x.a.jeux + x.a.test)) + (1 - x.part) * x.public - x.prevu) < 1e-9);
   assert.ok(S.classer(c, n).estimer({ id: "a", tags: ["t1"] }).partiel);
 });
 test("tags partagés avec un jeu noté", () => {
