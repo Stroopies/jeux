@@ -153,6 +153,15 @@
       x.centile = x.score == null ? null : rangS(x.score);
       x.verdict = x.centile == null ? "Sans note" : x.centile >= 0.95 ? "Pour toi" : x.centile >= 0.5 ? "À considérer" : "Probablement pas";
     }
+    // Score qu'aurait eu un jeu déjà noté s'il ne l'était pas : sa propre note est retirée, puis il est classé parmi les suggestions.
+    // Sans note publique fiable, seuls les goûts comptent (partiel).
+    res.estimer = (g, note) => {
+      const r = ressemblance(g.tags, prof, g.id), t = tranche(g), rq = t && rangQ[t], q = rq ? rq(noteQualite(g)) : null;
+      const env = envies.some(e => e.id === g.id) ? effetEnvies(g.tags, apprendreEnvies(envies.filter(e => e.id !== g.id), prof.idf), prof.idf) : effetEnvies(g.tags, w, prof.idf);
+      const gouts = rangG(brut({ r, envie: env })), aimes = notes.filter(n => n.note >= NOTE_AIME && n.id !== g.id).length;
+      const pg = (1 - PART_QUALITE) * Math.min(1, (aimes + envies.length / 10) / 3);
+      return { score: q == null ? gouts : (1 - pg) * q + pg * gouts, gouts, qualite: q, partiel: q == null, voisin: r.voisins[0] || null };
+    };
     return res;
   }
 

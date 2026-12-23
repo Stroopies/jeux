@@ -85,9 +85,11 @@
     <h2 class="gap">Mes jeux finis <span class="hint" id="finisInfo"></span></h2>
     <div class="toolbar">
       <input id="searchFinis" type="search" placeholder="Filtrer mes jeux…">
+      <label class="triT">Trier par <select id="triFinis"><option value="note">Ta note</option><option value="estime">Score estimé</option><option value="ecart">Plus gros écarts</option></select></label>
       <button id="addGame" class="btn">+ Ajouter un jeu</button>
     </div>
-    <table class="played"><thead><tr><th>Jeu</th><th>Note</th><th></th></tr></thead><tbody id="finisBody"></tbody></table>
+    <p class="meta">« Estimé » : le score que Dig aurait donné à ce jeu si tu ne l'avais pas noté. « ~ » : sans note publique, d'après tes goûts seulement.</p>
+    <table class="played"><thead><tr><th>Jeu</th><th>Ta note</th><th>Estimé /100</th><th></th></tr></thead><tbody id="finisBody"></tbody></table>
     <p class="meta" id="etatNotes"></p>
     <details class="reglages">
       <summary>Réglages</summary>

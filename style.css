@@ -81,7 +81,6 @@ dialog label{display:flex;flex-direction:column;gap:.3rem;color:var(--mut);font-
   .card{grid-template-columns:minmax(0,1fr);padding:.6rem}
   .thumb.vide{aspect-ratio:auto;height:56px}
   .side{flex-direction:row;align-items:center}
-  .played th:nth-child(3){display:none}
 }
 .cloud{margin-left:auto;background:var(--panel2);border:1px solid var(--line);color:var(--mut);border-radius:999px;padding:.4rem .9rem;font:inherit;cursor:pointer;min-height:38px}
 .cloud.on{color:var(--gem);border-color:var(--gem)}.cloud.bad{color:#e2604a;border-color:#e2604a}
@@ -166,3 +165,5 @@ header{position:relative}
 .gTag{font-weight:650;overflow-wrap:anywhere}.gBarre{position:relative;height:.55rem;background:var(--panel2);border-radius:99px}.gBarre::after{content:"";position:absolute;left:50%;top:-.15rem;bottom:-.15rem;width:1px;background:var(--mut)}.gBarre i{position:absolute;top:0;bottom:0;border-radius:99px}.gBarre i.plus{left:50%;background:var(--gem)}.gBarre i.moins{right:50%;background:var(--acc)}
 .gVal{text-align:right}.gVal.plus{color:var(--gem)}.gVal.moins{color:var(--acc)}.gNb{color:var(--mut);font-size:.82rem;text-align:right}.gouts details>p,.gouts details>button{margin:.2rem .2rem .7rem}.triT{display:flex;align-items:center;gap:.4rem;color:var(--mut)}
 @media (max-width:700px){.gouts summary{grid-template-columns:minmax(0,1fr) 34% 2.6rem;gap:.5rem}.gNb{grid-column:1/-1;text-align:left;margin-top:-.35rem}#tabs button{padding-left:.7rem;padding-right:.7rem}}
+.est{white-space:nowrap}.est span{font-size:.78rem}.est .plus{color:var(--gem)}.est .moins{color:var(--acc)}
+@media (max-width:700px){.est span{display:block}}

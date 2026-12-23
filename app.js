@@ -14,7 +14,7 @@ const idDe = (title, appid) => appid ? "s" + appid : "t:" + norm(title);
 
 const S = {
   jeux: [], parId: new Map(), finisBase: new Map(), alias: new Map(), upcoming: [], status: null, taxo: { genres: {}, adulte: { tags: [], rang_max: 8 } },
-  plat: "Tous", limite: PAS, nouveauxIds: new Set(), monde: "jeux", limiteTags: 30, nbNotes: {}, desc: new Map(), res: [], etat: null,
+  plat: "Tous", limite: PAS, nouveauxIds: new Set(), monde: "jeux", limiteTags: 30, estimer: {}, nbNotes: {}, desc: new Map(), res: [], etat: null,
 };
 
 // ---------- état local (statuts, notes, réglages) ----------
@@ -262,7 +262,9 @@ function calculer() {
   S.res = ["jeux", "adultes"].flatMap(m => {
     const n = notes.filter(x => mondeId(x.id) === m);
     S.nbNotes[m] = n.length;
-    return Scoring.classer(pool.filter(g => mondeDe(g) === m), n, envies.filter(e => mondeId(e.id) === m));
+    const c = Scoring.classer(pool.filter(g => mondeDe(g) === m), n, envies.filter(e => mondeId(e.id) === m));
+    S.estimer[m] = c.estimer;
+    return c;
   });
   S.parRes = new Map(S.res.map(x => [x.g.id, x]));
 }
@@ -419,9 +421,16 @@ function renderPile() {
     || `<p class="meta">Ta pile est vide. Dans Explorer ou Aujourd'hui : ♡ envie, ▶ en cours, ✓ fini et noté, ✕ pas pour moi.</p>`;
 
   const q = norm($("#searchFinis").value);
-  const finis = notesActuelles().filter(p => p.statut === "fini" && mondeId(p.id) === S.monde).filter(p => !q || norm(p.title).includes(q)).sort((a, b) => b.note - a.note);
+  const tous = notesActuelles().filter(p => p.statut === "fini" && mondeId(p.id) === S.monde)
+    .map(p => ({ ...p, est: S.estimer[S.monde] ? S.estimer[S.monde]({ ...(S.parId.get(p.id) || {}), id: p.id, tags: p.tags }) : null }));
+  const rn = Scoring.centiles(tous.map(p => p.note)), re = Scoring.centiles(tous.map(p => (p.est ? p.est.score : 0)));
+  for (const p of tous) p.ecart = p.est ? rn(p.note) - re(p.est.score) : 0;   // + : mieux noté que ce que le système prévoyait
+  const triF = $("#triFinis").value, finis = tous.filter(p => !q || norm(p.title).includes(q))
+    .sort(triF === "estime" ? (x, y) => y.est.score - x.est.score : triF === "ecart" ? (x, y) => Math.abs(y.ecart) - Math.abs(x.ecart) : (x, y) => y.note - x.note);
   $("#finisInfo").textContent = `${finis.length} jeux${S.monde === "adultes" ? " 18+" : ""} · moyenne ${fmt(finis.reduce((s, p) => s + p.note, 0) / (finis.length || 1), 1)}`;
-  $("#finisBody").innerHTML = finis.map(p => `<tr data-id="${esc(p.id)}"><td>${esc(p.title)}</td><td><button class="btn small ghost" data-act="fini">${fmt(p.note)}</button></td><td class="lacts"><button class="btn small ghost" data-act="supprimer" title="Retirer de mes jeux">✕</button></td></tr>`).join("");
+  $("#finisBody").innerHTML = finis.map(p => { const e = p.est, v = e && sur100(e.score);
+    const pourquoi = e ? `Goûts ${sur100(e.gouts)}${e.partiel ? ", pas de note publique" : `, qualité ${sur100(e.qualite)}`}${e.voisin ? `. Proche de ${e.voisin.title} (${fmt(e.voisin.note)})` : ""}` : "";
+    return `<tr data-id="${esc(p.id)}"><td>${esc(p.title)}</td><td><button class="btn small ghost" data-act="fini">${fmt(p.note)}</button></td><td class="est" title="${esc(pourquoi)}">${e ? `<b>${e.partiel ? "~" : ""}${v}</b>${(p.ecart >= 0.4 && e.score < 0.65) || (p.ecart <= -0.4 && e.score > 0.75) ? ` <span class="${p.ecart > 0 ? "plus" : "moins"}">${p.ecart > 0 ? "sous-estimé" : "surestimé"}</span>` : ""}` : "–"}</td><td class="lacts"><button class="btn small ghost" data-act="supprimer" title="Retirer de mes jeux">✕</button></td></tr>`; }).join("");
 }
 
 // ---------- actions ----------
@@ -593,6 +602,7 @@ $("#cloudBtn").addEventListener("click", async () => {
   } catch (e) { toast("Synchro indisponible : " + (e.message || e)); }
 });
 $("#searchFinis").addEventListener("input", renderPile);
+$("#triFinis").addEventListener("change", renderPile);
 $("#more").addEventListener("click", () => { S.limite += PAS; rendre(); });
 
 $("#addGame").addEventListener("click", () => { $("#addForm").reset(); choixAjout = null; forcerAjout = false; $("#addProches").innerHTML = ""; $("#addDlg").showModal(); });

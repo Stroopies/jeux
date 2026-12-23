@@ -111,3 +111,11 @@ test("goûts par tag : écart à la moyenne, un seul jeu ne fait pas un goût", 
   assert.ok(g.bien.gout > 1 && g.bof.gout < -1 && Math.abs(g.tous.gout) < 0.2 && g.rare.gout < 0.5);
   assert.equal(g.bien.jeux.length, 6); assert.equal(g.bien.moyenne, 9); assert.equal(g.bien.envies.length, 1);
 });
+test("score estimé d'un jeu noté : sa propre note ne compte pas", () => {
+  const c = Array.from({ length: 40 }, (_, i) => ({ id: "c" + i, title: "c" + i, tags: ["t" + (i % 8), "u" + (i % 3)], steamdb: 70 + i / 2, steamdbN: 500 }));
+  const n = [["a", "t1"], ["b", "t1"], ["d", "t2"], ["seul", "unique"]].map(([id, t]) => ({ id, title: id, tags: [t], note: 9 }));
+  const e = S.classer(c, n).estimer, x = id => e({ ...n.find(y => y.id === id), steamdb: 80, steamdbN: 500 });
+  assert.ok(x("a").gouts > 0.8 && x("a").voisin.title === "b");      // un autre jeu proche est aimé
+  assert.ok(x("seul").gouts < 0.6 && x("seul").voisin === null);     // rien d'autre ne lui ressemble
+  assert.ok(e({ id: "a", tags: ["t1"] }).partiel);
+});
