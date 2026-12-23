@@ -101,11 +101,11 @@ function majEtatNotes() {
 // ---------- données ----------
 async function init() {
   S.etat = chargerEtat();
-  const [sheet, links, steam, up, status, taxo, cat, manuels] = await Promise.all([
+  const [sheet, links, steam, up, status, taxo, cat, manuels, consoles] = await Promise.all([
     charger("data/sheet_games.json", { games: [] }), charger("data/sheet_steam.json", {}),
     charger("data/steam_games.json", { games: [] }), charger("data/upcoming.json", { upcoming: [] }),
     charger("data/robot_status.json", null), charger("data/taxo.json", null),
-    charger("data/catalogue_games.json", { games: [] }), charger("data/appid_overrides.json", {}),
+    charger("data/catalogue_games.json", { games: [] }), charger("data/appid_overrides.json", {}), charger("data/console_games.json", { games: [] }),
   ]);
   if (taxo) S.taxo = taxo;
   S.status = status; S.upcoming = up.upcoming || [];
@@ -146,6 +146,16 @@ async function init() {
     if (c.date) g.year = +c.date.slice(0, 4);
     if (c.img) g.image = "https://shared.akamai.steamstatic.com/store_item_assets/" + c.img;
     if (!Scoring.intrus(g.title, g.tags)) ajouter(g);   // l'identifiant contient l'appid : un jeu déjà connu n'est pas ajouté deux fois
+  }
+  // Jeux Switch (Wikidata + Wikipédia) : ceux qui ne sont pas déjà là, et ceux de Steam qui existent aussi sur Switch
+  const surSwitch = new Set(consoles.sur_switch), parTitre = new Map(S.jeux.map(g => [norm(g.title), g]));
+  for (const g of S.jeux) { if (surSwitch.has(g.appid)) g.aussiSwitch = true; if (!g.image && (consoles.images || {})[g.title]) { g.image = consoles.images[g.title]; g.pochette = true; } }
+  const connus = [...parTitre.keys(), ...(lireBase() || []).map(p => norm(p.title))];
+  for (const c of consoles.games) {
+    const n = norm(c.title), deja = parTitre.get(n);
+    if (deja) { if (deja.platform === "PC") deja.aussiSwitch = true; continue; }
+    if (c.pc && connus.some(t => t.startsWith(n))) continue;   // sorti aussi sur PC sous un titre plus long (« … Definitive Edition »)
+    ajouter({ ...c, id: idDe(c.title), tags: Scoring.normTags(c.tags), year: c.date ? +c.date.slice(0, 4) : null, pochette: true });
   }
   // Un remaster et l'original = un seul jeu, avec la meilleure des deux notes
   const fus = Scoring.fusionnerEditions(S.jeux);
@@ -237,6 +247,7 @@ function calculer() {
 }
 
 // ---------- rendu ----------
+const resume = g => S.desc.get(g.appid) || g.resume || "";
 const sur100 = v => Math.round(v * 100);
 function pourquoi(x) {
   const v = x.r.voisins[0], c = x.r.contre;
@@ -252,17 +263,18 @@ function carte(x, rang) {
   const avis = g.steamdbN ? `${fmtInt(g.steamdbN)} avis` : "";
   const verdictCls = { "Pour toi": "v1", "À considérer": "v2", "Probablement pas": "v3" }[x.verdict] || "v3";
   const liens = g.appid ? `<a href="https://store.steampowered.com/app/${g.appid}/" target="_blank" rel="noopener">Steam</a> · <a href="https://steamdb.info/app/${g.appid}/" target="_blank" rel="noopener">SteamDB</a>`
+    : g.article ? `<a href="${esc(g.article)}" target="_blank" rel="noopener">Wikipédia</a>`
     : `<a href="https://store.steampowered.com/search/?term=${encodeURIComponent(g.title)}" target="_blank" rel="noopener">Chercher sur Steam</a>`;
   const bouton = (act, label) => `<button class="act${st === act ? " on" : ""}" data-act="${act}" title="${esc(STATUTS[act] || label)}">${label}</button>`;
   return `<li class="card" data-id="${esc(g.id)}">
     ${rang ? `<span class="rank">${rang}</span>` : ""}
-    <div class="thumb${img ? "" : " vide"}">${img ? `<img loading="lazy" src="${esc(img)}" alt="" data-repli="${g.image ? esc(repli) : ""}" onerror="imageKo(this)">` : ""}<div class="ph">${esc(g.title[0] || "?")}</div></div>
+    <div class="thumb${img ? "" : " vide"}${g.pochette ? " pochette" : ""}">${img ? `<img loading="lazy" src="${esc(img)}" alt="" data-repli="${g.image ? esc(repli) : ""}" onerror="imageKo(this)">` : ""}<div class="ph">${esc(g.title[0] || "?")}</div></div>
     <div class="body">
       <div class="title">${esc(g.title)}${S.nouveauxIds.has(g.id) ? ' <span class="badge">nouveau</span>' : ""}${estAdulte(g) ? ' <span class="badge gray">18+</span>' : ""}${st && st !== "fini" ? ` <span class="badge st">${STATUTS[st]}</span>` : ""}</div>
-      <div class="sub">${esc([g.platform, g.year, dureeTxt(g), note, avis].filter(Boolean).join(" · "))} · <span class="noto">${Scoring.notoriete(g)}</span></div>
+      <div class="sub">${esc([g.platform + (g.aussiSwitch ? " et Switch" : ""), g.year, dureeTxt(g), note, avis].filter(Boolean).join(" · "))} · <span class="noto">${Scoring.notoriete(g)}</span></div>
       ${(g.editions || []).length ? `<div class="sub">Aussi : ${g.editions.map(e => { const t = esc(e.title) + (e.year ? ` (${e.year})` : "") + (e.steamdb ? `, ${fmt(e.steamdb)} %` : ""); return e.appid ? `<a href="https://store.steampowered.com/app/${e.appid}/" target="_blank" rel="noopener">${t}</a>` : t; }).join(" · ")}</div>` : ""}
       <div class="why">${pourquoi(x)}</div>
-      ${S.desc.get(g.appid) ? `<div class="desc">${esc(S.desc.get(g.appid))}</div>` : ""}
+      ${resume(g) ? `<div class="desc">${esc(resume(g))}</div>` : ""}
       <details><summary>Détail</summary>
         <div class="detail">
           <div>${x.qualite != null ? `Score <b>${sur100(x.score)}</b> = ¾ Tes goûts <b>${sur100(x.gouts)}</b> (comparés aux autres suggestions) + ¼ Qualité <b>${sur100(x.qualite)}</b> (comparée aux jeux « ${Scoring.notoriete(g)} »)` : `Qualité : pas de note fiable (moins de 100 avis) · Tes goûts <b>${sur100(x.gouts)}</b>`}</div>
@@ -297,7 +309,7 @@ function filtrer(liste, { avecFiltres }) {
     if (ad === "seuls" && !estAdulte(g)) return false;
     if (!avecFiltres) return true;
     const so = source(); if (!q && so !== "tout" && (so === "sheet") !== !!g.repere) return false;
-    if (S.plat !== "Tous" && g.platform !== S.plat) return false;
+    if (S.plat !== "Tous" && g.platform !== S.plat && !(S.plat === "Switch" && (g.aussiSwitch || g.platform === "Switch 2"))) return false;
     if (q && !norm(g.title).includes(nq) && !g.tags.some(t => t.includes(q))) return false;
     const ft = $("#fTaille").value; if (ft && Scoring.notoriete(g) !== ft) return false;
     const fd = $("#fDuree").value, h = duree(g);
@@ -572,7 +584,7 @@ function montrerTest() {
   }
   const g = S.parId.get(id), infos = [g.platform, g.year, dureeTxt(g), estCoop(g) ? "coop" : ""].filter(Boolean).join(" · ");
   $("#testCorps").innerHTML = `<div class="sub">${faits + 1} sur ${t.ids.length}</div><progress max="${t.ids.length}" value="${faits}"></progress>
-    ${g.image ? `<img src="${esc(g.image)}" alt="" onerror="this.remove()">` : ""}<h3>${esc(g.title)}</h3><div class="sub">${esc(infos)}</div>${S.desc.get(g.appid) ? `<p>${esc(S.desc.get(g.appid))}</p>` : ""}
+    ${g.image ? `<img src="${esc(g.image)}" alt="" onerror="this.remove()">` : ""}<h3>${esc(g.title)}</h3><div class="sub">${esc(infos)}</div>${resume(g) ? `<p>${esc(resume(g))}</p>` : ""}
     <div class="alltags">${g.tags.slice(0, 12).map(x => `<span class="tag">${esc(x)}</span>`).join("")}</div>
     ${g.appid ? `<p class="sub"><a href="https://store.steampowered.com/app/${g.appid}/" target="_blank" rel="noopener">Bande-annonce et description sur Steam</a></p>` : ""}
     <p><b>As-tu envie d'y jouer ?</b> <span class="muted">1 = pas du tout, 10 = tout de suite</span></p>

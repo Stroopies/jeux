@@ -5,7 +5,7 @@ on:
     - cron: "37 20 * * *"  # 21h37 à Paris en hiver : GitHub peut avoir 7 h de retard, les données sont prêtes au matin
   push:                      # se relance tout seul quand le code du robot change
     branches: [main]
-    paths: ["scripts/fetch_steam.py", "config.json"]
+    paths: ["scripts/fetch_steam.py", "scripts/fetch_switch.py", "config.json"]
   workflow_dispatch:         # bouton "Run workflow" pour le lancer à la main
     inputs:
       limit:
@@ -41,6 +41,11 @@ jobs:
           cache: pip
           cache-dependency-path: requirements.txt
       - run: pip install -r requirements.txt
+      - name: Jeux Switch
+        if: ${{ inputs.dry_run != true }}
+        continue-on-error: true   # une panne de Wikipédia n'empêche pas le reste
+        timeout-minutes: 20
+        run: python scripts/fetch_switch.py
       - name: Collecte
         id: collecte
         continue-on-error: true   # on enregistre le bilan même en cas de problème

@@ -15,6 +15,7 @@ Appli perso de suggestions de jeux pour Gaylor (et peut-être quelques proches).
 | `scoring.js` | score v3 (PUR, aucun DOM) : qualité par tranche d'avis + goûts, plafond par genre |
 | `data/*.json` | rempli par le robot (`steam_games` = sorties 60 j, `catalogue_games` = meilleurs jeux de tout Steam, tags en numéros traduits par sa table `tags`, `descriptions` = textes courts, `sheet_steam`, `robot_status`) ou importé du sheet (`sheet_games`, `upcoming`) ; `taxo.json` = genres + filtre adulte |
 | `scripts/fetch_steam.py` | robot ; `config.json` = ses seuils ; `data/appid_overrides.json` = corrections manuelles |
+| `scripts/fetch_switch.py` → `data/console_games.json` | jeux Switch hors Steam (Wikidata + Wikipédia : note Metacritic ≥ 70, pochette, étiquettes « façon Steam » par `etiquettes`), pochettes des jeux console du sheet, `sur_switch` = appid Steam aussi sur Switch ; refait tous les 3 jours ou si le script change ; étape isolée de `robot.yml` |
 | `scripts/fetch_series.py`, `.github/workflows/series.yml` | robot des séries (Dig) : lit `dig/serie_liste`, écrit `dig/serie` dans Firestore ; ne journalise que des comptes |
 | `tests/` | `test_robot.py` (pytest, fixtures) ; `js/*.test.*` (node --test) |
 
