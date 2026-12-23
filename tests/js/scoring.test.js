@@ -119,3 +119,10 @@ test("score estimé d'un jeu noté : sa propre note ne compte pas", () => {
   assert.ok(x("seul").gouts < 0.6 && x("seul").voisin === null);     // rien d'autre ne lui ressemble
   assert.ok(e({ id: "a", tags: ["t1"] }).partiel);
 });
+test("explication des goûts : tags communs, tags qui éloignent, repères", () => {
+  const c = Array.from({ length: 40 }, (_, i) => ({ id: "c" + i, title: "c" + i, tags: ["t" + (i % 8), "u" + (i % 5)], steamdb: 80, steamdbN: 500 }));
+  const R = S.classer(c, [{ id: "a", title: "a", tags: ["t1", "u3"], note: 9 }]), e = R.expliquer(R.find(x => x.g.tags[0] === "t1" && x.g.tags[1] !== "u3"));
+  assert.deepEqual(e.voisins[0].communs, ["t1"]);
+  assert.equal(e.ecarts.length, 1); assert.ok(e.ecarts[0].startsWith("u"));
+  assert.ok(e.haut >= e.mediane);
+});

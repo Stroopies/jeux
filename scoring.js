@@ -75,7 +75,7 @@
       garder(proches, i, s[i], 5);
       if (prof.tous[i].note >= NOTE_AIME) garder(aimes, i, fort(i), POIDS_VOISINS.length);
     }
-    const voisin = ([i]) => ({ title: prof.tous[i].title, note: prof.tous[i].note, s: s[i] });
+    const voisin = ([i]) => ({ i, title: prof.tous[i].title, note: prof.tous[i].note, s: s[i] });
     const top = aimes.map(voisin), valeur = aimes.reduce((t, a, k) => t + POIDS_VOISINS[k] * a[1], 0);
     const contre = proches.map(voisin).find(p => p.note <= 6 && p.s >= 0.3) || null;
     return { valeur, voisins: top, contre };
@@ -153,6 +153,19 @@
       x.centile = x.score == null ? null : rangS(x.score);
       x.verdict = x.centile == null ? "Sans note" : x.centile >= 0.95 ? "Pour toi" : x.centile >= 0.5 ? "À considérer" : "Probablement pas";
     }
+    // Pourquoi ce score de goûts : tags en commun avec chaque jeu proche, tags qui l'en éloignent, et repères pour situer la ressemblance
+    const tri = res.map(x => x.r.valeur).sort((a, b) => a - b), repere = p => tri[Math.floor(p * (tri.length - 1))] || 0;
+    res.expliquer = x => {
+      const v = vec(normTags(x.g.tags), prof.idf), partage = new Set();
+      const voisins = x.r.voisins.map(k => {
+        const b = prof.tous[k.i].v, c = [...v].filter(([t]) => b.has(t)).map(([t, y]) => [t, y * b.get(t)]).sort((m, n) => n[1] - m[1]);
+        for (const [t] of c) partage.add(t);
+        return { ...k, communs: c.filter(y => y[1] >= 0.005).slice(0, 5).map(y => y[0]) };
+      });
+      // Part de chaque tag dans l'identité du jeu : les tags rares et placés en tête pèsent le plus
+      const ecarts = [...v].filter(([t, y]) => !partage.has(t) && y * y >= 0.04).sort((m, n) => n[1] - m[1]).slice(0, 4).map(([t]) => t);
+      return { valeur: x.r.valeur, mediane: repere(0.5), haut: repere(0.9), voisins, ecarts, effet: x.envie.effet };
+    };
     // Score qu'aurait eu un jeu déjà noté s'il ne l'était pas : sa propre note est retirée, puis il est classé parmi les suggestions.
     // Sans note publique fiable, seuls les goûts comptent (partiel).
     res.estimer = (g, note) => {

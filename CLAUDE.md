@@ -45,6 +45,7 @@ Appli perso de suggestions de jeux pour Gaylor (et peut-être quelques proches).
 - Un **abandon n'est pas un signal négatif** ; « Pas pour moi » masque sans toucher aux goûts. Un jeu **en pause peut être noté** (il reste en pause, sa note compte dans les goûts, jamais comparé à lui-même). Les 350 jeux du sheet sont du repérage, pas des envies.
 - **Jeux normaux et 18+ entièrement séparés** (demande de Gaylor, 23/12/2026) : bascule « Jeux / 18+ » (`S.monde`) sur les trois onglets, notes, test, comparaisons et rangs calculés à part. Adulte = `estAdulte` : classement à la main (`reglages.mondes`), sinon fichier du robot, sinon « hentai »/« nsfw » dans les 8 premières étiquettes. L'accueil ne montre que les jeux normaux. Avec moins de 3 jeux aimés (≥ 8), le poids des goûts baisse au profit de la qualité (`partGouts`). Coop : pas que le lundi.
 - Onglet « Mes goûts » : `Scoring.goutsParTag`, écart à sa moyenne par étiquette ; sert à comprendre, n'entre pas dans le score.
+- Détail d'une carte : `res.expliquer(x)` donne tags communs, tags qui éloignent et repères (médiane, 10 % du haut). Toute nouvelle formule doit rester explicable ainsi.
 - Ma pile, colonne « Estimé » : `res.estimer(jeu)` = score sans sa propre note. Mesuré le 23/12/2026 sur 238 jeux : corrélation 0,19 seulement avec ses notes (9-10 : 76 en moyenne ; 5 et moins : 70). Le score prédit mieux l'envie que la note ; piste : se servir aussi des notes basses.
 - Même origine que Sillons (`stroopies.github.io`) : clés localStorage préfixées `pioche.`.
 - Interface et textes en **français**.

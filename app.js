@@ -14,7 +14,7 @@ const idDe = (title, appid) => appid ? "s" + appid : "t:" + norm(title);
 
 const S = {
   jeux: [], parId: new Map(), finisBase: new Map(), alias: new Map(), upcoming: [], status: null, taxo: { genres: {}, adulte: { tags: [], rang_max: 8 } },
-  plat: "Tous", limite: PAS, nouveauxIds: new Set(), monde: "jeux", limiteTags: 30, estimer: {}, nbNotes: {}, desc: new Map(), res: [], etat: null,
+  plat: "Tous", limite: PAS, nouveauxIds: new Set(), monde: "jeux", limiteTags: 30, estimer: {}, expliquer: {}, nbNotes: {}, desc: new Map(), res: [], etat: null,
 };
 
 // ---------- état local (statuts, notes, réglages) ----------
@@ -265,13 +265,24 @@ function calculer() {
     const n = notes.filter(x => mondeId(x.id) === m);
     S.nbNotes[m] = n.length;
     const c = Scoring.classer(pool.filter(g => mondeDe(g) === m), n, envies.filter(e => mondeId(e.id) === m));
-    S.estimer[m] = c.estimer;
+    S.estimer[m] = c.estimer; S.expliquer[m] = c.expliquer;
     return c;
   });
   S.parRes = new Map(S.res.map(x => [x.g.id, x]));
 }
 
 // ---------- rendu ----------
+// Le score de goûts en clair : à quoi le jeu ressemble, par quels tags, ce qui l'éloigne, et ce qu'il faudrait pour être haut
+function expliquerGouts(x) {
+  const m = mondeDe(x.g), e = S.expliquer[m] && S.expliquer[m](x); if (!e) return "";
+  const quoi = m === "adultes" ? "des 18+" : "des jeux", tags = l => l.map(t => `<span class="tag">${esc(t)}</span>`).join(" "), G = sur100(x.gouts);
+  if (!e.voisins.length) return `<div class="expl"><b>Pourquoi ${G} en goûts ?</b><p>Aucun de tes jeux notés 8 ou plus ne lui ressemble.</p></div>`;
+  const effet = x.envie.plus.length || x.envie.moins.length ? `<p>Ton test ajuste ce résultat : ${[x.envie.plus.length ? `monte grâce à ${tags(x.envie.plus)}` : "", x.envie.moins.length ? `baisse à cause de ${tags(x.envie.moins)}` : ""].filter(Boolean).join(", ")}</p>` : "";
+  return `<div class="expl"><b>Pourquoi ${G} en goûts ?</b>
+    <p>Il ressemble à <b>${sur100(e.valeur)} %</b> à tes jeux notés 8 ou plus. Au milieu du classement ${quoi}, c'est ${sur100(e.mediane)} % ; pour être dans les 10 % les plus proches, il faut ${sur100(e.haut)} %. ${G} veut dire : te correspond mieux que ${G} % ${quoi}.</p>
+    <ul>${e.voisins.map(v => `<li>${esc(v.title)} <b>${fmt(v.note)}</b> · proche à ${sur100(v.s)} %${v.communs.length ? ` par ${tags(v.communs)}` : ""}</li>`).join("")}</ul>
+    ${e.ecarts.length ? `<p>Ce qui l'éloigne, absent de ces jeux : ${tags(e.ecarts)}</p>` : ""}${effet}</div>`;
+}
 const resume = g => S.desc.get(g.appid) || g.resume || "";
 const sur100 = v => Math.round(v * 100);
 function pourquoi(x) {
@@ -303,10 +314,9 @@ function carte(x, rang) {
       <details><summary>Détail</summary>
         <div class="detail">
           <div>${x.qualite != null ? `Score <b>${sur100(x.score)}</b> = ${Math.round(100 * x.partGouts)} % Tes goûts <b>${sur100(x.gouts)}</b> (comparés aux autres suggestions${estAdulte(g) ? " 18+" : ""}) + ${Math.round(100 - 100 * x.partGouts)} % Qualité <b>${sur100(x.qualite)}</b> (comparée aux jeux « ${Scoring.notoriete(g)} »)` : `Qualité : pas de note fiable (moins de 100 avis) · Tes goûts <b>${sur100(x.gouts)}</b>`}</div>
-          ${x.envie.plus.length || x.envie.moins.length ? `<div>D'après ton test : ${[x.envie.plus.length ? `+ ${esc(x.envie.plus.join(", "))}` : "", x.envie.moins.length ? `− ${esc(x.envie.moins.join(", "))}` : ""].filter(Boolean).join(" · ")}</div>` : ""}
-          <div>Ressemble à : ${x.r.voisins.map(v => `${esc(v.title)} (noté ${fmt(v.note)}, proche à ${sur100(v.s)} %)`).join(", ") || "aucun de tes jeux aimés"}</div>
+          ${expliquerGouts(x)}
           <div class="alltags">${g.tags.slice(0, 12).map(t => `<span class="tag">${esc(t)}</span>`).join("")}</div>
-          <div class="row">${liens} <button class="act" data-act="monde">${estAdulte(g) ? "Ranger dans les jeux" : "Ranger dans les 18+"}</button> ${st === "encours" ? bouton("pause", "⏸ En pause") : ""}</div>
+          <div class="row">${liens} <button class="btn small ghost" data-act="monde">${estAdulte(g) ? "Ranger dans les jeux" : "Ranger dans les 18+"}</button> ${st === "encours" ? bouton("pause", "⏸ En pause") : ""}</div>
         </div>
       </details>
     </div>
