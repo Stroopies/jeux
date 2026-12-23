@@ -41,5 +41,12 @@
     "durees_par_passage": 500,
     "minimum": 1000
   },
-  "calibration_alerte": 1.5
+  "calibration_alerte": 1.5,
+  "adultes": {
+    "pages_max": 150,
+    "avis_min": 20,
+    "note_steamdb_min": 65,
+    "refaire_jours": 2,
+    "minimum": 300
+  }
 }

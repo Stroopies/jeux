@@ -93,3 +93,8 @@ test("catalogue : démos, VR et titres non traduits écartés", () => {
   for (const [t, g] of [["Tukoni: Prologue", []], ["Homicipher: Demo", []], ["Moss II VR", []], ["Job Simulator", ["vr", "funny"]], ["月影魅像-解放之羽-", []]]) assert.ok(S.intrus(t, g), t);
   for (const [t, g] of [["140", []], ["Thumper", ["rhythm", "music", "difficult", "vr"]], ["沉睡的法则 Things as They Are", []], ["Demolition Man", []]]) assert.ok(!S.intrus(t, g), t);
 });
+test("jeux adultes peu connus : notés dès 20 avis, comparés entre eux", () => {
+  assert.equal(S.tranche({ adulte: 1, steamdb: 80, steamdbN: 25 }), "adulte");
+  assert.equal(S.tranche({ steamdb: 80, steamdbN: 25 }), null);
+  assert.equal(S.tranche({ adulte: 1, steamdb: 80, steamdbN: 5000 }), "moyen");
+});

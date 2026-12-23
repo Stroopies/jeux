@@ -79,7 +79,7 @@ function suivreAlias() {
 function chargerDescriptions() {
   if (S.descLues || !S.pret || document.body.dataset.media !== "jeux") return;
   S.descLues = true;
-  charger("data/descriptions.json", null).then(d => { if (d) { S.desc = new Map(d.textes); rendre(); } });
+  for (const f of ["descriptions", "adultes_descriptions"]) charger(`data/${f}.json`, null).then(d => { if (d) { for (const [i, t] of d.textes) S.desc.set(i, t); rendre(); } });
 }
 async function charger(path, defaut) {
   try { const r = await fetch(path + "?v=" + Date.now()); return r.ok ? await r.json() : defaut; } catch { return defaut; }
@@ -101,11 +101,12 @@ function majEtatNotes() {
 // ---------- données ----------
 async function init() {
   S.etat = chargerEtat();
-  const [sheet, links, steam, up, status, taxo, cat, manuels, consoles] = await Promise.all([
+  const [sheet, links, steam, up, status, taxo, cat, manuels, consoles, adultes] = await Promise.all([
     charger("data/sheet_games.json", { games: [] }), charger("data/sheet_steam.json", {}),
     charger("data/steam_games.json", { games: [] }), charger("data/upcoming.json", { upcoming: [] }),
     charger("data/robot_status.json", null), charger("data/taxo.json", null),
     charger("data/catalogue_games.json", { games: [] }), charger("data/appid_overrides.json", {}), charger("data/console_games.json", { games: [] }),
+    charger("data/adultes_games.json", { games: [] }),
   ]);
   if (taxo) S.taxo = taxo;
   S.status = status; S.upcoming = up.upcoming || [];
@@ -141,11 +142,18 @@ async function init() {
     ajouter(g);
   }
   // Catalogue complet : bons jeux plus anciens trouvés par le robot
-  for (const c of cat.games) {
-    const g = { ...c, platform: "PC", id: idDe(c.title, c.appid), tags: Scoring.normTags(cat.tags ? c.tags.map(t => cat.tags[t]).filter(Boolean) : c.tags) };
+  const duStore = (c, noms) => {
+    const g = { ...c, platform: "PC", id: idDe(c.title, c.appid), tags: Scoring.normTags(noms ? c.tags.map(t => noms[t]).filter(Boolean) : c.tags) };
     if (c.date) g.year = +c.date.slice(0, 4);
     if (c.img) g.image = "https://shared.akamai.steamstatic.com/store_item_assets/" + c.img;
     if (!Scoring.intrus(g.title, g.tags)) ajouter(g);   // l'identifiant contient l'appid : un jeu déjà connu n'est pas ajouté deux fois
+  };
+  for (const c of cat.games) duStore(c, cat.tags);
+  // Jeux adultes, que la recherche publique de Steam cache en partie : seuils plus bas, dans leur propre fichier
+  const recentMin = new Date(Date.now() - 60 * 864e5).toISOString().slice(0, 10);
+  for (const c of adultes.games) {
+    const deja = S.parId.get(idDe(c.title, c.appid));
+    if (deja) deja.adulte = 1; else duStore({ ...c, recent: c.date >= recentMin }, adultes.tags);
   }
   // Jeux Switch (Wikidata + Wikipédia) : ceux qui ne sont pas déjà là, et ceux de Steam qui existent aussi sur Switch
   const surSwitch = new Set(consoles.sur_switch), parTitre = new Map(S.jeux.map(g => [norm(g.title), g]));
@@ -225,7 +233,7 @@ function notesActuelles() {
 
 // ---------- filtres ----------
 const tete = g => g.tags.slice(0, 8);
-const estAdulte = g => tete(g).some(t => S.taxo.adulte.tags.includes(t));
+const estAdulte = g => !!g.adulte || tete(g).some(t => S.taxo.adulte.tags.includes(t));
 const estCoop = g => g.coop || g.tags.some(t => /co-op|coop/.test(t));
 const genreDe = x => { for (const t of x.g.tags) if (S.taxo.genres[t]) return S.taxo.genres[t]; return null; };
 const exclus = () => Scoring.normTags(S.etat.reglages.exclus || "");

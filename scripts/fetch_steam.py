@@ -10,6 +10,9 @@
      IStoreBrowseService/GetItems complète par paquets de 100 (tags, date, image, coop, description).
      Refait une fois par semaine, ou dès que ses réglages changent.
 
+  4. adultes : la recherche du store cache les jeux « adultes seulement » aux visiteurs non connectés ; IStoreQueryService les donne.
+     Seuils plus bas que le catalogue (souvent peu connus), fichier à part : adultes_games.json.
+
 Sources (pas de SteamDB : son site interdit le scraping) : recherche du store Steam, IUserReviewsService/GetAppReviews,
 store appdetails (date, image, catégories coop, metacritic), SteamSpy (temps de jeu médian, tags des sorties récentes).
 
@@ -635,6 +638,62 @@ def update_catalogue():
     ecrire_lignes("catalogue_games.json", entete, "games", sorted(games, key=lambda g: g["appid"]))
 
 
+# ---------- étape 4 : jeux adultes ----------
+
+TAGS_ADULTES = [9130, 24904, 12095, 6650]   # hentai, NSFW, contenu sexuel, nudité
+JAMAIS = re.compile(r"\b(loli\w*|shota\w*|underage|minors?)\b", re.I)   # rien qui évoque des mineurs, quel que soit le seuil
+
+
+def est_adulte(it):
+    """Contenu adulte déclaré par l'éditeur (3 = adultes seulement, 4 = fréquent), ou étiquette explicite parmi les premières."""
+    return bool({3, 4} & set(it.get("content_descriptorids") or [])) or bool({9130, 24904} & {t["tagid"] for t in (it.get("tags") or [])[:8]})
+
+
+def update_adultes():
+    cfg = CONFIG["adultes"]
+    ancien = load("adultes_games.json", {"games": []})
+    reglages = json.dumps(cfg, sort_keys=True)
+    STATUS["adultes_games"] = len(ancien["games"])
+    if ancien.get("reglages") == reglages and days_since(ancien.get("jour")) < cfg["refaire_jours"]:
+        return
+    print("Jeux adultes…")
+    noms = {t["tagid"]: t["name"].lower() for t in get("https://store.steampowered.com/tagdata/populartags/english") or []}
+    games, desc, vus, total, pannes = {}, {}, 0, None, 0
+    for k in range(cfg["pages_max"]):
+        q = {"query": {"start": k * 100, "count": 100, "sort": 21, "filters": {"released_only": True, "type_filters": {"include_games": True},
+                                                                              "tagids_must_match": [{"tagids": [str(t) for t in TAGS_ADULTES]}]}},
+             "context": {"language": "english", "country_code": "US", "steam_realm": 1}, "data_request": GETITEMS}
+        r = (get("https://api.steampowered.com/IStoreQueryService/Query/v1/", {"input_json": json.dumps(q)}) or {}).get("response") or {}
+        items = r.get("store_items") or []
+        source("query_adultes", bool(items))
+        total = (r.get("metadata") or {}).get("total_matching_records") or total
+        if not items:
+            pannes += 1
+            if pannes >= 3 or (total and k * 100 >= total):
+                break
+            continue
+        vus += len(items)
+        for it in items:
+            g, texte = fiche_catalogue(it)
+            if not g or not est_adulte(it) or g["steamdbN"] < cfg["avis_min"] or (g["steamdb"] or 0) < cfg["note_steamdb_min"]:
+                continue
+            if JAMAIS.search(f"{g['title']} {texte or ''}"):
+                continue
+            g["adulte"] = 1
+            games[g["appid"]] = g
+            if texte:
+                desc[g["appid"]] = texte
+    print(f"  {vus} vus sur {total}, {len(games)} gardés ({elapsed_min():.1f} min)")
+    if not noms or len(games) < max(cfg["minimum"], 0.5 * len(ancien["games"])):
+        STATUS["warnings"].append(f"Jeux adultes : seulement {len(games)} récupérés, l'ancienne liste est gardée.")
+        return
+    STATUS["adultes_games"] = len(games)
+    l = sorted(games.values(), key=lambda g: g["appid"])
+    ecrire_lignes("adultes_games.json", {"updated": now_iso(), "jour": TODAY.isoformat(), "reglages": reglages,
+                                         "tags": {str(i): noms[i] for i in sorted({t for g in l for t in g["tags"]}) if i in noms}}, "games", l)
+    ecrire_lignes("adultes_descriptions.json", {"updated": now_iso()}, "textes", [[i, t] for i, t in sorted(desc.items())])
+
+
 # ---------- bilan ----------
 
 def now_iso():
@@ -670,7 +729,7 @@ def main(argv=None):
     p.add_argument("--dry-run", action="store_true", help="n'écrit rien dans data/")
     p.add_argument("--limit", type=int, help="nombre maximum de jeux par étape")
     p.add_argument("--appid", type=int, help="teste un seul jeu et affiche le résultat")
-    p.add_argument("--only", choices=["nouveautes", "sheet", "catalogue"], help="une seule étape")
+    p.add_argument("--only", choices=["nouveautes", "sheet", "adultes", "catalogue"], help="une seule étape")
     a = p.parse_args(argv)
     ARGS.dry_run, ARGS.limit = a.dry_run, a.limit
     STATUS["dry_run"] = a.dry_run
@@ -683,7 +742,7 @@ def main(argv=None):
         enrich(e, a.appid)
         print(json.dumps(e, ensure_ascii=False, indent=1))
         return 0 if rv else 1
-    steps = {"nouveautes": update_new_releases, "sheet": update_sheet_games, "catalogue": update_catalogue}
+    steps = {"nouveautes": update_new_releases, "sheet": update_sheet_games, "adultes": update_adultes, "catalogue": update_catalogue}
     for name, fn in steps.items():
         if a.only in (None, name):
             try:

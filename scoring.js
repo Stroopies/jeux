@@ -10,7 +10,7 @@
 // Utilisable dans le navigateur (window.Scoring) et dans Node (module.exports).
 (function (root) {
   const TRANCHES = [2000, 20000];
-  const PLANCHER_AVIS = 100;
+  const PLANCHER_AVIS = 100, PLANCHER_ADULTES = 20;
   const NOTE_AIME = 8;
   const POIDS_VOISINS = [0.6, 0.25, 0.15], BONUS_NOTE = 0.15;
   const PART_QUALITE = 0.25, PART_ENVIES = 0.2, RIDGE = 0.7, MIN_ENVIES = 20;
@@ -102,6 +102,8 @@
 
   // ---------- qualité équitable ----------
   function tranche(g) {
+    // Jeux adultes peu connus : comparés entre eux, dès 20 avis (demande de Gaylor : ils passent sous les radars)
+    if (g.adulte && g.steamdb != null && (g.steamdbN || 0) >= PLANCHER_ADULTES && g.steamdbN < TRANCHES[0]) return "adulte";
     if (g.steamdb != null && (g.steamdbN || 0) >= PLANCHER_AVIS)
       return g.steamdbN < TRANCHES[0] ? "petit" : g.steamdbN < TRANCHES[1] ? "moyen" : "gros";
     if (!g.steamdb && g.metacritic && g.metacritic.critic) return "console";
@@ -119,7 +121,7 @@
 
   function notoriete(g) {
     const t = tranche(g);
-    return { petit: "Confidentiel", moyen: "Connu", gros: "Très connu", console: "Console" }[t] || "Peu d'avis";
+    return { petit: "Confidentiel", adulte: "Confidentiel", moyen: "Connu", gros: "Très connu", console: "Console" }[t] || "Peu d'avis";
   }
 
   // ---------- calcul complet ----------

@@ -190,3 +190,23 @@ def test_images_du_sheet(monkeypatch):
     f.update_images(links)                       # déjà vu aujourd'hui : aucun nouvel appel
     assert appels == [1, 2] and links["A"]["image"].endswith("abc/header.jpg") and not links["B"].get("image")
     assert f.same_game("BioShock", "BioShock™ (2007)")
+
+
+def test_adultes(monkeypatch, tmp_path):
+    monkeypatch.setattr(f, "DATA", tmp_path)
+    monkeypatch.setitem(f.CONFIG, "adultes", {"pages_max": 5, "avis_min": 20, "note_steamdb_min": 65, "refaire_jours": 2, "minimum": 1})
+    it = lambda i, n, pct, d=(), tags=(), nom="Jeu", txt="Un jeu.": {
+        "success": 1, "type": 0, "appid": i, "id": i, "name": nom, "content_descriptorids": list(d), "tags": [{"tagid": t} for t in tags],
+        "reviews": {"summary_filtered": {"review_count": n, "percent_positive": pct}}, "basic_info": {"short_description": txt}}
+    pages = [[it(1, 30, 90, [3]), it(2, 25, 88, [], [9130]), it(3, 10, 100, [3]), it(4, 500, 50, [3]), it(5, 5000, 95, [1, 5], [12095]), it(6, 90, 95, [3], [], "Jeu", "An underage story")]]
+
+    def get(url, params=None, **k):
+        if "populartags" in url:
+            return [{"tagid": 9130, "name": "Hentai"}]
+        p = json.loads(params["input_json"])["query"]["start"] // 100
+        return {"response": {"metadata": {"total_matching_records": 6}, "store_items": pages[p] if p < len(pages) else []}}
+    monkeypatch.setattr(f, "get", get)
+    f.STATUS.update(problems=[], warnings=[])
+    f.update_adultes()
+    d = json.loads((tmp_path / "adultes_games.json").read_text())
+    assert [g["appid"] for g in d["games"]] == [1, 2] and all(g["adulte"] for g in d["games"]) and not f.STATUS["warnings"]
