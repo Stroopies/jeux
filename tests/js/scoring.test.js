@@ -98,3 +98,10 @@ test("jeux adultes peu connus : notés dès 20 avis, comparés entre eux", () =>
   assert.equal(S.tranche({ steamdb: 80, steamdbN: 25 }), null);
   assert.equal(S.tranche({ adulte: 1, steamdb: 80, steamdbN: 5000 }), "moyen");
 });
+test("peu de jeux aimés : la qualité remplace les goûts, puis les goûts prennent leur place", () => {
+  const c = Array.from({ length: 30 }, (_, i) => ({ id: "c" + i, title: "c" + i, tags: ["t" + (i % 5)], steamdb: 70 + i, steamdbN: 500 }));
+  const vide = S.classer(c, []);
+  assert.ok(vide.every(x => x.score === x.qualite && x.partGouts === 0));
+  const huit = S.classer(c, Array.from({ length: 8 }, (_, i) => ({ id: "n" + i, title: "n" + i, tags: ["t1"], note: 9 })));
+  assert.equal(huit[0].partGouts, 0.75);
+});

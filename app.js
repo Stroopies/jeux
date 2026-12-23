@@ -14,7 +14,7 @@ const idDe = (title, appid) => appid ? "s" + appid : "t:" + norm(title);
 
 const S = {
   jeux: [], parId: new Map(), finisBase: new Map(), alias: new Map(), upcoming: [], status: null, taxo: { genres: {}, adulte: { tags: [], rang_max: 8 } },
-  plat: "Tous", limite: PAS, nouveauxIds: new Set(), desc: new Map(), res: [], etat: null,
+  plat: "Tous", limite: PAS, nouveauxIds: new Set(), monde: "jeux", nbNotes: {}, desc: new Map(), res: [], etat: null,
 };
 
 // ---------- état local (statuts, notes, réglages) ----------
@@ -52,7 +52,6 @@ async function chargerNuage() {
   return m;
 }
 function appliquerReglages() {
-  $("#fAdultes").value = S.etat.reglages.adultes || "tous";
   $("#exclus").value = S.etat.reglages.exclus || "";
 }
 function migrerAncien() {
@@ -233,7 +232,10 @@ function notesActuelles() {
 
 // ---------- filtres ----------
 const tete = g => g.tags.slice(0, 8);
-const estAdulte = g => !!g.adulte || tete(g).some(t => S.taxo.adulte.tags.includes(t));
+// Deux mondes séparés : « jeux » et « adultes ». Un classement à la main (bouton dans Détail) l'emporte.
+const estAdulte = g => { const m = (S.etat.reglages.mondes || {})[g.id]; return m ? m === "adultes" : !!g.adulte || tete(g).some(t => S.taxo.adulte.tags.includes(t)); };
+const mondeDe = g => (estAdulte(g) ? "adultes" : "jeux");
+const mondeId = id => mondeDe(S.parId.get(id) || { id, tags: (S.finisBase.get(id) || {}).tags || Scoring.normTags((S.etat.jeux[id] || {}).tags) });
 const estCoop = g => g.coop || g.tags.some(t => /co-op|coop/.test(t));
 const genreDe = x => { for (const t of x.g.tags) if (S.taxo.genres[t]) return S.taxo.genres[t]; return null; };
 const exclus = () => Scoring.normTags(S.etat.reglages.exclus || "");
@@ -248,12 +250,16 @@ function calculer() {
   const envies = Object.entries((S.etat.reglages.test || {}).n || {}).filter(([id, n]) => n > 0 && S.parId.has(id))
     .map(([id, note]) => { const g = S.parId.get(id); return { id, note, tags: g.tags, origine: g.repere ? "sheet" : g.recent ? "recent" : "ancien" }; });
   // Rien n'a changé dans ses notes (simple filtre, recherche…) : on garde le classement déjà calculé
-  const cle = JSON.stringify([pool.length, notes.map(n => [n.id, n.note]), envies.map(e => [e.id, e.note])]);
+  const cle = JSON.stringify([pool.length, notes.map(n => [n.id, n.note]), envies.map(e => [e.id, e.note]), S.etat.reglages.mondes || {}]);
   if (cle === S.cleCalcul) return;
   S.cleCalcul = cle;
-  S.res = Scoring.classer(pool, notes, envies);
+  // Chaque monde a ses notes, ses réponses au test et ses rangs : l'un n'influence jamais l'autre
+  S.res = ["jeux", "adultes"].flatMap(m => {
+    const n = notes.filter(x => mondeId(x.id) === m);
+    S.nbNotes[m] = n.length;
+    return Scoring.classer(pool.filter(g => mondeDe(g) === m), n, envies.filter(e => mondeId(e.id) === m));
+  });
   S.parRes = new Map(S.res.map(x => [x.g.id, x]));
-  S.nbNotes = notes.length;
 }
 
 // ---------- rendu ----------
@@ -287,16 +293,16 @@ function carte(x, rang) {
       ${resume(g) ? `<div class="desc">${esc(resume(g))}</div>` : ""}
       <details><summary>Détail</summary>
         <div class="detail">
-          <div>${x.qualite != null ? `Score <b>${sur100(x.score)}</b> = ¾ Tes goûts <b>${sur100(x.gouts)}</b> (comparés aux autres suggestions) + ¼ Qualité <b>${sur100(x.qualite)}</b> (comparée aux jeux « ${Scoring.notoriete(g)} »)` : `Qualité : pas de note fiable (moins de 100 avis) · Tes goûts <b>${sur100(x.gouts)}</b>`}</div>
+          <div>${x.qualite != null ? `Score <b>${sur100(x.score)}</b> = ${Math.round(100 * x.partGouts)} % Tes goûts <b>${sur100(x.gouts)}</b> (comparés aux autres suggestions${estAdulte(g) ? " 18+" : ""}) + ${Math.round(100 - 100 * x.partGouts)} % Qualité <b>${sur100(x.qualite)}</b> (comparée aux jeux « ${Scoring.notoriete(g)} »)` : `Qualité : pas de note fiable (moins de 100 avis) · Tes goûts <b>${sur100(x.gouts)}</b>`}</div>
           ${x.envie.plus.length || x.envie.moins.length ? `<div>D'après ton test : ${[x.envie.plus.length ? `+ ${esc(x.envie.plus.join(", "))}` : "", x.envie.moins.length ? `− ${esc(x.envie.moins.join(", "))}` : ""].filter(Boolean).join(" · ")}</div>` : ""}
           <div>Ressemble à : ${x.r.voisins.map(v => `${esc(v.title)} (noté ${fmt(v.note)}, proche à ${sur100(v.s)} %)`).join(", ") || "aucun de tes jeux aimés"}</div>
           <div class="alltags">${g.tags.slice(0, 12).map(t => `<span class="tag">${esc(t)}</span>`).join("")}</div>
-          <div class="row">${liens} ${st === "encours" ? bouton("pause", "⏸ En pause") : ""}</div>
+          <div class="row">${liens} <button class="act" data-act="monde">${estAdulte(g) ? "Ranger dans les jeux" : "Ranger dans les 18+"}</button> ${st === "encours" ? bouton("pause", "⏸ En pause") : ""}</div>
         </div>
       </details>
     </div>
     <div class="side">
-      <div class="verdictBloc">${x.score != null ? `<div class="scoreS" title="¾ tes goûts, ¼ qualité">${sur100(x.score)}<small>/ 100</small></div>` : ""}<span class="verdict ${verdictCls}">${x.verdict}</span></div>
+      <div class="verdictBloc">${x.score != null ? `<div class="scoreS" title="Tes goûts et la qualité">${sur100(x.score)}<small>/ 100</small></div>` : ""}<span class="verdict ${verdictCls}">${x.verdict}</span></div>
       <div class="acts">${bouton("envie", "♡")}${bouton("encours", "▶")}${bouton("fini", "✓")}${bouton("non", "✕")}</div>
     </div>
   </li>`;
@@ -311,12 +317,11 @@ function imageKo(el) {
 const source = () => S.etat.reglages.source || "nouveaux";   // Explorer montre d'abord ce qu'il n'avait pas déjà repéré
 function filtrer(liste, { avecFiltres }) {
   const q = $("#search").value.trim().toLowerCase(), nq = norm(q);
-  const ad = S.etat.reglages.adultes || "tous", caches = $("#fCaches").checked;
+  const caches = $("#fCaches").checked;
   return liste.filter(x => {
     const g = x.g, i = infoDe(g.id);
     if (!caches && ((i && i.statut === "non") || estExclu(g))) return false;
-    if (ad === "masquer" && estAdulte(g)) return false;
-    if (ad === "seuls" && !estAdulte(g)) return false;
+    if (mondeDe(g) !== S.monde) return false;
     if (!avecFiltres) return true;
     const so = source(); if (!q && so !== "tout" && (so === "sheet") !== !!g.repere) return false;
     if (S.plat !== "Tous" && !(S.plat === "Switch" ? /^Switch/.test(g.platform) && !g.ailleurs : g.platform === S.plat)) return false;
@@ -341,7 +346,8 @@ function rendre() {
     : [...Scoring.ordonner(filtrer(notes, { avecFiltres: true }), genreDe), ...filtrer(sansNote, { avecFiltres: true })];
   $("#exploList").innerHTML = liste.slice(0, S.limite).map((x, k) => carte(x, k + 1)).join("") || `<li class="empty">Aucun jeu ne correspond.</li>`;
   $("#more").hidden = liste.length <= S.limite;
-  $("#exploInfo").textContent = `${liste.length} jeux · ${fTri ? (fTri === "note" ? "classés par note Steam, sans tenir compte de tes goûts" : "du plus récent au plus ancien") : `classés à 75 % sur tes goûts (tes ${S.nbNotes} jeux notés et ton test) et à 25 % sur la qualité (comparée aux jeux de même taille) · au plus 3 jeux d'un même genre dans les 20 premiers`}`;
+  const pg = Math.round(100 * ((S.res.find(x => mondeDe(x.g) === S.monde) || {}).partGouts || 0));
+  $("#exploInfo").textContent = `${liste.length} jeux · ${fTri ? (fTri === "note" ? "classés par note Steam, sans tenir compte de tes goûts" : "du plus récent au plus ancien") : `classés à ${pg} % sur tes goûts (tes ${S.nbNotes[S.monde]} jeux ${S.monde === "adultes" ? "18+ " : ""}notés et ton test) et à ${100 - pg} % sur la qualité (comparée aux jeux de même taille) · au plus 3 jeux d'un même genre dans les 20 premiers`}`;
 
   // Aujourd'hui
   const recents = Scoring.ordonner(filtrer(S.res.filter(x => x.g.recent && x.score != null), { avecFiltres: false }), genreDe);
@@ -349,13 +355,14 @@ function rendre() {
   $("#nouvHint").textContent = nb ? `${nb} nouvelle(s) depuis ta dernière visite` : "rien de nouveau depuis ta dernière visite";
   const tri = [...recents.filter(x => S.nouveauxIds.has(x.g.id)), ...recents.filter(x => !S.nouveauxIds.has(x.g.id))];
   $("#nouvList").innerHTML = tri.slice(0, 40).map((x, k) => carte(x, k + 1)).join("") || `<li class="empty">Le robot n'a pas encore trouvé de sortie récente.</li>`;
-  const enCours = S.res.filter(x => { const i = infoDe(x.g.id); return i && (i.statut === "encours" || (i.statut === "pause" && i.reprendre)); });
+  const enCours = S.res.filter(x => mondeDe(x.g) === S.monde).filter(x => { const i = infoDe(x.g.id); return i && (i.statut === "encours" || (i.statut === "pause" && i.reprendre)); });
   $("#blocReprendre").innerHTML = enCours.length ? `<h2>En cours et à reprendre</h2><ol class="list">${enCours.map(x => carte(x)).join("")}</ol>` : "";
   renderRobot(); renderTest();
   $("#upcoming").innerHTML = S.upcoming.map(u => `<li><span>${esc(u.title)}</span><span class="meta">${esc(u.date)}</span></li>`).join("");
 
   renderPile();
-  $("#railJeux").innerHTML = tri.slice(0, 12).map(x => `<button class="vign large" data-media="jeux"><div class="thumb${x.g.image ? "" : " vide"}">${x.g.image ? `<img loading="lazy" src="${esc(x.g.image)}" alt="" onerror="imageKo(this)">` : ""}<div class="ph">${esc(x.g.title[0] || "?")}</div></div><span class="title">${esc(x.g.title)}</span><span class="sub">${x.g.steamdb ? `<b>${fmt(x.g.steamdb)} %</b> SteamDB` : ""}${x.score != null ? ` <span class="why">◆ ${sur100(x.score)}${x.verdict === "Pour toi" ? " Pour toi" : ""}</span>` : ""}</span></button>`).join("");
+  const accueil = S.res.filter(x => x.g.recent && x.score != null && !estAdulte(x.g) && !((infoDe(x.g.id) || {}).statut === "non") && !estExclu(x.g)).sort((x, y) => S.nouveauxIds.has(y.g.id) - S.nouveauxIds.has(x.g.id) || y.score - x.score);
+  $("#railJeux").innerHTML = accueil.slice(0, 12).map(x => `<button class="vign large" data-media="jeux"><div class="thumb${x.g.image ? "" : " vide"}">${x.g.image ? `<img loading="lazy" src="${esc(x.g.image)}" alt="" onerror="imageKo(this)">` : ""}<div class="ph">${esc(x.g.title[0] || "?")}</div></div><span class="title">${esc(x.g.title)}</span><span class="sub">${x.g.steamdb ? `<b>${fmt(x.g.steamdb)} %</b> SteamDB` : ""}${x.score != null ? ` <span class="why">◆ ${sur100(x.score)}${x.verdict === "Pour toi" ? " Pour toi" : ""}</span>` : ""}</span></button>`).join("");
 }
 
 function renderRobot() {
@@ -374,7 +381,7 @@ function ligne(id, extra = "") {
 }
 
 function renderPile() {
-  const ids = Object.keys(S.etat.jeux);
+  const ids = Object.keys(S.etat.jeux).filter(id => mondeId(id) === S.monde);
   const de = st => ids.filter(id => { const i = infoDe(id); return i && i.statut === st; });
   const bloc = (titre, liste, extra, ouvert = true) => liste.length ? `<details class="bloc" ${ouvert ? "open" : ""}><summary>${titre} <span class="hint">${liste.length}</span></summary><ul class="plain">${liste.map(id => ligne(id, extra(id))).join("")}</ul></details>` : "";
   const b = (act, l) => `<button class="btn small ghost" data-act="${act}">${l}</button>`;
@@ -388,8 +395,8 @@ function renderPile() {
     || `<p class="meta">Ta pile est vide. Dans Explorer ou Aujourd'hui : ♡ envie, ▶ en cours, ✓ fini et noté, ✕ pas pour moi.</p>`;
 
   const q = norm($("#searchFinis").value);
-  const finis = notesActuelles().filter(p => p.statut === "fini").filter(p => !q || norm(p.title).includes(q)).sort((a, b) => b.note - a.note);
-  $("#finisInfo").textContent = `${finis.length} jeux · moyenne ${fmt(finis.reduce((s, p) => s + p.note, 0) / (finis.length || 1), 1)}`;
+  const finis = notesActuelles().filter(p => p.statut === "fini" && mondeId(p.id) === S.monde).filter(p => !q || norm(p.title).includes(q)).sort((a, b) => b.note - a.note);
+  $("#finisInfo").textContent = `${finis.length} jeux${S.monde === "adultes" ? " 18+" : ""} · moyenne ${fmt(finis.reduce((s, p) => s + p.note, 0) / (finis.length || 1), 1)}`;
   $("#finisBody").innerHTML = finis.map(p => `<tr data-id="${esc(p.id)}"><td>${esc(p.title)}</td><td><button class="btn small ghost" data-act="fini">${fmt(p.note)}</button></td><td class="lacts"><button class="btn small ghost" data-act="supprimer" title="Retirer de mes jeux">✕</button></td></tr>`).join("");
 }
 
@@ -436,6 +443,12 @@ function topIds() {
 
 function action(id, act) {
   const i = infoDe(id);
+  if (act === "monde") {
+    const g = S.parId.get(id); if (!g) return;
+    const vers = estAdulte(g) ? "jeux" : "adultes";
+    S.etat.reglages.mondes = { ...S.etat.reglages.mondes, [id]: vers }; S.etat.reglages.maj = Date.now(); sauver(); rendre();
+    return toast(`${g.title} : rangé dans ${vers === "adultes" ? "les 18+" : "les jeux"}`);
+  }
   if (act === "fini") return demanderNote(id);
   if (act === "noter") return demanderNote(id, true);   // note sans changer le statut
   if (act === "supprimer") {
@@ -466,7 +479,7 @@ const REPERES = {
 };
 // Jeux déjà notés n+1, n et n-1 (sans le jeu en cours), les derniers notés d'abord
 function comparables(id, n, liste) {
-  const notes = liste || notesActuelles().filter(x => x.id !== id).reverse()
+  const notes = liste || notesActuelles().filter(x => x.id !== id && mondeId(x.id) === mondeId(id)).reverse()
     .sort((a, b) => ((S.etat.jeux[b.id] || {}).maj || 0) - ((S.etat.jeux[a.id] || {}).maj || 0));
   return [n + 1, n, n - 1].filter(v => v >= 0 && v <= 10).map(v => ({ v, jeux: notes.filter(x => Math.round(x.note) === v) }));
 }
@@ -523,6 +536,10 @@ function choisirMedia(m) {
   scrollTo(0, 0);
 }
 document.addEventListener("click", e => { const b = e.target.closest("[data-media]"); if (b && b !== document.body) choisirMedia(b.dataset.media); });
+$("#mondes").addEventListener("click", e => {
+  const b = e.target.closest("[data-monde]"); if (!b) return;
+  S.monde = b.dataset.monde; S.limite = PAS; $$("#mondes button").forEach(x => x.classList.toggle("on", x === b)); rendre();
+});
 $("#tabs").addEventListener("click", e => {
   const b = e.target.closest("button"); if (!b) return;
   $$("#tabs button").forEach(x => x.classList.toggle("on", x === b));
@@ -535,7 +552,6 @@ $("#platforms").addEventListener("click", e => {
 for (const id of ["search", "fTri", "fTaille", "fDuree", "fCoop", "fCaches"])
   $("#" + id).addEventListener(id === "search" ? "input" : "change", () => { S.limite = PAS; rendre(); });
 $("#sources").addEventListener("click", e => { const b = e.target.closest("[data-source]"); if (!b) return; S.etat.reglages.source = b.dataset.source; S.etat.reglages.maj = Date.now(); S.limite = PAS; sauver(); rendre(); });
-$("#fAdultes").addEventListener("change", e => { S.etat.reglages.adultes = e.target.value; S.etat.reglages.maj = Date.now(); sauver(); rendre(); });
 $("#exclus").addEventListener("change", e => { S.etat.reglages.exclus = e.target.value; S.etat.reglages.maj = Date.now(); sauver(); rendre(); });
 $("#cloudBtn").addEventListener("click", async () => {
   try {
@@ -582,8 +598,8 @@ $("#addDlg").addEventListener("close", () => {
 // ---------- test d'envie (à l'aveugle : ni score, ni avis, ni ressemblance) ----------
 const TEST_N = 100;
 const test = () => S.etat.reglages.test || null;
-const testRestants = t => t.ids.filter(id => t.n[id] == null && S.parId.has(id));
-const testNotes = t => Object.values(t.n).filter(v => v > 0).length;
+const testRestants = t => t.ids.filter(id => t.n[id] == null && S.parId.has(id) && mondeId(id) === S.monde);
+const testNotes = t => Object.entries(t.n).filter(([id, v]) => v > 0 && mondeId(id) === S.monde).length;
 function garderTest(t) { S.etat.reglages.test = t; S.etat.reglages.maj = Date.now(); sauver(); renderTest(); }
 function renderTest() {
   const t = test(), el = $("#testInfo"), reste = t && testRestants(t).length;
@@ -592,12 +608,12 @@ function renderTest() {
     : `<div><b>${testNotes(t)} envies notées</b> <span class="muted">· elles ajustent tes scores. Plus il y en a, plus ils sont justes.</span></div><button class="btn ghost" data-test="plus">Noter 30 jeux de plus</button>`;
 }
 function montrerTest() {
-  const t = test(), id = testRestants(t)[0], faits = Object.keys(t.n).length;
+  const t = test(), id = testRestants(t)[0], faits = Object.keys(t.n).filter(x => mondeId(x) === S.monde).length, total = t.ids.filter(x => mondeId(x) === S.monde).length;
   if (!id) {
     $("#testCorps").innerHTML = `<h3>C'est fini, merci !</h3><p>${testNotes(t)} jeux notés. Tes scores sont déjà à jour.</p>`; return;
   }
   const g = S.parId.get(id), infos = [g.platform, g.year, dureeTxt(g), estCoop(g) ? "coop" : ""].filter(Boolean).join(" · ");
-  $("#testCorps").innerHTML = `<div class="sub">${faits + 1} sur ${t.ids.length}</div><progress max="${t.ids.length}" value="${faits}"></progress>
+  $("#testCorps").innerHTML = `<div class="sub">${faits + 1} sur ${total}</div><progress max="${total}" value="${faits}"></progress>
     ${g.image ? `<img src="${esc(g.image)}" alt="" onerror="this.remove()">` : ""}<h3>${esc(g.title)}</h3><div class="sub">${esc(infos)}</div>${resume(g) ? `<p>${esc(resume(g))}</p>` : ""}
     <div class="alltags">${g.tags.slice(0, 12).map(x => `<span class="tag">${esc(x)}</span>`).join("")}</div>
     ${g.appid ? `<p class="sub"><a href="https://store.steampowered.com/app/${g.appid}/" target="_blank" rel="noopener">Bande-annonce et description sur Steam</a></p>` : ""}
@@ -613,7 +629,7 @@ function actionTest(quoi, v) {
   } else if (quoi === "fichier") $("#exportBtn").click();
   else {
     const t = structuredClone(test());
-    if (quoi === "retour") { const d = t.ordre.pop(); if (d) delete t.n[d]; }
+    if (quoi === "retour") { const k = t.ordre.findLastIndex(x => mondeId(x) === S.monde); if (k >= 0) delete t.n[t.ordre.splice(k, 1)[0]]; }
     else { const id = testRestants(t)[0]; if (!id) return; t.n[id] = +v; t.ordre.push(id); }
     garderTest(t); montrerTest();
   }

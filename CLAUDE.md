@@ -43,7 +43,7 @@ Appli perso de suggestions de jeux pour Gaylor (et peut-être quelques proches).
 - Robots programmés le soir (19h43 et 20h37 UTC) : GitHub les lance avec des heures de retard.
 - Test d'envie : `reglages.test` = `{ids, n: {id: 1-10, 0 = passé}, ordre}`, prolongeable par 30. Les jeux repérés dans le sheet y ont 7,5 de moyenne, les sorties récentes 5,1 : cet écart est isolé dans l'apprentissage et n'est pas utilisé dans le score.
 - Un **abandon n'est pas un signal négatif** ; « Pas pour moi » masque sans toucher aux goûts. Un jeu **en pause peut être noté** (il reste en pause, sa note compte dans les goûts, jamais comparé à lui-même). Les 350 jeux du sheet sont du repérage, pas des envies.
-- Jeux adultes **visibles par défaut** (filtres « masqués » / « seulement eux »). Coop : pas que le lundi.
+- **Jeux normaux et 18+ entièrement séparés** (demande de Gaylor, 23/12/2026) : bascule « Jeux / 18+ » (`S.monde`) sur les trois onglets, notes, test, comparaisons et rangs calculés à part. Adulte = `estAdulte` : classement à la main (`reglages.mondes`), sinon fichier du robot, sinon « hentai »/« nsfw » dans les 8 premières étiquettes. L'accueil ne montre que les jeux normaux. Avec moins de 8 jeux aimés, le poids des goûts baisse au profit de la qualité (`partGouts`). Coop : pas que le lundi.
 - Même origine que Sillons (`stroopies.github.io`) : clés localStorage préfixées `pioche.`.
 - Interface et textes en **français**.
 - **Notes de Gaylor = privées** : `localStorage pioche.base` + Firestore `utilisateurs/{uid}/pioche/base`, jamais dans ce dépôt public (ni ses listes de films, séries, animés, webtoons). Retirées du dépôt le 22/12/2026, historique git compris.

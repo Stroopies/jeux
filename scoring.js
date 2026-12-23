@@ -138,11 +138,14 @@
       const r = ressemblance(g.tags, prof, g.id), t = tranche(g);
       return { g, r, envie: effetEnvies(g.tags, w, prof.idf), qualite: t ? rangQ[t](noteQualite(g)) : null };
     });
+    // Avec très peu de jeux aimés (les 18+ au début), les goûts ne veulent encore rien dire : la qualité prend leur place
+    const confiance = Math.min(1, (notes.filter(n => n.note >= NOTE_AIME).length + envies.length / 4) / 8), partGouts = (1 - PART_QUALITE) * confiance;
     const rangA = centiles(res.map(x => x.r.valeur));
     const brut = x => rangA(x.r.valeur) + PART_ENVIES * x.envie.effet, rangG = centiles(res.map(brut));
     for (const x of res) {
       x.gouts = rangG(brut(x));
-      x.score = x.qualite == null ? null : PART_QUALITE * x.qualite + (1 - PART_QUALITE) * x.gouts;
+      x.score = x.qualite == null ? null : (1 - partGouts) * x.qualite + partGouts * x.gouts;
+      x.partGouts = partGouts;
     }
     const rangS = centiles(res.filter(x => x.score != null).map(x => x.score));
     for (const x of res) {
