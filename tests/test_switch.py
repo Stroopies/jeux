@@ -41,3 +41,9 @@ def test_etiquettes_et_fiche():
 def test_images_titre_exact(monkeypatch):
     monkeypatch.setattr(f, "appel", lambda u, d: {"query": {"pages": [{"title": "Pikmin 4", "thumbnail": {"source": "https://x/p4.jpg?utm=1"}}, {"title": "Autre"}]}})
     assert f.chercher_images([("Pikmin 4", 2023), ("Inconnu", 2020)]) == {"Pikmin 4": "https://x/p4.jpg"}
+
+
+def test_hors_jeu():
+    assert f.hors_jeu({"categories": ["inactive multiplayer online games", "nintendo switch games"]})
+    assert not f.hors_jeu({"categories": ["inactive multiplayer online games", "wii u games"]})
+    assert f.hors_jeu({"categories": ["video game expansion packs", "wii u games"]})

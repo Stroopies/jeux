@@ -260,7 +260,14 @@ def chercher_images(jeux):
 
 # Jouable ailleurs aujourd'hui (PC, consoles récentes, mobile) ; une vieille console ne compte pas : Super Mario Galaxy reste un jeu Switch
 AILLEURS = re.compile(r"windows|macos|linux|playstation [45]|xbox (one|series|cloud)|\bios\b|android|stadia")
-HORS_JEU = re.compile(r"expansion packs|downloadable content|inactive (massively )?multiplayer|discontinued|delisted|video game compilations of video games")
+HORS_JEU = re.compile(r"expansion packs|downloadable content")
+ARRETE = re.compile(r"inactive (massively )?multiplayer|discontinued|delisted")
+
+
+def hors_jeu(j):
+    """Extensions et jeux en ligne fermés. Un jeu Wii U ou 3DS au serveur coupé reste jouable sur Switch (Mario Kart 8)."""
+    c = " | ".join(j.get("categories") or [])
+    return bool(HORS_JEU.search(c) or (ARRETE.search(c) and not re.search(r"wii u games|nintendo 3ds games", c)))
 
 
 def fiche(j):
@@ -283,7 +290,8 @@ def main():
         print("Jeux Switch : liste récente, rien à faire")
         return 0
     jeux, gardes = recolter()
-    games = sorted((fiche(j) for j in gardes if not HORS_JEU.search(" | ".join(j.get("categories") or []))), key=lambda g: g["title"])
+    games = sorted((fiche(j) for j in gardes if not hors_jeu(j)), key=lambda g: g["title"])
+    print("Écartés :", ", ".join(j["article"] for j in gardes if hors_jeu(j)))
     if len(games) < max(50, len(ancien.get("games", [])) // 2):
         print(f"Récolte trop petite ({len(games)}), l'ancienne liste est gardée")
         return 1
