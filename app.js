@@ -160,7 +160,9 @@ async function init() {
   const surPC = new Set(S.jeux.filter(g => g.platform === "PC").map(g => norm(g.title)));
   for (const g of S.jeux) if (g.platform !== "PC" && surPC.has(norm(g.title))) g.ailleurs = 1;   // noté « Switch » dans le sheet, mais aussi sur PC
   const connus = [...parTitre.keys(), ...(lireBase() || []).map(p => norm(p.title))];
+  const titresConsole = new Set(consoles.games.map(c => c.title));
   for (const c of consoles.games) {
+    if (titresConsole.has(c.title.split(" – ")[0]) && c.title.includes(" – ")) continue;   // extension ou réédition d'un jeu déjà listé
     const n = norm(c.title), deja = parTitre.get(n);
     if (deja) { if (deja.platform === "PC") deja.aussiSwitch = true; else if (c.ailleurs) deja.ailleurs = 1; continue; }
     if (c.ailleurs && connus.some(t => t.startsWith(n))) continue;   // sorti aussi sur PC sous un titre plus long (« … Definitive Edition »)
