@@ -334,10 +334,14 @@ function rendre() {
   // Explorer
   $("#sources").innerHTML = [["nouveaux", "À découvrir"], ["sheet", "Déjà repérés"], ["tout", "Tout"]].map(([v, t]) => `<button class="chip${source() === v ? " on" : ""}" data-source="${v}">${t}</button>`).join("");
   const notes = S.res.filter(x => x.score != null), sansNote = S.res.filter(x => x.score == null);
-  const liste = [...Scoring.ordonner(filtrer(notes, { avecFiltres: true }), genreDe), ...filtrer(sansNote, { avecFiltres: true })];
+  // Tri par note : note SteamDB (Metacritic pour les jeux console), utile là où ses notes en disent peu sur ses goûts (jeux adultes…)
+  const fTri = $("#fTri").value, date = g => g.releaseDate || g.date || (g.year ? String(g.year) : ""), noteDe = g => g.steamdb || (g.metacritic || {}).critic || 0;
+  const liste = fTri === "note" ? filtrer(notes, { avecFiltres: true }).sort((x, y) => noteDe(y.g) - noteDe(x.g))
+    : fTri === "date" ? filtrer(notes, { avecFiltres: true }).sort((x, y) => date(y.g).localeCompare(date(x.g)))
+    : [...Scoring.ordonner(filtrer(notes, { avecFiltres: true }), genreDe), ...filtrer(sansNote, { avecFiltres: true })];
   $("#exploList").innerHTML = liste.slice(0, S.limite).map((x, k) => carte(x, k + 1)).join("") || `<li class="empty">Aucun jeu ne correspond.</li>`;
   $("#more").hidden = liste.length <= S.limite;
-  $("#exploInfo").textContent = `${liste.length} jeux · classés à 75 % sur tes goûts (tes ${S.nbNotes} jeux notés et ton test) et à 25 % sur la qualité (comparée aux jeux de même taille) · au plus 3 jeux d'un même genre dans les 20 premiers`;
+  $("#exploInfo").textContent = `${liste.length} jeux · ${fTri ? (fTri === "note" ? "classés par note Steam, sans tenir compte de tes goûts" : "du plus récent au plus ancien") : `classés à 75 % sur tes goûts (tes ${S.nbNotes} jeux notés et ton test) et à 25 % sur la qualité (comparée aux jeux de même taille) · au plus 3 jeux d'un même genre dans les 20 premiers`}`;
 
   // Aujourd'hui
   const recents = Scoring.ordonner(filtrer(S.res.filter(x => x.g.recent && x.score != null), { avecFiltres: false }), genreDe);
@@ -528,7 +532,7 @@ $("#platforms").addEventListener("click", e => {
   const b = e.target.closest("button"); if (!b) return;
   S.plat = b.dataset.p; $$("#platforms button").forEach(x => x.classList.toggle("on", x === b)); S.limite = PAS; rendre();
 });
-for (const id of ["search", "fTaille", "fDuree", "fCoop", "fCaches"])
+for (const id of ["search", "fTri", "fTaille", "fDuree", "fCoop", "fCaches"])
   $("#" + id).addEventListener(id === "search" ? "input" : "change", () => { S.limite = PAS; rendre(); });
 $("#sources").addEventListener("click", e => { const b = e.target.closest("[data-source]"); if (!b) return; S.etat.reglages.source = b.dataset.source; S.etat.reglages.maj = Date.now(); S.limite = PAS; sauver(); rendre(); });
 $("#fAdultes").addEventListener("change", e => { S.etat.reglages.adultes = e.target.value; S.etat.reglages.maj = Date.now(); sauver(); rendre(); });
