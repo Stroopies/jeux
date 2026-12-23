@@ -105,3 +105,9 @@ test("peu de jeux aimés : la qualité remplace les goûts, puis les goûts pren
   const trois = S.classer(c, Array.from({ length: 3 }, (_, i) => ({ id: "n" + i, title: "n" + i, tags: ["t1"], note: 9 })));
   assert.equal(trois[0].partGouts, 0.75);
 });
+test("goûts par tag : écart à la moyenne, un seul jeu ne fait pas un goût", () => {
+  const n = [...Array(6)].map((_, i) => ({ title: "a" + i, note: 9, tags: ["bien", "tous"] })).concat([...Array(6)].map((_, i) => ({ title: "b" + i, note: 5, tags: ["bof", "tous"] })), [{ title: "c", note: 9, tags: ["rare"] }]);
+  const g = Object.fromEntries(S.goutsParTag(n, [{ note: 10, origine: "x", tags: ["bien"] }, { note: 2, origine: "x", tags: ["bof"] }]).map(x => [x.tag, x]));
+  assert.ok(g.bien.gout > 1 && g.bof.gout < -1 && Math.abs(g.tous.gout) < 0.2 && g.rare.gout < 0.5);
+  assert.equal(g.bien.jeux.length, 6); assert.equal(g.bien.moyenne, 9); assert.equal(g.bien.envies.length, 1);
+});

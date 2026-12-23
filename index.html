@@ -37,6 +37,7 @@
     <button data-tab="aujourdhui" class="on">Aujourd'hui</button>
     <button data-tab="explorer">Explorer</button>
     <button data-tab="pile">Ma pile <span class="nb" id="nbPile"></span></button>
+    <button data-tab="gouts">Mes goûts</button>
   </nav>
   <!-- Aujourd'hui -->
   <section id="aujourdhui" class="tab on">
@@ -69,6 +70,16 @@
   </section>
 
   <!-- Ma pile -->
+  <section id="gouts" class="tab">
+    <div class="toolbar">
+      <input id="searchTags" type="search" placeholder="Chercher un tag…">
+      <label class="triT">Trier par <select id="triTags"><option value="plus">Préférés</option><option value="moins">Moins aimés</option><option value="nombre">Les plus joués</option></select></label>
+    </div>
+    <p class="meta" id="goutsInfo"></p>
+    <p class="meta">+1 = tu notes ces jeux environ un point au-dessus de ta moyenne. Un tag vu sur peu de jeux reste près de 0. Touche un tag pour voir les jeux qui comptent.</p>
+    <ul class="gouts" id="goutsList"></ul>
+    <button class="btn ghost more" id="moreTags">Afficher plus</button>
+  </section>
   <section id="pile" class="tab">
     <div id="pileBlocs"></div>
     <h2 class="gap">Mes jeux finis <span class="hint" id="finisInfo"></span></h2>

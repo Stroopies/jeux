@@ -162,3 +162,7 @@ header{position:relative}
 .desc{color:var(--txt);opacity:.85;font-size:.88rem;margin:.25rem 0;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .thumb.pochette img{object-fit:contain}
 #mondes{margin-bottom:.3rem}
+.gouts{list-style:none;padding:0;margin:.6rem 0}.gouts li{border-bottom:1px solid var(--line)}.gouts summary{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,2fr) 3rem minmax(0,1.1fr);gap:.7rem;align-items:center;padding:.55rem .2rem;cursor:pointer;list-style:none}.gouts summary::-webkit-details-marker{display:none}
+.gTag{font-weight:650;overflow-wrap:anywhere}.gBarre{position:relative;height:.55rem;background:var(--panel2);border-radius:99px}.gBarre::after{content:"";position:absolute;left:50%;top:-.15rem;bottom:-.15rem;width:1px;background:var(--mut)}.gBarre i{position:absolute;top:0;bottom:0;border-radius:99px}.gBarre i.plus{left:50%;background:var(--gem)}.gBarre i.moins{right:50%;background:var(--acc)}
+.gVal{text-align:right}.gVal.plus{color:var(--gem)}.gVal.moins{color:var(--acc)}.gNb{color:var(--mut);font-size:.82rem;text-align:right}.gouts details>p,.gouts details>button{margin:.2rem .2rem .7rem}.triT{display:flex;align-items:center;gap:.4rem;color:var(--mut)}
+@media (max-width:700px){.gouts summary{grid-template-columns:minmax(0,1fr) 34% 2.6rem;gap:.5rem}.gNb{grid-column:1/-1;text-align:left;margin-top:-.35rem}#tabs button{padding-left:.7rem;padding-right:.7rem}}

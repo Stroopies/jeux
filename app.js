@@ -14,7 +14,7 @@ const idDe = (title, appid) => appid ? "s" + appid : "t:" + norm(title);
 
 const S = {
   jeux: [], parId: new Map(), finisBase: new Map(), alias: new Map(), upcoming: [], status: null, taxo: { genres: {}, adulte: { tags: [], rang_max: 8 } },
-  plat: "Tous", limite: PAS, nouveauxIds: new Set(), monde: "jeux", nbNotes: {}, desc: new Map(), res: [], etat: null,
+  plat: "Tous", limite: PAS, nouveauxIds: new Set(), monde: "jeux", limiteTags: 30, nbNotes: {}, desc: new Map(), res: [], etat: null,
 };
 
 // ---------- état local (statuts, notes, réglages) ----------
@@ -243,12 +243,17 @@ const estExclu = g => { const ex = exclus(); return ex.length && tete(g).some(t 
 const duree = g => g.hltb || g.dureeMed || null;
 const dureeTxt = g => g.hltb ? fmt(g.hltb) + " h" : g.dureeMed ? "~" + fmt(g.dureeMed) + " h joué" : "";
 
+// Réponses au test d'envie, avec leurs étiquettes et leur origine
+function enviesActuelles() {
+  return Object.entries((S.etat.reglages.test || {}).n || {}).filter(([id, n]) => n > 0 && S.parId.has(id))
+    .map(([id, note]) => { const g = S.parId.get(id); return { id, note, tags: g.tags, origine: g.repere ? "sheet" : g.recent ? "recent" : "ancien" }; });
+}
+
 function calculer() {
   const notes = notesActuelles();
   const finis = new Set(notes.filter(n => n.statut === "fini").map(n => Scoring.sansEdition(n.title)));
   const pool = S.jeux.filter(g => { const i = infoDe(g.id); return i ? i.statut !== "fini" : !finis.has(Scoring.sansEdition(g.title)); });
-  const envies = Object.entries((S.etat.reglages.test || {}).n || {}).filter(([id, n]) => n > 0 && S.parId.has(id))
-    .map(([id, note]) => { const g = S.parId.get(id); return { id, note, tags: g.tags, origine: g.repere ? "sheet" : g.recent ? "recent" : "ancien" }; });
+  const envies = enviesActuelles();
   // Rien n'a changé dans ses notes (simple filtre, recherche…) : on garde le classement déjà calculé
   const cle = JSON.stringify([pool.length, notes.map(n => [n.id, n.note]), envies.map(e => [e.id, e.note]), S.etat.reglages.mondes || {}]);
   if (cle === S.cleCalcul) return;
@@ -360,7 +365,7 @@ function rendre() {
   renderRobot(); renderTest();
   $("#upcoming").innerHTML = S.upcoming.map(u => `<li><span>${esc(u.title)}</span><span class="meta">${esc(u.date)}</span></li>`).join("");
 
-  renderPile();
+  renderPile(); renderGouts();
   const accueil = S.res.filter(x => x.g.recent && x.score != null && !estAdulte(x.g) && !((infoDe(x.g.id) || {}).statut === "non") && !estExclu(x.g)).sort((x, y) => S.nouveauxIds.has(y.g.id) - S.nouveauxIds.has(x.g.id) || y.score - x.score);
   $("#railJeux").innerHTML = accueil.slice(0, 12).map(x => `<button class="vign large" data-media="jeux"><div class="thumb${x.g.image ? "" : " vide"}">${x.g.image ? `<img loading="lazy" src="${esc(x.g.image)}" alt="" onerror="imageKo(this)">` : ""}<div class="ph">${esc(x.g.title[0] || "?")}</div></div><span class="title">${esc(x.g.title)}</span><span class="sub">${x.g.steamdb ? `<b>${fmt(x.g.steamdb)} %</b> SteamDB` : ""}${x.score != null ? ` <span class="why">◆ ${sur100(x.score)}${x.verdict === "Pour toi" ? " Pour toi" : ""}</span>` : ""}</span></button>`).join("");
 }
@@ -378,6 +383,25 @@ function ligne(id, extra = "") {
   const i = infoDe(id), g = S.parId.get(id), b = S.finisBase.get(id);
   const titre = (g && g.title) || (b && b.title) || (i && i.t);
   return `<li class="lrow" data-id="${esc(id)}"><span>${esc(titre)}</span><span class="lacts">${extra}</span></li>`;
+}
+
+// ---------- Mes goûts ----------
+function renderGouts() {
+  if (!$("#gouts").classList.contains("on")) return;   // calculé seulement quand l'onglet est ouvert
+  const notes = notesActuelles().filter(n => mondeId(n.id) === S.monde), envies = enviesActuelles().filter(e => mondeId(e.id) === S.monde);
+  const q = $("#searchTags").value.trim().toLowerCase(), tri = $("#triTags").value, min = q ? 1 : 3;
+  const l = Scoring.goutsParTag(notes, envies).filter(x => x.jeux.length + x.envies.length >= min && (!q || x.tag.includes(q)))
+    .sort(tri === "moins" ? (x, y) => x.gout - y.gout : tri === "nombre" ? (x, y) => y.jeux.length - x.jeux.length || y.gout - x.gout : (x, y) => y.gout - x.gout);
+  const max = Math.max(0.5, ...l.map(x => Math.abs(x.gout))), signe = v => (v >= 0.05 ? "+" : v <= -0.05 ? "−" : "") + fmt(Math.abs(v), 1);
+  $("#goutsInfo").textContent = notes.length + envies.length ? `${l.length} tags · d'après ${notes.length} jeux${S.monde === "adultes" ? " 18+" : ""} notés${envies.length ? ` et ${envies.length} réponse${envies.length > 1 ? "s" : ""} au test` : ""}` : "";
+  $("#goutsList").innerHTML = l.slice(0, S.limiteTags).map(x => {
+    const jeux = [...x.jeux].sort((a, b) => b.note - a.note), pc = Math.round(50 * Math.abs(x.gout) / max);
+    return `<li><details><summary><span class="gTag">${esc(x.tag)}</span><span class="gBarre"><i class="${x.gout < 0 ? "moins" : "plus"}" style="width:${pc}%"></i></span><b class="gVal ${x.gout < 0 ? "moins" : "plus"}">${signe(x.gout)}</b><span class="gNb">${x.jeux.length ? `${x.jeux.length} jeu${x.jeux.length > 1 ? "x" : ""}, moy. ${fmt(x.moyenne, 1)}${x.envies.length ? ` · test ${x.envies.length}` : ""}` : `test ${x.envies.length}`}</span></summary>
+      <p>${jeux.map(j => `<span class="puce">${esc(j.title)} <b>${fmt(j.note)}</b></span>`).join("") || "Aucun jeu noté avec ce tag."}</p>
+      ${x.envies.length ? `<p class="sub">Test : ${x.envies.length} réponse${x.envies.length > 1 ? "s" : ""}, envie moyenne ${fmt(x.envies.reduce((s, e) => s + e.note, 0) / x.envies.length, 1)}/10</p>` : ""}
+      <button class="btn small ghost" data-voirtag="${esc(x.tag)}">Voir les jeux avec ce tag</button></details></li>`;
+  }).join("") || `<li class="empty">${notes.length + envies.length ? "Aucun tag ne correspond." : "Note d'abord quelques jeux (✓)."}</li>`;
+  $("#moreTags").hidden = l.length <= S.limiteTags;
 }
 
 function renderPile() {
@@ -536,6 +560,13 @@ function choisirMedia(m) {
   scrollTo(0, 0);
 }
 document.addEventListener("click", e => { const b = e.target.closest("[data-media]"); if (b && b !== document.body) choisirMedia(b.dataset.media); });
+$("#searchTags").addEventListener("input", () => { S.limiteTags = 30; renderGouts(); });
+$("#triTags").addEventListener("change", () => { S.limiteTags = 30; renderGouts(); });
+$("#moreTags").addEventListener("click", () => { S.limiteTags += 60; renderGouts(); });
+$("#goutsList").addEventListener("click", e => {
+  const b = e.target.closest("[data-voirtag]"); if (!b) return;
+  $("#search").value = b.dataset.voirtag; S.limite = PAS; $('#tabs [data-tab="explorer"]').click(); rendre(); scrollTo(0, 0);
+});
 $("#mondes").addEventListener("click", e => {
   const b = e.target.closest("[data-monde]"); if (!b) return;
   S.monde = b.dataset.monde; S.limite = PAS; $$("#mondes button").forEach(x => x.classList.toggle("on", x === b)); rendre();
@@ -544,6 +575,7 @@ $("#tabs").addEventListener("click", e => {
   const b = e.target.closest("button"); if (!b) return;
   $$("#tabs button").forEach(x => x.classList.toggle("on", x === b));
   $$(".tab").forEach(t => t.classList.toggle("on", t.id === b.dataset.tab));
+  renderGouts();
 });
 $("#platforms").addEventListener("click", e => {
   const b = e.target.closest("button"); if (!b) return;

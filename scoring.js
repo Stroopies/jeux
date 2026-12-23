@@ -218,7 +218,23 @@
       || (!/\p{Script=Latin}/u.test(titre) && /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\p{Script=Cyrillic}]/u.test(titre));
   }
 
-  const api = { intrus, tirerTest, apprendreEnvies, PART_QUALITE, normTags, steamdbRating, profil, sansEdition, fusionnerEditions, ressemblance, tranche, notoriete, classer, ordonner, centiles,
+  // Goût pour chaque étiquette (page « Mes goûts », pour comprendre ; le score, lui, compare les jeux entiers).
+  // Écart à sa moyenne, en points : jeux notés, et réponses au test à moitié poids (chacune comparée à celles de même origine).
+  // Quatre jeux neutres sont ajoutés pour qu'un seul jeu ne fasse pas un goût.
+  function goutsParTag(notes, envies = []) {
+    const moy = l => l.reduce((t, x) => t + x.note, 0) / (l.length || 1), m = moy(notes), par = {}, out = new Map();
+    for (const e of envies) (par[e.origine] = par[e.origine] || []).push(e);
+    const mo = Object.fromEntries(Object.entries(par).map(([o, l]) => [o, moy(l)]));
+    const voir = (x, cle, ecart, poids) => { for (const t of new Set(normTags(x.tags).slice(0, 20))) {
+      const o = out.get(t) || out.set(t, { tag: t, jeux: [], envies: [], somme: 0, poids: 0 }).get(t);
+      o[cle].push(x); o.somme += poids * ecart; o.poids += poids;
+    } };
+    for (const n of notes) voir(n, "jeux", n.note - m, 1);
+    for (const e of envies) voir(e, "envies", e.note - mo[e.origine], 0.5);
+    return [...out.values()].map(o => ({ tag: o.tag, jeux: o.jeux, envies: o.envies, gout: o.somme / (o.poids + 4), moyenne: o.jeux.length ? moy(o.jeux) : null }));
+  }
+
+  const api = { goutsParTag, intrus, tirerTest, apprendreEnvies, PART_QUALITE, normTags, steamdbRating, profil, sansEdition, fusionnerEditions, ressemblance, tranche, notoriete, classer, ordonner, centiles,
                 TRANCHES, PLANCHER_AVIS, NOTE_AIME };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.Scoring = api;
