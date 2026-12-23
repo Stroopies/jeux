@@ -34,6 +34,7 @@ def test_etiquettes_et_fiche():
          "modes": "Single-player", "corps": f.jeu_section(t), "categories": ["side-scrolling platformers", "video games featuring female protagonists", "cooperative video games"]}
     g = f.fiche(j)
     assert g["title"] == "Exemple" and g["platform"] == "Switch" and g["coop"] and "metroidvania" in g["tags"][:4]
+    assert "ailleurs" not in g and f.fiche({**j, "categories": ["windows games"]})["ailleurs"]
     assert {"exploration", "puzzle", "2d platformer", "female protagonist"} <= set(g["tags"]) and g["tags"].index("singleplayer") > 3
 
 

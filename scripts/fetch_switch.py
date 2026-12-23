@@ -250,6 +250,8 @@ def chercher_images(jeux):
     return {t: u.split("?")[0] for t, u in out.items() if u}
 
 
+# Jouable ailleurs aujourd'hui (PC, consoles récentes, mobile) ; une vieille console ne compte pas : Super Mario Galaxy reste un jeu Switch
+AILLEURS = re.compile(r"windows|macos|linux|playstation [45]|xbox (one|series|cloud)|\bios\b|android|stadia")
 HORS_JEU = re.compile(r"expansion packs|downloadable content|inactive (massively )?multiplayer|discontinued|delisted|video game compilations of video games")
 
 
@@ -260,8 +262,8 @@ def fiche(j):
          "article": "https://en.wikipedia.org/wiki/" + j["article"].replace(" ", "_")}
     if re.search(r"co-?op", " ".join([j.get("modes") or "", *(j.get("categories") or [])]), re.I):
         g["coop"] = 1
-    if re.search(r"windows", j.get("plateformes") or "", re.I):
-        g["pc"] = 1
+    if AILLEURS.search(" | ".join(j.get("categories") or []) + " | " + (j.get("plateformes") or "").lower()):
+        g["ailleurs"] = 1
     return {k: v for k, v in g.items() if v}
 
 

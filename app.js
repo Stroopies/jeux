@@ -150,11 +150,13 @@ async function init() {
   // Jeux Switch (Wikidata + Wikipédia) : ceux qui ne sont pas déjà là, et ceux de Steam qui existent aussi sur Switch
   const surSwitch = new Set(consoles.sur_switch), parTitre = new Map(S.jeux.map(g => [norm(g.title), g]));
   for (const g of S.jeux) { if (surSwitch.has(g.appid)) g.aussiSwitch = true; if (!g.image && (consoles.images || {})[g.title]) { g.image = consoles.images[g.title]; g.pochette = true; } }
+  const surPC = new Set(S.jeux.filter(g => g.platform === "PC").map(g => norm(g.title)));
+  for (const g of S.jeux) if (g.platform !== "PC" && surPC.has(norm(g.title))) g.ailleurs = 1;   // noté « Switch » dans le sheet, mais aussi sur PC
   const connus = [...parTitre.keys(), ...(lireBase() || []).map(p => norm(p.title))];
   for (const c of consoles.games) {
     const n = norm(c.title), deja = parTitre.get(n);
-    if (deja) { if (deja.platform === "PC") deja.aussiSwitch = true; continue; }
-    if (c.pc && connus.some(t => t.startsWith(n))) continue;   // sorti aussi sur PC sous un titre plus long (« … Definitive Edition »)
+    if (deja) { if (deja.platform === "PC") deja.aussiSwitch = true; else if (c.ailleurs) deja.ailleurs = 1; continue; }
+    if (c.ailleurs && connus.some(t => t.startsWith(n))) continue;   // sorti aussi sur PC sous un titre plus long (« … Definitive Edition »)
     ajouter({ ...c, id: idDe(c.title), tags: Scoring.normTags(c.tags), year: c.date ? +c.date.slice(0, 4) : null, pochette: true });
   }
   // Un remaster et l'original = un seul jeu, avec la meilleure des deux notes
@@ -176,7 +178,7 @@ async function init() {
   if (vus) for (const g of S.jeux) if (g.recent && [g, ...(g.editions || [])].some(x => !vus.has(x.id))) S.nouveauxIds.add(g.id);
   S.etat.vus = S.jeux.filter(g => g.recent).flatMap(g => [g, ...(g.editions || [])].map(x => x.id)); sauver();
 
-  const plats = ["Tous", ...new Set(S.jeux.map(g => g.platform).filter(Boolean))];
+  const plats = ["Tous", ...new Set(S.jeux.map(g => (g.platform || "PC").replace("Switch 2", "Switch")))];
   $("#platforms").innerHTML = plats.map(p => `<button class="chip${p === "Tous" ? " on" : ""}" data-p="${esc(p)}">${esc(p)}</button>`).join("");
   appliquerReglages();
   $("#allTitles").innerHTML = [...new Set([...S.jeux.map(g => g.title), ...[...S.finisBase.values()].map(p => p.title)])]
@@ -309,7 +311,7 @@ function filtrer(liste, { avecFiltres }) {
     if (ad === "seuls" && !estAdulte(g)) return false;
     if (!avecFiltres) return true;
     const so = source(); if (!q && so !== "tout" && (so === "sheet") !== !!g.repere) return false;
-    if (S.plat !== "Tous" && g.platform !== S.plat && !(S.plat === "Switch" && (g.aussiSwitch || g.platform === "Switch 2"))) return false;
+    if (S.plat !== "Tous" && !(S.plat === "Switch" ? /^Switch/.test(g.platform) && !g.ailleurs : g.platform === S.plat)) return false;
     if (q && !norm(g.title).includes(nq) && !g.tags.some(t => t.includes(q))) return false;
     const ft = $("#fTaille").value; if (ft && Scoring.notoriete(g) !== ft) return false;
     const fd = $("#fDuree").value, h = duree(g);
