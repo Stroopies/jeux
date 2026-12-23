@@ -1,7 +1,7 @@
 /* Dig — séries : Découvrir / Suivi / Mes séries. Données privées (Firestore, une fois connecté) :
    dig/serie_liste = import du sheet ; dig/serie, serie_catalogue, serie_index = robot (IMDb + TVmaze) ;
    dig/serie_etat = actions, une entrée par série. `vu` = dernière saison entièrement vue.
-   Fiche courte k : {id,t titre,a année,g genres,n note,v votes,c score,m mini,sa saisons,ep épisodes,img,l langue,p pays,ch chaîne,d début,et état,r résumé,u lien,w popularité} */
+   Fiche courte k : {id,t titre,a année,g genres,n note,v votes,c score,m mini,sa saisons,ep épisodes,img,l langue,p pays,ch chaîne,d début,et état,r résumé,u lien,w popularité,th thèmes} */
 const Series = (() => {
   const CACHE = "pioche.serie2", PAS = 24;
   const D = { liste: [], robot: null, etat: {}, cat: [], catMaj: 0, index: null, m: null, pret: false, xs: [], parId: new Map(),
@@ -38,29 +38,38 @@ const Series = (() => {
     if (x.attendue && x.attendue > vu) return { type: "annoncee", saison: x.attendue, texte: x.dateTexte };
     return null;
   }
-  // Ajustement appris de ses notes (testé le 22/12/2026 : corrélation 0,43 -> 0,53 en prédisant chaque série sans sa note) :
-  // régression ridge sur genres, chaîne, langue et format, à qualité, votes et longueur égales. Borné à ±0,8. Rien sous 20 notes.
-  const traits = k => [...(k.g || []).map(g => "g:" + g), k.ch ? "c:" + k.ch : "", "l:" + (k.l || "?"), k.m ? "f:mini" : "f:saisons"].filter(Boolean);
-  function apprendre(xs) {
-    const d = xs.filter(x => x.s === "fini" && x.n != null && x.k && x.k.v), N = d.length; if (N < 20) return null;
-    const nb = {}; for (const x of d) for (const t of traits(x.k)) nb[t] = (nb[t] || 0) + 1;
-    const noms = Object.keys(nb).filter(t => nb[t] >= 2), P = noms.length + 3;
-    const A = d.map(x => { const t = traits(x.k); return [...noms.map(n => +t.includes(n)), 2 * x.k.c, Math.log10(x.k.v), Math.log1p(x.k.ep || 8)]; });
-    const moy = Array.from({ length: P }, (_, j) => A.reduce((s, l) => s + l[j], 0) / N), my = d.reduce((s, x) => s + x.n, 0) / N;
-    for (const l of A) for (let j = 0; j < P; j++) l[j] -= moy[j];
-    const M = Array.from({ length: P }, (_, i) => [...Array.from({ length: P }, (_, j) => A.reduce((s, l) => s + l[i] * l[j], i === j ? 8 : 0)), A.reduce((s, l, q) => s + l[i] * (d[q].n - my), 0)]);
-    for (let c = 0; c < P; c++) for (let l = c + 1; l < P; l++) { const f = M[l][c] / M[c][c]; for (let j = c; j <= P; j++) M[l][j] -= f * M[c][j]; }
-    const w = Array(P); for (let i = P - 1; i >= 0; i--) { let s = M[i][P]; for (let j = i + 1; j < P; j++) s -= M[i][j] * w[j]; w[i] = s / M[i][i]; }
-    return { N, noms, w, moy };
+  // Même règle que les jeux (Scoring) : part × goûts + (1 − part) × public. Étiquettes = thèmes du robot (k.th : Wikipédia et Wikidata,
+  // « @ » devant les créateurs) + chacun de leurs mots (« · » devant), présents dans 5 séries au moins. Rien sous 20 notes.
+  const VIDES = new Set("television series shows show about set in the of on by and a based works american fiction with programs film to from for an culture york city state related united states".split(" "));
+  const mots = th => [...new Set(th.filter(t => t[0] !== "@").join(" ").replace(/\d{4}s?/g, " ").split(/[^a-zà-ÿ-]+/).filter(m => m.length > 2 && !VIDES.has(m)))].map(m => "·" + m);
+  const etiquettes = k => { const th = (k.th || []).map(t => t.toLowerCase()); return [...th, ...mots(th)]; };
+  function apprendre(xs, Sc = Scoring) {
+    const d = xs.filter(x => x.s === "fini" && x.n != null && x.k && x.k.v); if (d.length < 20 || d.filter(x => (x.k.th || []).length).length < 20) return null;
+    const m = Sc.apprendre(d.map(x => ({ id: x.id, title: x.titre, note: x.n, tags: etiquettes(x.k) })), [], xs.filter(x => x.k && !(x.s === "fini" && x.n != null)).map(x => etiquettes(x.k)), { egal: true, min: 5 });
+    // Public : une série aussi bien notée que celles qu'il choisit d'habitude vaut sa moyenne
+    const moy = d.reduce((s, x) => s + x.k.c, 0) / d.length, ec = Math.sqrt(d.reduce((s, x) => s + (x.k.c - moy) ** 2, 0) / d.length) || 1;
+    return { N: d.length, m, moy, ec, Sc };
   }
-  function ajuster(k, G) {
-    if (!G) return { a: 0, pourquoi: [] };
-    const t = traits(k), eff = G.noms.map((n, j) => [n, G.w[j] * (t.includes(n) - G.moy[j])]);
-    const a = Math.max(-0.8, Math.min(0.8, eff.reduce((s, e) => s + e[1], 0)));
-    return { a, pourquoi: eff.filter(e => t.includes(e[0]) && Math.abs(e[1]) >= 0.05).sort((x, y) => Math.abs(y[1]) - Math.abs(x[1])).slice(0, 3) };
+  function prevoir(x, G) {
+    if (!G || !x.k || !x.k.c) return null;
+    const g = { id: x.id, tags: etiquettes(x.k) };
+    return G.Sc.melanger(G.m, G.Sc.apports(g, G.m), G.m.base + G.Sc.ECART_PUBLIC * Math.max(-2, Math.min(2, (x.k.c - G.moy) / G.ec)));
   }
-  const nomTrait = t => { const v = t.slice(2); return t[0] === "g" ? GENRES[v] || v : t[0] === "l" ? LANGUES[v] || (v === "?" ? "langue inconnue" : v) : t[0] === "f" ? (v === "mini" ? "mini-série" : "série à saisons") : v; };
-  const pour = x => (x.k && x.k.c ? x.k.c + (x.aj ? x.aj.a : 0) : 0);
+  function predire() {   // une seule fois tant que ni ses notes ni le catalogue n'ont changé
+    const cle = JSON.stringify([D.catMaj, D.xs.length, D.xs.filter(x => x.s === "fini" && x.n != null).map(x => [x.id, x.n])]);
+    if (cle !== D.cle) { D.cle = cle; D.gouts = apprendre(D.xs); D.pv = new Map(); for (const x of D.xs) D.pv.set(x.id, prevoir(x, D.gouts)); }
+    for (const x of D.xs) x.pv = D.pv.get(x.id) || null;
+  }
+  function expliquer(x) {
+    const p = x.pv; if (!p) return "";
+    const pc = Math.round(p.part * 100), sg = v => (v >= 0 ? "+" : "−") + dec(Math.abs(v), 2), { a } = p, base = D.gouts.m.base, g = { tags: etiquettes(x.k) };
+    const cites = [...a.plus, ...a.moins].filter(v => Math.abs(v.apport) >= 0.03).sort((v, w) => w.s - v.s), autres = a.jeux - cites.reduce((s, v) => s + v.apport, 0);
+    const li = (v, t) => `<li><b class="${v >= 0 ? "plus" : "moins"}">${sg(v)}</b> ${t}</li>`, tags = i => D.gouts.Sc.communs(g, i, D.gouts.m).filter(t => t[0] !== "·").slice(0, 4).map(t => `<span class="tag">${esc(t.replace("@", "de "))}</span>`).join(" ");
+    return `<details class="explS"><summary>Pourquoi ${dec(p.prevu)} ?</summary><div class="expl"><p><b>${pc} %</b> tes goûts (<b>${dec(p.gouts)}</b>) + <b>${100 - pc} %</b> avis du public (<b>${dec(p.public)}</b>, d'après IMDb)</p><div class="partBarre"><i style="width:${pc}%"></i></div>
+      <p>${a.connu > 0 ? `La série notée la plus proche lui ressemble à ${Math.round(a.connu * 100)} %.` : "Aucune de tes séries notées ne lui ressemble : seul le public compte."}</p>
+      ${cites.length ? `<p>Tes goûts : ${dec(base)} (ta moyenne), puis</p><ul>${cites.map(v => li(v.apport, `${esc(v.title)}, notée <b>${fmt(v.note)}</b>, ressemble à ${Math.round(v.s * 100)} % ${tags(v.i)}`)).join("")}${Math.abs(autres) >= 0.03 ? li(autres, "tes autres séries") : ""}</ul>` : ""}</div></details>`;
+  }
+  const pour = x => (x.pv ? x.pv.prevu : x.k && x.k.c ? x.k.c : 0);
   const docs = () => (S.etat && S.etat.reglages.docs) || "tous";
   const passeDocs = k => { const d = (k.g || []).includes("Documentary"); return docs() === "tous" || (docs() === "seuls" ? d : !d); };
   const masquees = () => (S.etat && S.etat.reglages.langues) || ["inde"];
@@ -95,7 +104,7 @@ const Series = (() => {
   const raison = k => { if (D.ecran !== "decouvrir" || D.vue !== "populaires" || !D.robot || !k.w) return ""; const m = D.robot.mode;
     return m === "wikipedia" ? `${ent(k.w)} vues par jour sur Wikipédia` : /jour/.test(m) ? `+${ent(k.w)} votes en ${m}` : ""; };
   const bt = (act, txt, plein, extra = "") => `<button class="btn small${plein ? "" : " ghost"}" data-sact="${act}" ${extra}>${txt}</button>`;
-  const blocScore = x => { const a = x.aj ? x.aj.a : 0; return x.k && x.k.c ? `<div class="scoreS" title="Public ${dec(x.k.c, 2)}, ajusté selon tes notes">${dec(pour(x), 2)}<small>${Math.abs(a) >= 0.05 ? `${a > 0 ? "▲" : "▼"} ${dec(Math.abs(a))} pour toi` : "score"}</small></div>` : ""; };
+  const blocScore = x => x.k && x.k.c ? `<div class="scoreS" title="${x.pv ? "Note prévue pour toi" : "Score public"}">${dec(pour(x), x.pv ? 1 : 2)}<small>${x.pv ? "/ 10 prévu" : "score"}</small></div>` : "";
   function boutons(x) {
     if (x.s === "encours") return bt("saison", `Saison ${(x.vu || 0) + 1} vue`, true) + bt("pause", "Remettre à voir");
     if (x.s === "fini") return bt("noter", x.n != null ? `★ ${fmt(x.n)}/10` : "☆ Noter");
@@ -129,9 +138,9 @@ const Series = (() => {
     const tout = selection(D.xs, D.vue, jour(), periode()).filter(x => !masquee(x.k) && passeDocs(x.k) && x.s !== "non" && passe(x.k, D.filtres));
     if (D.vue === "populaires" && triPop() === "score") tout.sort((a, b) => pour(b) - pour(a));
     const deja = tout.filter(x => x.s === "fini" || x.s === "encours"), l = D.vues ? tout : tout.filter(x => !deja.includes(x));
-    const perso = D.gouts ? ` et ajusté selon tes ${D.gouts.N} notes` : "", officiel = `<a href="https://www.imdb.com/chart/tvmeter/" target="_blank" rel="noopener">classement officiel d'IMDb</a>`;
+    const perso = D.gouts ? `, classées par note prévue d'après tes ${D.gouts.N} notes` : "", officiel = `<a href="https://www.imdb.com/chart/tvmeter/" target="_blank" rel="noopener">classement officiel d'IMDb</a>`;
     const aide = { populaires: (D.robot.mode === "wikipedia" ? "Séries les plus consultées sur Wikipédia (en anglais) ces 7 derniers jours." : /jour/.test(D.robot.mode) ? `Séries qui gagnent le plus de votes sur IMDb depuis ${D.robot.mode}.` : "Séries les plus suivies en ce moment selon TVmaze.") + ` Voir aussi le ${officiel}.`,
-      meilleures: `Toutes les séries sorties, par score : la note IMDb, tirée vers 7 quand il y a peu de votes${perso}.`, nouvelles: `Commencées depuis moins d'un an, par score${perso}.` }[D.vue];
+      meilleures: D.gouts ? `Les mieux notées d'IMDb, classées par note prévue d'après tes ${D.gouts.N} notes.` : "Les mieux notées d'IMDb, note tirée vers 7 quand il y a peu de votes.", nouvelles: `Commencées depuis moins d'un an${perso || ", par score"}.` }[D.vue];
     return `<div class="decouvrir"><aside>${panneau()}</aside><div>${seg("vueD", [["populaires", "Populaires"], ["meilleures", "Meilleures"], ["nouvelles", "Nouvelles"]], D.vue)}
       ${D.vue === "populaires" ? `<div class="chips periode"><span class="sub">Dernier épisode sorti depuis :</span>${PERIODES.map(([v, t]) => puce("periode", String(v), t, periode() === v)).join("")}</div><div class="chips periode"><span class="sub">Trier par :</span>${[["vues", "Popularité"], ["score", "Score"]].map(([v, t]) => puce("triPop", v, t, triPop() === v)).join("")}</div>` : ""}
       <p class="meta">${aide}<br>${l.length} séries${deja.length ? ` · ${D.vues ? `${deja.length} déjà vues affichées · <button class="lien" data-sact="dejaVues">les masquer</button>` : `${deja.length} déjà vues masquées · <button class="lien" data-sact="dejaVues">les afficher</button>`}` : ""}</p>
@@ -161,15 +170,15 @@ const Series = (() => {
       const co = D.m && D.m.NU.user;
       el.innerHTML = accueil.innerHTML = vide(!co && !D.pret ? `Tes séries sont privées : <button class="lien" data-sact="connexion">connecte-toi</button> pour les voir.` : D.pret && D.robot ? "Le robot prépare le nouveau catalogue de séries. Reviens dans une dizaine de minutes." : "Chargement de tes séries…"); return;
     }
-    D.xs = fusion(D.liste, D.robot, D.etat, D.cat); D.gouts = apprendre(D.xs); for (const x of D.xs) if (x.k) x.aj = ajuster(x.k, D.gouts); D.parId = new Map(D.xs.map(x => [x.id, x]));
+    D.xs = fusion(D.liste, D.robot, D.etat, D.cat); predire(); D.parId = new Map(D.xs.map(x => [x.id, x]));
     const nb = suites().filter(o => o.q.type === "sortie").length, past = nb ? ` <span class="pastille">${nb}</span>` : "";
     $("#nbSuites").innerHTML = past;
     const libres = v => selection(D.xs, v, jour(), periode()).filter(x => !x.s && !masquee(x.k) && passeDocs(x.k)).slice(0, 14);
-    const rail = (t, v) => `<h2 class="gap">${t} <button class="lien" data-sact="allerD" data-v="${v}">Tout voir</button></h2><div class="rail">${libres(v).map(x => `<button class="vign" data-sact="fiche" data-sid="${esc(x.id)}">${affiche(x)}<span class="sub"><b class="noto">${dec(pour(x), 2)}</b> · ${x.k.a}</span></button>`).join("")}</div>`;
+    const rail = (t, v) => `<h2 class="gap">${t} <button class="lien" data-sact="allerD" data-v="${v}">Tout voir</button></h2><div class="rail">${libres(v).map(x => `<button class="vign" data-sact="fiche" data-sid="${esc(x.id)}">${affiche(x)}<span class="sub"><b class="noto">${dec(pour(x), x.pv ? 1 : 2)}</b> · ${x.k.a}</span></button>`).join("")}</div>`;
     accueil.innerHTML = `<button class="champ" data-sact="chercher">${LOUPE} Rechercher une série…</button>` + (nb ? `<button class="bloc alerte" data-sact="allerS">${nb} suite${nb > 1 ? "s" : ""} à rattraper <span>Voir ›</span></button>` : "") + rail("Séries populaires", "populaires") + rail("Nouvelles séries", "nouvelles");
     el.innerHTML = `<nav class="sousnav">${[["decouvrir", "Découvrir"], ["suivi", "Suivi" + past], ["mes", "Mes séries"]].map(([v, t]) => `<button data-sact="ecran" data-v="${v}" class="${v === D.ecran ? "on" : ""}">${t}</button>`).join("")}</nav><button class="champ" data-sact="chercher">${LOUPE} Rechercher une série…</button>` +
       { decouvrir, suivi, mes }[D.ecran]() +
-      `<p class="meta pied">Information courtesy of IMDb (<a href="https://www.imdb.com" target="_blank" rel="noopener">imdb.com</a>). Used with permission. Dates, images et résumés : <a href="https://www.tvmaze.com" target="_blank" rel="noopener">TVmaze</a> (CC BY-SA). Mis à jour le ${new Date(D.robot.maj).toLocaleString("fr-FR", { dateStyle: "long", timeStyle: "short" })}.</p>`;
+      `<p class="meta pied">Information courtesy of IMDb (<a href="https://www.imdb.com" target="_blank" rel="noopener">imdb.com</a>). Used with permission. Dates, images et résumés : <a href="https://www.tvmaze.com" target="_blank" rel="noopener">TVmaze</a> (CC BY-SA). Thèmes : Wikipédia (CC BY-SA) et Wikidata. Mis à jour le ${new Date(D.robot.maj).toLocaleString("fr-FR", { dateStyle: "long", timeStyle: "short" })}.</p>`;
   }
 
   // ---------- fiche ----------
@@ -181,7 +190,7 @@ const Series = (() => {
       k.l && k.l !== "English" && !masquee(k) ? bt("masquerDe", `Masquer : ${estIndienne(k) ? "langues indiennes" : (LANGUES[k.l] || k.l).toLowerCase()}`, false, `data-v="${estIndienne(k) ? "inde" : esc(k.l)}"`) : ""].join("");
     $("#ficheCorps").innerHTML = `<div class="ficheS" data-sid="${esc(id)}"><div class="haut">${affiche(x)}<div><div class="tete"><h3>${esc(x.titre)}</h3>${blocScore(x)}</div>
         <div class="sub">${esc([infos(k), k.ep ? `${k.ep} épisodes` : "", k.ch, k.l && (LANGUES[k.l] || k.l)].filter(Boolean).join(" · "))}</div>${k.n ? `<div class="sub">IMDb ${dec(k.n)} · ${ent(k.v)} votes</div>` : ""}${x.s ? `<span class="badge st">${LIB[x.s]}</span>` : ""}</div></div>
-      ${x.aj && x.aj.pourquoi.length ? `<p class="sub">Score public ${dec(k.c, 2)}, ajusté selon tes notes : ${x.aj.pourquoi.map(([t, e]) => `${esc(nomTrait(t))} ${e > 0 ? "+" : "−"}${dec(Math.abs(e), 2)}`).join(", ")}</p>` : ""}<p id="resumeS">${k.r ? `<span class="badge gray">EN</span> ${esc(k.r)}` : ""}</p>${dl.length ? `<p class="sub">${dl.map(esc).join("<br>")}</p>` : ""}
+      ${expliquer(x)}<p id="resumeS">${k.r ? `<span class="badge gray">EN</span> ${esc(k.r)}` : ""}</p>${dl.length ? `<p class="sub">${dl.map(esc).join("<br>")}</p>` : ""}
       ${(x.s === "fini" || x.s === "encours") && !k.m && n > 0 ? `<label class="vuS">Dernière saison vue <select data-schg="vu">${Array.from({ length: n + 1 }, (_, i) => `<option value="${i}"${i === (x.vu || 0) ? " selected" : ""}>${i || "aucune"}</option>`).join("")}</select></label>` : ""}
       <div class="actsS">${autres}</div><p class="sub">${id.startsWith("tt") ? `<a href="https://www.imdb.com/title/${esc(id)}/" target="_blank" rel="noopener">Voir sur IMDb</a>` : ""}${k.u ? ` · <a href="${esc(k.u)}" target="_blank" rel="noopener">TVmaze</a>` : ""}</p></div>`;
     if (!dlg.open) dlg.showModal();
@@ -200,7 +209,7 @@ const Series = (() => {
     const lien = q.match(/tt\d{6,}/), miennes = D.xs.filter(x => x.s && x.s !== "non" && ok(x.titre)).slice(0, 8), vus = new Set(miennes.map(x => x.id));
     const autres = (D.index || []).filter(i => !vus.has(i[0]) && (lien ? i[0] === lien[0] : ok(i[1]))).slice(0, 20);
     for (const i of autres) if (!D.parId.has(i[0])) { const x = { id: i[0], titre: i[1], k: { id: i[0], t: i[1], a: i[2], n: i[3], v: i[4], c: score(i[3], i[4]) }, dates: null, s: null }; D.parId.set(i[0], x); }
-    const li = x => `<li><button class="resu" data-sact="fiche" data-sid="${esc(x.id)}"><span>${esc(x.titre)} <span class="meta">${x.k && x.k.a || ""}</span></span><span class="meta">${x.s ? LIB[x.s] : x.k && x.k.c ? dec(pour(x), 2) : ""}</span></button></li>`;
+    const li = x => `<li><button class="resu" data-sact="fiche" data-sid="${esc(x.id)}"><span>${esc(x.titre)} <span class="meta">${x.k && x.k.a || ""}</span></span><span class="meta">${x.s ? LIB[x.s] : x.k && x.k.c ? dec(pour(x), x.pv ? 1 : 2) : ""}</span></button></li>`;
     res.innerHTML = (miennes.length ? `<h4>Mes séries</h4><ul class="plain">${miennes.map(li).join("")}</ul>` : "") + (autres.length ? `<h4>Toutes les séries</h4><ul class="plain">${autres.map(i => li(D.parId.get(i[0]))).join("")}</ul>` : D.index ? (miennes.length ? "" : vide("Aucune série trouvée. Tu peux aussi coller un lien IMDb.")) : vide("Chargement de l'index…"));
   }
   async function ouvrirRecherche() {
@@ -302,6 +311,6 @@ const Series = (() => {
     $("#rechTxt").addEventListener("input", e => chercher(e.target.value));
     rendre();
   }
-  return { init, ouvrir, fermer, fusion, suite, selection, passe, score, apprendre, ajuster, D, rendre };
+  return { init, ouvrir, fermer, fusion, suite, selection, passe, score, apprendre, prevoir, etiquettes, D, rendre };
 })();
 if (typeof module !== "undefined") module.exports = Series;

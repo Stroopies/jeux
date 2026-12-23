@@ -31,12 +31,17 @@ test("sélections et filtres", () => {
   assert.ok(S.score(8.1, 67000) > S.score(8.9, 4000));
   assert.ok(S.passe(cat[1], { genres: ["Crime"], sortie: "2020", longueur: "4" }) && !S.passe(cat[0], { genres: ["Crime"], sortie: "", longueur: "" }));
 });
-test("apprentissage : une chaîne bien notée remonte, borné, rien sous 20 notes", () => {
-  const xs = Array.from({ length: 30 }, (_, i) => ({ s: "fini", n: i % 2 ? 9 : 6, k: { g: ["Drama"], ch: i % 2 ? "HBO" : "Autre", l: "English", c: 8, v: 50000, ep: 20 } }));
-  const G = S.apprendre(xs), h = S.ajuster(xs[1].k, G), o = S.ajuster(xs[0].k, G);
-  assert.ok(h.a > 0.4 && h.a <= 0.8 && o.a < -0.4 && h.pourquoi[0][0] === "c:HBO");
-  assert.equal(S.apprendre(xs.slice(0, 10)), null);
-  assert.equal(S.ajuster(xs[0].k, null).a, 0);
+test("note prévue : proche d'une série aimée, sans thèmes = public seul, sa propre note ignorée, rien sous 20 notes", () => {
+  const Sc = require("../../scoring.js");
+  const x = (id, th, n, c = 8) => ({ id, titre: id, s: n ? "fini" : null, n, k: { c, v: 50000, th } });
+  const xs = Array.from({ length: 30 }, (_, i) => x("n" + i, i % 2 ? ["Drug trafficking", "@Vince Gilligan"] : ["Space opera", "@Autre"], i % 2 ? 9 : 6, 7.8 + (i % 5) / 10));
+  const A = x("a", ["Drug trafficking"], null), B = x("b", ["Space opera"], null), C = x("c", undefined, null, 8.6), G = S.apprendre([...xs, A, B, C], Sc), p = y => S.prevoir(y, G);
+  assert.ok(p(A).prevu > p(B).prevu + 1 && p(A).part > 0.5);
+  assert.ok(p(C).part === 0 && p(C).prevu === p(C).public && p(C).prevu > G.m.base);
+  assert.ok(!p(xs[1]).a.plus.some(v => v.title === "n1"));
+  assert.ok(S.etiquettes({ th: ["Works about cooking", "@Christopher Storer"] }).join() === "works about cooking,@christopher storer,·cooking");
+  assert.equal(S.apprendre(xs.slice(0, 10), Sc), null);
+  assert.equal(S.prevoir(xs[0], null), null);
 });
 test("populaires : période du dernier épisode", () => {
   const x = (id, de, w) => ({ id, k: { w, c: 8, de, g: [] } }), xs = [x("a", "2026-12-20", 5), x("b", "2026-11-10", 9), x("c", undefined, 20)];

@@ -196,8 +196,8 @@ def moyenne_vues(jours):
     return round(sum(v) / len(v)) if v else 0
 
 
-def vues_wikipedia(ids):
-    """{id IMDb: vues par jour} de l'article anglais de chaque série. Wikidata relie IMDb et Wikipédia. Données CC0, un appel à la fois."""
+def appel_wikimedia():
+    """Fonction d'appel à Wikimedia, une requête à la fois, avec reprise."""
     import requests
     ses = requests.Session()
     ses.headers.update(AGENT_WIKI)
@@ -210,13 +210,66 @@ def vues_wikipedia(ids):
             time.sleep(min(60, int(r.headers.get("Retry-After") or 0) or 5 * (essai + 1)))
         r.raise_for_status()
         raise RuntimeError("Wikimedia")
+    return appel_wiki
 
-    articles = {}
-    for k in range(0, len(ids), 400):
-        q = ("SELECT ?imdb ?t WHERE { VALUES ?imdb {" + " ".join(f'"{i}"' for i in ids[k:k + 400]) + "} ?s wdt:P345 ?imdb . "
-             "?a schema:about ?s ; schema:isPartOf <https://en.wikipedia.org/> ; schema:name ?t . }")
+
+def wikidata(appel_wiki, ids, motif, taille=400):
+    """Paires (id IMDb, valeur) : `motif` relie ?s (la série) à ?t."""
+    for k in range(0, len(ids), taille):
+        q = "SELECT ?imdb ?t WHERE { VALUES ?imdb {" + " ".join(f'"{i}"' for i in ids[k:k + taille]) + "} ?s wdt:P345 ?imdb . " + motif + " }"
         for l in appel_wiki("POST", "https://query.wikidata.org/sparql", data={"query": q, "format": "json"})["results"]["bindings"]:
-            articles.setdefault(l["t"]["value"], set()).add(l["imdb"]["value"])
+            yield l["imdb"]["value"], l["t"]["value"]
+
+
+def articles_wikipedia(ids, appel_wiki):
+    out = {}
+    for i, t in wikidata(appel_wiki, ids, "?a schema:about ?s ; schema:isPartOf <https://en.wikipedia.org/> ; schema:name ?t ."):
+        out.setdefault(t, set()).add(i)
+    return out
+
+
+SANS_INTERET = re.compile(r"Award|winners|debuts|endings|Television shows filmed|Television series by|television series created by|produced|original programming|TV channel|Peabody|upcoming|Cultural depictions of|Television shows scored|High Commission|English-language|Studios|Entertainment|\bInc\b|production|shot in|controvers|impacted by|affected by", re.I)
+
+
+def nettoyer_themes(l):
+    """Catégories et étiquettes utiles pour comparer deux séries : ni prix, ni dates, ni lieux de tournage. « @ » = créateur."""
+    out = []
+    for t in l:
+        if SANS_INTERET.search(t):
+            continue
+        if t[0] != "@":
+            t = re.sub(r" television (series|dramas?|shows|programs|miniseries)", "", re.sub(r"^\d{4}s ", "", t), count=1, flags=re.I).strip().lower()
+        if t and t not in out:
+            out.append(t)
+    return out
+
+
+def themes_wiki(ids):
+    """{id IMDb: thèmes} : genres, sujets, créateurs et lieux Wikidata (CC0), catégories Wikipédia en anglais (CC BY-SA)."""
+    appel_wiki, brut = appel_wikimedia(), {}
+    for p, signe in (("P136", ""), ("P921", ""), ("P170", "@"), ("P840", "")):
+        for i, t in wikidata(appel_wiki, ids, f"?s wdt:{p} ?g . ?g rdfs:label ?t . FILTER(LANG(?t)='en' || LANG(?t)='mul')", 300):
+            brut.setdefault(i, []).append(signe + t)
+    articles = articles_wikipedia(ids, appel_wiki)
+    titres = sorted(articles)
+    for k in range(0, len(titres), 50):
+        suite = {}
+        for _ in range(60):
+            d = appel_wiki("POST", "https://en.wikipedia.org/w/api.php", data={"action": "query", "format": "json", "formatversion": 2, "prop": "categories",
+                           "clshow": "!hidden", "cllimit": "max", "maxlag": 5, "titles": "|".join(titres[k:k + 50]), **suite})
+            for p in (d.get("query") or {}).get("pages", []):
+                for i in articles.get(p["title"], ()):
+                    brut.setdefault(i, []).extend(c["title"].split(":", 1)[1] for c in p.get("categories", []))
+            suite = d.get("continue")
+            if not suite:
+                break
+    return {i: t for i, l in brut.items() if (t := nettoyer_themes(l))}
+
+
+def vues_wikipedia(ids):
+    """{id IMDb: vues par jour} de l'article anglais de chaque série. Wikidata relie IMDb et Wikipédia. Données CC0, un appel à la fois."""
+    appel_wiki = appel_wikimedia()
+    articles = articles_wikipedia(ids, appel_wiki)
     out, titres = {}, sorted(articles)
     for k in range(0, len(titres), 50):
         base = {"action": "query", "format": "json", "formatversion": 2, "prop": "pageviews", "pvipdays": 9, "maxlag": 5, "titles": "|".join(titres[k:k + 50])}
@@ -280,11 +333,11 @@ def derniers_episodes(moment, cat, fiches, aujourdhui, limite=RECENTS_EXAMINES):
     return out
 
 
-def compact(s, f, ep, moment, dernier=None):
+def compact(s, f, ep, moment, dernier=None, themes=None):
     f, ep = f or {}, ep or [0, 0]
     d = {"id": s["id"], "t": s["titre"], "a": s["annee"], "g": s["genres"], "n": s["note"], "v": s["votes"], "c": score(s["note"], s["votes"]),
          "m": s["mini"], "sa": ep[0], "ep": ep[1], "img": f.get("image"), "l": f.get("langue"), "p": f.get("pays"), "ch": f.get("chaine"),
-         "d": f.get("debut"), "et": f.get("etat"), "r": f.get("resume"), "u": f.get("lien"), "w": moment, "de": dernier}
+         "d": f.get("debut"), "et": f.get("etat"), "r": f.get("resume"), "u": f.get("lien"), "w": moment, "de": dernier, "th": themes}
     return {k: v for k, v in d.items() if v not in (None, "", [], False, 0)}
 
 
@@ -381,7 +434,21 @@ def main():
         sel = {s["id"]: s for s in m + n + p + [cat[i] for i in connus] + [cat[i] for i in ajouts]}
         maj = int(time.time() * 1000)
         suivies = {i: d for i in ajouts if (d := dates(i))}
-        gz = paquet([compact(s, fiches.get(i), ep.get(i), moment.get(i), derniers.get(i)) for i, s in sel.items()])
+        th = {}
+        try:
+            th = themes_wiki(sorted(sel))
+        except Exception as e:   # panne non bloquante : on garde les thèmes de la veille
+            print("Thèmes en panne :", type(e).__name__)
+        if len(th) < len(sel) / 3:
+            try:
+                th = {k["id"]: k["th"] for k in json.loads(gzip.decompress(c.document("serie_catalogue").get().to_dict()["gz"])) if k.get("th")} | th
+            except Exception:
+                pass
+        print(f"Thèmes : {sum(i in th for i in sel)} séries sur {len(sel)}, dont {sum(i in th for i in connus)} de sa liste sur {len(connus)} ({(time.time() - debut) / 60:.1f} min)")
+        fiches_courtes = [compact(s, fiches.get(i), ep.get(i), moment.get(i), derniers.get(i), th.get(i)) for i, s in sel.items()]
+        gz = paquet(fiches_courtes)
+        if len(gz) > 1_000_000:   # limite d'un document Firestore : 1 Mo. Résumés retirés, l'appli les relit sur TVmaze
+            gz = paquet([{k: v for k, v in x.items() if k != "r"} for x in fiches_courtes])
         c.document("serie_catalogue").set({"maj": maj, "gz": gz})
         c.document("serie_index").set({"maj": maj, "gz": index})
         c.document("serie").set({"maj": maj, "fiches": sorties, "dates": suivies, "mode": mode})   # en dernier : l'appli recharge le catalogue quand maj change

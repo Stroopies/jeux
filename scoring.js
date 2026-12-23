@@ -28,16 +28,17 @@
   }
 
   // ---------- ressemblance ----------
-  function idfOf(docs) {
+  function idfOf(docs, min = 1) {   // min : une étiquette plus rare est ignorée
     const df = new Map();
     for (const d of docs) for (const t of new Set(d)) df.set(t, (df.get(t) || 0) + 1);
     const N = docs.length, idf = new Map();
-    for (const [t, c] of df) idf.set(t, Math.log((N + 1) / (c + 0.5)));
+    for (const [t, c] of df) idf.set(t, c < min ? 0 : Math.log((N + 1) / (c + 0.5)));
     return idf;
   }
-  function vec(tags, idf) {
+  function vec(tags, idf, egal) {   // egal : étiquettes sans ordre d'importance (séries)
     const v = new Map();
-    tags.slice(0, 20).forEach((t, i) => { if (!v.has(t)) v.set(t, (idf.get(t) ?? 1) / Math.sqrt(1 + i)); });
+    if (egal) { for (const t of tags) if (idf.get(t) > 0) v.set(t, idf.get(t)); }
+    else tags.slice(0, 20).forEach((t, i) => { if (!v.has(t)) v.set(t, (idf.get(t) ?? 1) / Math.sqrt(1 + i)); });
     let n = 0; for (const x of v.values()) n += x * x;
     n = Math.sqrt(n) || 1;
     for (const [t, x] of v) v.set(t, x / n);
@@ -62,11 +63,11 @@
   }
 
   // Ce que ses notes et ses envies apprennent. notes, envies : [{id, title, tags, note, steamdb…}] ; docs : tags du catalogue
-  function apprendre(notes, envies, docs) {
+  function apprendre(notes, envies, docs, { egal = false, min = 1 } = {}) {
     const ok = l => l.filter(p => typeof p.note === "number" && normTags(p.tags).length), N = ok(notes), E = ok(envies), tous = [...N, ...E], n = tous.length;
-    const idf = idfOf([...N.map(p => normTags(p.tags)), ...docs.map(normTags).filter(t => t.length)]);
+    const idf = idfOf([...N.map(p => normTags(p.tags)), ...docs.map(normTags).filter(t => t.length)], min);
     const base = (N.reduce((s, p) => s + p.note, 0) + 5 * MOYENNE_DEPART) / (N.length + 5);
-    const V = tous.map(p => vec(normTags(p.tags), idf)), pente = tous.map((_, i) => (i < N.length ? 1 : PENTE_ENVIE));
+    const V = tous.map(p => vec(normTags(p.tags), idf, egal)), pente = tous.map((_, i) => (i < N.length ? 1 : PENTE_ENVIE));
     const A = new Float64Array(n * n);
     for (let i = 0; i < n; i++) for (let j = i; j < n; j++) {
       const c = cos(V[i], V[j]);
@@ -79,12 +80,12 @@
     for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) alpha[i] += inv[i * n + j] * reste[j];
     const index = new Map(); V.forEach((v, i) => { for (const [t, x] of v) (index.get(t) || index.set(t, []).get(t)).push([i, x]); });
     const place = new Map(); tous.forEach((p, i) => { if (p.id != null) (place.get(p.id) || place.set(p.id, []).get(p.id)).push(i); });
-    return { tous, nNotes: N.length, idf, base, V, pente, inv, alpha, index, place };
+    return { tous, nNotes: N.length, egal, idf, base, V, pente, inv, alpha, index, place };
   }
 
   // Apports de chaque jeu connu à la prévision d'un jeu. Sa propre note ou réponse, s'il en a une, est retirée du calcul.
   function apports(g, m) {
-    const n = m.tous.length, v = vec(normTags(g.tags), m.idf), s = new Float64Array(n), soi = g.id == null ? [] : m.place.get(g.id) || [];
+    const n = m.tous.length, v = vec(normTags(g.tags), m.idf, m.egal), s = new Float64Array(n), soi = g.id == null ? [] : m.place.get(g.id) || [];
     for (const [t, x] of v) for (const [i, y] of m.index.get(t) || []) s[i] += x * y;
     let al = m.alpha;
     if (soi.length) { al = Float64Array.from(al); const k = soi[0], f = al[k] / m.inv[k * n + k]; for (let i = 0; i < n; i++) al[i] -= m.inv[i * n + k] * f; for (const i of soi) al[i] = 0; }
@@ -100,6 +101,14 @@
     const voisin = ([i, a]) => ({ i, title: m.tous[i].title, note: m.tous[i].note, s: s[i], apport: a });
     return { jeux, test, connu, plus: plus.map(voisin), moins: moins.map(voisin) };
   }
+
+  // Règle de Gaylor : plus le plus proche ressemble, plus ses goûts comptent ; le public (null = inconnu) fait le reste
+  function melanger(m, a, public_) {
+    const c = Math.pow(a.connu, PENTE_PART), part = c / (c + Math.pow(MOITIE, PENTE_PART)), gouts = Math.max(1, Math.min(10, m.base + a.jeux + a.test));
+    return { a, part, gouts, public: public_, prevu: part * gouts + (1 - part) * (public_ ?? m.base) };
+  }
+  // Étiquettes partagées avec un élément noté, de la plus importante à la moins importante
+  function communs(g, i, m) { const v = vec(normTags(g.tags), m.idf, m.egal), b = m.V[i]; return [...v].filter(([t]) => b.has(t)).map(([t, y]) => [t, y * b.get(t)]).sort((x, y) => y[1] - x[1]).filter(x => x[1] >= 0.01).map(x => x[0]); }
 
   // ---------- qualité équitable ----------
   function tranche(g) {
@@ -142,12 +151,7 @@
     // Avis du public sur son échelle : un jeu au milieu du catalogue vaut sa moyenne
     const rangP = { steam: centiles(Object.entries(groupes).flatMap(([t, v]) => (t === "console" ? [] : v))), console: centiles(groupes.console || []) };
     const avis = g => { const t = tranche(g); if (!t) return null; const c = rangP[t === "console" ? t : "steam"](noteQualite(g)); return m.base + ECART_PUBLIC * quantileNormal(Math.max(0.02, Math.min(0.98, c || 0.5))); };
-    const borne = v => Math.max(1, Math.min(10, v));
-    const prevoir = g => {
-      const a = apports(g, m), c = Math.pow(a.connu, PENTE_PART), part = c / (c + Math.pow(MOITIE, PENTE_PART));
-      const gouts = borne(m.base + a.jeux + a.test), public_ = avis(g);
-      return { a, part, gouts, public: public_, prevu: part * gouts + (1 - part) * (public_ ?? m.base) };
-    };
+    const prevoir = g => melanger(m, apports(g, m), avis(g));
     const res = candidats.map(g => {
       const p = prevoir(g), t = tranche(g);
       return { g, ...p, base: m.base, inconnu: p.a.connu < INCONNU, qualite: t ? rangQ[t](noteQualite(g)) : null, score: t ? p.prevu / 10 : null };
@@ -158,7 +162,7 @@
       x.verdict = x.centile == null ? "Sans note" : x.centile >= 0.95 ? "Pour toi" : x.inconnu ? "À découvrir" : x.centile >= 0.4 ? "À considérer" : "Probablement pas";
     }
     // Tags partagés avec un jeu noté, du plus important au moins important
-    res.communs = (g, i) => { const v = vec(normTags(g.tags), m.idf), b = m.V[i]; return [...v].filter(([t]) => b.has(t)).map(([t, y]) => [t, y * b.get(t)]).sort((x, y) => y[1] - x[1]).filter(x => x[1] >= 0.01).slice(0, 4).map(x => x[0]); };
+    res.communs = (g, i) => communs(g, i, m).slice(0, 4);
     // Note qu'il aurait prévue pour un jeu déjà noté, sans connaître cette note
     res.estimer = g => { const p = prevoir(g); return { prevu: p.prevu, score: p.prevu / 10, partiel: !tranche(g), a: p.a, gouts: p.gouts, public: p.public, part: p.part }; };
     return res;
@@ -244,7 +248,7 @@
     return [...out.values()].map(o => ({ tag: o.tag, jeux: o.jeux, envies: o.envies, gout: o.somme / (o.poids + 4), moyenne: o.jeux.length ? moy(o.jeux) : null }));
   }
 
-  const api = { goutsParTag, intrus, tirerTest, normTags, steamdbRating, sansEdition, fusionnerEditions, tranche, notoriete, classer, ordonner, centiles,
+  const api = { apprendre, apports, melanger, communs, ECART_PUBLIC, goutsParTag, intrus, tirerTest, normTags, steamdbRating, sansEdition, fusionnerEditions, tranche, notoriete, classer, ordonner, centiles,
                 TRANCHES, PLANCHER_AVIS, INCONNU };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.Scoring = api;

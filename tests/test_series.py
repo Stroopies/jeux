@@ -75,3 +75,8 @@ def test_derniers_episodes(tmp_path, monkeypatch):
     for _ in range(2):   # la seconde fois vient du cache
         assert s.derniers_episodes({i: 5 for i in c}, c, f, j) == {"a": "2026-12-20", "finie": "2026-11-30"}
     assert len(appels) == 2
+
+
+def test_nettoyer_themes():
+    l = ["crime", "@Taylor Sheridan", "2010s American crime drama television series", "2008 American television series debuts", "Emmy Award–winning programs", "Television shows shot in New Mexico", "Works about cooking", "Crime"]
+    assert s.nettoyer_themes(l) == ["crime", "@Taylor Sheridan", "american crime drama", "works about cooking"]
