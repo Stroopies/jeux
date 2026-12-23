@@ -21,7 +21,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: robot
+  group: sonde
   cancel-in-progress: false
 
 env:
@@ -34,7 +34,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
-          ref: main   # toujours la dernière version, même si le passage a attendu son tour
+          ref: sonde   # toujours la dernière version, même si le passage a attendu son tour
       - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
@@ -45,7 +45,7 @@ jobs:
         if: ${{ inputs.dry_run != true }}
         continue-on-error: true   # une panne de Wikipédia n'empêche pas le reste
         timeout-minutes: 20
-        run: python scripts/fetch_switch.py
+        run: true
       - name: Collecte
         id: collecte
         continue-on-error: true   # on enregistre le bilan même en cas de problème
@@ -53,7 +53,7 @@ jobs:
           ARGS=""
           if [ -n "${{ inputs.limit }}" ]; then ARGS="$ARGS --limit ${{ inputs.limit }}"; fi
           if [ "${{ inputs.dry_run }}" = "true" ]; then ARGS="$ARGS --dry-run"; fi
-          python scripts/fetch_steam.py $ARGS
+          python scripts/sonde.py
       - name: Enregistrer les données
         if: ${{ inputs.dry_run != true }}
         run: |
