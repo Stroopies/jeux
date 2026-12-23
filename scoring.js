@@ -197,7 +197,14 @@
     return out;
   }
 
-  const api = { tirerTest, apprendreEnvies, PART_QUALITE, normTags, steamdbRating, profil, sansEdition, fusionnerEditions, ressemblance, tranche, notoriete, classer, ordonner, centiles,
+  // Intrus du catalogue : démos, jeux pour casque VR, titres sans aucune lettre latine (presque toujours non traduits)
+  function intrus(titre, tags) {
+    const t = normTags(tags).indexOf("vr");
+    return /\b(prologue|demo|playtest)\)?\s*$/i.test(titre) || /\bVR\b/.test(titre) || (t >= 0 && t < 3)
+      || (!/\p{Script=Latin}/u.test(titre) && /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\p{Script=Cyrillic}]/u.test(titre));
+  }
+
+  const api = { intrus, tirerTest, apprendreEnvies, PART_QUALITE, normTags, steamdbRating, profil, sansEdition, fusionnerEditions, ressemblance, tranche, notoriete, classer, ordonner, centiles,
                 TRANCHES, PLANCHER_AVIS, NOTE_AIME };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.Scoring = api;

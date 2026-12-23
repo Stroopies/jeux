@@ -139,7 +139,7 @@ async function init() {
     const g = { ...c, platform: "PC", id: idDe(c.title, c.appid), tags: Scoring.normTags(cat.tags ? c.tags.map(t => cat.tags[t]).filter(Boolean) : c.tags) };
     if (c.date) g.year = +c.date.slice(0, 4);
     if (c.img) g.image = "https://shared.akamai.steamstatic.com/store_item_assets/" + c.img;
-    ajouter(g);   // l'identifiant contient l'appid : un jeu déjà connu n'est pas ajouté deux fois
+    if (!Scoring.intrus(g.title, g.tags)) ajouter(g);   // l'identifiant contient l'appid : un jeu déjà connu n'est pas ajouté deux fois
   }
   // Un remaster et l'original = un seul jeu, avec la meilleure des deux notes
   const fus = Scoring.fusionnerEditions(S.jeux);

@@ -89,3 +89,7 @@ test("test d'envie : ses réponses déplacent les goûts, sans figer le score de
   assert.ok(res[31].envie.plus.includes("cute"));
   assert.equal(S.apprendreEnvies(env.slice(0, 5), new Map()), null);
 });
+test("catalogue : démos, VR et titres non traduits écartés", () => {
+  for (const [t, g] of [["Tukoni: Prologue", []], ["Homicipher: Demo", []], ["Moss II VR", []], ["Job Simulator", ["vr", "funny"]], ["月影魅像-解放之羽-", []]]) assert.ok(S.intrus(t, g), t);
+  for (const [t, g] of [["140", []], ["Thumper", ["rhythm", "music", "difficult", "vr"]], ["沉睡的法则 Things as They Are", []], ["Demolition Man", []]]) assert.ok(!S.intrus(t, g), t);
+});
