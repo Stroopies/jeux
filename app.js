@@ -281,12 +281,13 @@ const ecart = v => (v.garde < 0.9 ? ` <span class="muted">(compte à ${sur100(v.
 function expliquer(x) {
   const m = mondeDe(x.g), tags = l => l.map(t => `<span class="tag">${esc(t)}</span>`).join(" "), { a } = x, pc = sur100(x.part);
   const ligne = v => `<li><b class="${v.apport >= 0 ? "plus" : "moins"}">${signe2(v.apport)}</b> ${esc(v.title)}, noté <b>${fmt(v.note)}</b>, ressemble à ${sur100(v.s)} %${ecart(v)} ${tags(S.communs[m](x.g, v.i))}</li>`;
-  const cites = [...a.plus, ...a.moins, ...(a.proche && ![...a.plus, ...a.moins].some(v => v.i === a.proche.i) ? [a.proche] : [])].filter(v => Math.abs(v.apport) >= 0.03 || (a.proche && v.i === a.proche.i)).sort((v, w) => w.s - v.s), autres = a.jeux - cites.reduce((s, v) => s + v.apport, 0);
+  const cites = [...a.plus, ...a.moins, ...(a.proche && ![...a.plus, ...a.moins].some(v => v.i === a.proche.i) ? [a.proche] : [])].filter(v => Math.abs(v.apport) >= 0.03 || (a.proche && v.i === a.proche.i)).sort((v, w) => w.s - v.s), seul = Scoring.pilier(a), autres = a.jeux - cites.reduce((s, v) => s + v.apport, 0);
   const malus = x.malus < -0.03 ? `<li><b class="moins">${signe2(x.malus)}</b> très mal noté par le public</li>` : "";
   return `<div class="expl"><b>Pourquoi ${fmt(x.prevu, 1)} ?</b>
     <p><b>${pc} %</b> tes goûts (<b>${fmt(x.gouts, 1)}</b>) + <b>${100 - pc} %</b> avis du public (<b>${x.public == null ? `${fmt(x.base, 1)}, faute d'avis` : fmt(x.public, 1)}</b>)</p>
     <div class="partBarre"><i style="width:${pc}%"></i></div>
     <p>${a.connu > 0 ? `Le jeu noté le plus proche lui ressemble à ${sur100(a.connu)} %${x.inconnu ? " seulement : Dig connaît mal ce genre chez toi et s'appuie davantage sur le public" : ""}.` : "Aucun de tes jeux notés ne lui ressemble : seul le public compte."}</p>
+    ${seul ? `<p>Cette note repose surtout sur <b>${esc(seul.title)}</b> : à prendre avec prudence.</p>` : ""}
     ${cites.length || malus ? `<p>Tes goûts : ${fmt(x.base, 1)} (ta moyenne), puis</p><ul>${malus}${cites.map(ligne).join("")}${Math.abs(autres) >= 0.03 ? `<li><b class="${autres >= 0 ? "plus" : "moins"}">${signe2(autres)}</b> tes autres jeux</li>` : ""}${Math.abs(a.test) >= 0.03 ? `<li><b class="${a.test >= 0 ? "plus" : "moins"}">${signe2(a.test)}</b> ton test d'envie</li>` : ""}</ul>` : ""}</div>`;
 }
 const resume = g => S.desc.get(g.appid) || g.resume || "";
@@ -294,9 +295,9 @@ const sur100 = v => Math.round(v * 100);
 function pourquoi(x) {
   if (x.inconnu) return `Terrain inconnu <span class="muted">· ${x.qualite != null ? "top " + Math.max(1, Math.round((1 - x.qualite) * 100)) + " % des jeux de sa taille" : "pas encore de note"}</span>`;
   // Le jeu noté le PLUS RESSEMBLANT (demande de Gaylor), puis celui qui tire le plus la note dans l'autre sens
-  const p = x.a.proche, c = (p.apport >= 0 ? x.a.moins : x.a.plus).find(v => Math.abs(v.apport) >= 0.2), nom = v => `${esc(v.title)} (${fmt(v.note)})`;
-  const t = `Comme ${nom(p)}`;
-  return (p.apport >= 0 ? t : `<span class="muted">${t}</span>`) + (c ? ` <span class="muted">· mais aussi ${nom(c)}</span>` : "");
+  const p = x.a.proche, c = (p.apport >= 0 ? x.a.moins : x.a.plus).find(v => Math.abs(v.apport) >= 0.1), nom = v => `${esc(v.title)} (${fmt(v.note)})`;
+  const t = `Comme ${nom(p)}`, seul = Scoring.pilier(x.a);
+  return (p.apport >= 0 ? t : `<span class="muted">${t}</span>`) + (c ? ` <span class="muted">· mais aussi ${nom(c)}</span>` : "") + (seul ? ` <span class="muted">· repose surtout sur ${seul.i === p.i ? "lui" : esc(seul.title)}</span>` : "");
 }
 
 function carte(x, rang) {
@@ -666,7 +667,7 @@ function renderTest() {
   const t = test(), el = $("#testInfo"), reste = t && testRestants(t).length;
   el.innerHTML = !t ? `<div><b>Test à l'aveugle</b><br><span class="muted">${TEST_N} jeux, une note de 1 à 10 selon ton envie d'y jouer. Tu peux t'arrêter et reprendre quand tu veux.</span></div><button class="btn" data-test="ouvrir">Commencer</button>`
     : reste ? `<div><b>Test à l'aveugle</b> · ${testNotes(t)} notés, ${reste} restants</div><button class="btn" data-test="ouvrir">Reprendre</button><button class="btn ghost" data-test="fichier">Télécharger mes réponses</button>`
-    : `<div><b>${testNotes(t)} envies notées</b> <span class="muted">· elles ajustent tes scores. Plus il y en a, plus ils sont justes.</span></div><button class="btn ghost" data-test="plus">Noter 30 jeux de plus</button>`;
+    : `<div><b>${testNotes(t)} envies notées</b> <span class="muted">· elles ajustent tes scores. La suite porte surtout sur les jeux que Dig place tout en haut.</span></div><button class="btn ghost" data-test="plus">Noter 30 jeux de plus</button>`;
 }
 function montrerTest() {
   const t = test(), id = testRestants(t)[0], faits = Object.keys(t.n).filter(x => mondeId(x) === S.monde).length, total = t.ids.filter(x => mondeId(x) === S.monde).length;
@@ -685,7 +686,7 @@ function montrerTest() {
 function actionTest(quoi, v) {
   if (quoi === "ouvrir" || quoi === "plus") {
     const t = test() || { ids: [], n: {}, ordre: [] }, vus = new Set(t.ids);
-    if (!t.ids.length || quoi === "plus") garderTest({ ...t, ids: [...t.ids, ...Scoring.tirerTest(filtrer(S.res, { avecFiltres: false }).filter(x => !infoDe(x.g.id) && !vus.has(x.g.id) && (quoi !== "plus" || !x.g.repere)), quoi === "plus" ? 30 : TEST_N)] });
+    if (!t.ids.length || quoi === "plus") garderTest({ ...t, ids: [...t.ids, ...Scoring[quoi === "plus" ? "tirerHaut" : "tirerTest"](filtrer(S.res, { avecFiltres: false }).filter(x => !infoDe(x.g.id) && !vus.has(x.g.id) && (quoi !== "plus" || !x.g.repere)), quoi === "plus" ? 30 : TEST_N)] });
     montrerTest(); if (!$("#testDlg").open) $("#testDlg").showModal();
   } else if (quoi === "fichier") $("#exportBtn").click();
   else {

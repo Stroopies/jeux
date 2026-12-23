@@ -3,9 +3,10 @@
 //     Un jeu qui ne ressemble à rien de connu est donc jugé surtout sur les avis du public
 //   - ses goûts : sa moyenne + ce que ses jeux notés apportent OU enlèvent ; un jeu très proche pèse beaucoup plus qu'un
 //     jeu un peu proche (ressemblance au carré). Processus gaussien, noyau = cosinus TF-IDF des étiquettes au carré
-//   - avis du public : rang de la note SteamDB (ou Metacritic) dans le catalogue, ramené à son échelle de notes (5,6 à 8,8)
+//   - avis du public : rang de la note SteamDB (ou Metacritic) dans le catalogue, ramené à son échelle de notes (6,4 à 8)
 //   - écart de qualité (v6, idée de Gaylor) : un jeu aimé tire moins vers le haut un jeu bien plus mal noté que lui (copie ratée),
 //     un jeu peu aimé tire moins vers le bas un jeu bien mieux noté que lui (la crème d'un genre dont il n'a testé que le moyen)
+//   - échelle resserrée de moitié (v7) : ses jeux prévus à 9,4 valaient en réalité 8,2. Même classement, erreur 1,20 -> 1,04
 //   - réglé sur ses 238 notes et 95 envies, chaque jeu prévu sans sa propre note
 //   - dans les 20 premiers : au plus 3 jeux d'un même genre, et 2 inspirés du même jeu noté
 // Utilisable dans le navigateur (window.Scoring) et dans Node (module.exports).
@@ -14,9 +15,9 @@
   const PLANCHER_AVIS = 100, PLANCHER_ADULTES = 20;
   const PENTE_ENVIE = 1.3;        // une envie varie plus qu'une note
   const FORCE = 2, BRUIT_NOTE = 1, BRUIT_ENVIE = 2, LIBRE = 25;   // variances ; LIBRE : niveau propre à chaque origine du test
-  const AMPLEUR = 2.4, ECART_PUBLIC = 0.8;                        // étalement des goûts et des avis du public, en points
+  const AMPLEUR = 1.2, ECART_PUBLIC = 0.4;                        // étalement des goûts et des avis du public, en points
   const PENTE_PART = 1.5, MOITIE = 0.35;                          // part des goûts = 50 % quand le plus proche ressemble à 35 %
-  const TOLERANCE = 1, DECLIN = 1;                                // écart de note publique sans effet, puis vitesse à laquelle l'influence s'efface
+  const TOLERANCE = 0.5, DECLIN = 0.5;                                // écart de note publique sans effet, puis vitesse à laquelle l'influence s'efface
   const RANG_BAS = 0.02, PENTE_BAS = 0.1;                         // sous les 2 % les plus mal notés : 0,1 point par point SteamDB ou Metacritic
   const MOYENNE_DEPART = 7, INCONNU = 0.4;
 
@@ -115,6 +116,11 @@
     const malus = public_ == null ? 0 : Math.min(0, public_ - plancher(m.base));   // nettement mauvais pour le public : ses goûts partent de plus bas
     const gouts = Math.max(1, Math.min(10, m.base + malus + a.jeux + a.test));
     return { a, part, gouts, malus, public: public_, prevu: part * gouts + (1 - part) * (public_ ?? m.base) };
+  }
+  // Le jeu noté qui fait à lui seul plus de 70 % du bonus, ou null : la prévision repose sur lui
+  function pilier(a) {
+    const bonus = a.jeux + a.test, p = a.plus[0];
+    return p && bonus >= 0.3 && p.apport > 0.7 * bonus ? p : null;
   }
   const plancher = base => base + ECART_PUBLIC * quantileNormal(RANG_BAS);
   // Étiquettes partagées avec un élément noté, de la plus importante à la moins importante
@@ -233,6 +239,19 @@
 
   // Tirage du test d'envie : un tiers de « Pour toi », un tiers de terrain inconnu (là où une réponse apprend le plus),
   // un tiers au hasard dans le reste. Alternés, pour qu'un test arrêté en route reste équilibré.
+  // Suite du test : 4 questions sur 5 sur les jeux placés le plus haut (là où une erreur gêne le plus), 3 au plus par jeu noté
+  // ressemblant ; le reste au hasard, pour ne pas tourner en rond. Mélangés : on ne sait pas lesquels sont en tête.
+  function tirerHaut(res, n, hasard = Math.random) {
+    const nb = new Map(), haut = [];
+    for (const x of res.filter(x => x.score != null).sort((a, b) => b.score - a.score)) {
+      if (haut.length >= Math.round(n * 0.8)) break;
+      const c = x.a && x.a.proche ? x.a.proche.i : -1; if ((nb.get(c) || 0) >= 3) continue;
+      nb.set(c, (nb.get(c) || 0) + 1); haut.push(x.g.id);
+    }
+    const out = [...haut, ...tirerTest(res.filter(x => !haut.includes(x.g.id)), n - haut.length, hasard)];
+    for (let i = out.length - 1; i > 0; i--) { const j = Math.floor(hasard() * (i + 1)); [out[i], out[j]] = [out[j], out[i]]; }
+    return out;
+  }
   function tirerTest(res, n, hasard = Math.random) {
     const paquets = [[], [], []];
     for (const x of res) if (x.score != null) paquets[x.verdict === "Pour toi" ? 0 : x.inconnu ? 1 : 2].push(x.g.id);
@@ -265,7 +284,7 @@
     return [...out.values()].map(o => ({ tag: o.tag, jeux: o.jeux, envies: o.envies, gout: o.somme / (o.poids + 4), moyenne: o.jeux.length ? moy(o.jeux) : null }));
   }
 
-  const api = { apprendre, apports, melanger, communs, ECART_PUBLIC, goutsParTag, intrus, tirerTest, normTags, steamdbRating, sansEdition, fusionnerEditions, tranche, notoriete, classer, ordonner, centiles,
+  const api = { apprendre, apports, melanger, pilier, communs, ECART_PUBLIC, goutsParTag, intrus, tirerTest, tirerHaut, normTags, steamdbRating, sansEdition, fusionnerEditions, tranche, notoriete, classer, ordonner, centiles,
                 TRANCHES, PLANCHER_AVIS, INCONNU };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.Scoring = api;

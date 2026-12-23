@@ -117,7 +117,7 @@ test("jeux adultes peu connus : notés dès 20 avis, comparés entre eux", () =>
 });
 test("aucune note : seul le public compte", () => {
   const vide = S.classer([jeu("a", ["x"], 60, 500), jeu("b", ["y"], 85, 500), jeu("c", ["z"], 97, 500)], []);
-  assert.ok(vide.every(x => x.part === 0 && x.prevu === x.public) && Math.abs(vide[1].prevu - 7) < 0.01 && vide[2].prevu > 7.5);
+  assert.ok(vide.every(x => x.part === 0 && x.prevu === x.public) && Math.abs(vide[1].prevu - 7) < 0.01 && vide[2].prevu > 7.3);
 });
 test("goûts par tag : écart à la moyenne, un seul jeu ne fait pas un goût", () => {
   const n = [...Array(6)].map((_, i) => ({ title: "a" + i, note: 9, tags: ["bien", "tous"] })).concat([...Array(6)].map((_, i) => ({ title: "b" + i, note: 5, tags: ["bof", "tous"] })), [{ title: "c", note: 9, tags: ["rare"] }]);
@@ -147,4 +147,14 @@ test("le plus ressemblant est cité, pas le mieux noté", () => {
   const n = [{ id: "aw", title: "Animal Well", tags: ["x", "y", "z"], note: 9 }, { id: "hk", title: "Hollow Knight", tags: ["x", "y", "k", "l"], note: 10 }, ...[...Array(8)].map((_, i) => ({ id: "n" + i, title: "n" + i, tags: ["n" + i], note: 7 }))];
   const [x] = S.classer([jeu("MONOMOON", ["x", "y", "z", "k"], 93, 2339), jeu("b", ["q"], 85, 500)], n);
   assert.ok(x.a.proche.title === "Animal Well" && x.a.proche.s === x.a.connu);
+});
+
+test("pilier et suite du test : haut de liste, varié, mélangé", () => {
+  const v = (title, apport) => ({ title, apport });
+  assert.equal(S.pilier({ jeux: 1, test: 0, plus: [v("X", 0.8)] }).title, "X");
+  assert.equal(S.pilier({ jeux: 1, test: 0, plus: [v("X", 0.5)] }), null);
+  assert.equal(S.pilier({ jeux: 0.1, test: 0, plus: [v("X", 0.1)] }), null);
+  const res = Array.from({ length: 200 }, (_, i) => ({ g: { id: i }, score: 1 - i / 200, verdict: i < 10 ? "Pour toi" : "À considérer", a: { proche: { i: i < 20 ? 0 : i } } }));
+  const l = S.tirerHaut(res, 30);
+  assert.ok(new Set(l).size === 30 && l.filter(i => i < 20).length >= 3 && l.filter(i => i < 41).length >= 24);
 });
