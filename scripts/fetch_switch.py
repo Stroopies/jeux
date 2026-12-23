@@ -26,14 +26,19 @@ S.headers["User-Agent"] = "Dig/1.0 (https://github.com/Stroopies/jeux) python-re
 
 
 def appel(url, data):
-    for essai in range(5):
-        r = S.post(url, data=data, timeout=90)
+    r = None
+    for essai in range(7):
+        try:
+            r = S.post(url, data=data, timeout=90)
+        except requests.RequestException:
+            time.sleep(10 * (essai + 1))
+            continue
         if r.status_code == 200:
             d = r.json()
             if (d.get("error") or {}).get("code") != "maxlag":
                 return d
-        time.sleep(min(60, int(r.headers.get("Retry-After") or 0) or 6 * (essai + 1)))
-    raise RuntimeError(f"{url.split('/')[2]} ne répond pas ({r.status_code})")
+        time.sleep(min(60, int(r.headers.get("Retry-After") or 0) or 10 * (essai + 1)))
+    raise RuntimeError(f"{url.split('/')[2]} ne répond pas ({r.status_code if r is not None else 'réseau'})")
 
 
 def sparql(q):
@@ -69,17 +74,20 @@ def lister():
         if l["n"] not in j["consoles"]:
             j["consoles"].append(l["n"])
     ids = list(jeux)
-    for k in range(0, len(ids), 300):
-        v = " ".join("wd:" + i for i in ids[k:k + 300])
+    for k in range(0, len(ids), 150):
+        v = " ".join("wd:" + i for i in ids[k:k + 150])
         for l in sparql(f"SELECT ?s ?st WHERE {{ VALUES ?s {{{v}}} ?s wdt:P1733 ?st }}"):
             jeux[l["s"].rsplit("/", 1)[1]]["steam"] = int(l["st"]) if l["st"].isdigit() else None
         for l in sparql(f'SELECT ?s ?g WHERE {{ VALUES ?s {{{v}}} ?s wdt:P136 ?x . ?x rdfs:label ?g . FILTER(LANG(?g) IN ("en", "mul")) }}'):
             jeux[l["s"].rsplit("/", 1)[1]]["genres"].append(l["g"].lower())
         for l in sparql(f"SELECT ?s (MIN(?d) AS ?m) WHERE {{ VALUES ?s {{{v}}} ?s wdt:P577 ?d }} GROUP BY ?s"):
             jeux[l["s"].rsplit("/", 1)[1]]["date"] = l.get("m", "")[:10] or None
-        for l in sparql(f'''SELECT ?s (MIN(?d) AS ?m) WHERE {{ VALUES ?s {{{v}}} {CONSOLES}
-            ?s p:P577 ?x . ?x ps:P577 ?d ; pq:P400 ?p }} GROUP BY ?s'''):
-            jeux[l["s"].rsplit("/", 1)[1]]["date_switch"] = l.get("m", "")[:10] or None
+        try:   # date propre à la Switch : facultative, la requête est lourde pour Wikidata
+            for l in sparql(f'''SELECT ?s (MIN(?d) AS ?m) WHERE {{ VALUES ?s {{{v}}} {CONSOLES}
+                ?s p:P577 ?x . ?x ps:P577 ?d ; pq:P400 ?p }} GROUP BY ?s'''):
+                jeux[l["s"].rsplit("/", 1)[1]]["date_switch"] = l.get("m", "")[:10] or None
+        except RuntimeError as e:
+            print("  date Switch absente pour un paquet :", e)
     return jeux
 
 
