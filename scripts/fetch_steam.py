@@ -509,7 +509,8 @@ GETITEMS = {"include_tag_count": 20, "include_reviews": True, "include_release":
 
 
 def mieux_notes(pages_max, pct_min):
-    """Jeux Steam par avis décroissants, jusqu'à passer sous pct_min (les jeux à moins de 50 avis viennent après)."""
+    """Jeux Steam par avis décroissants, jusqu'à passer sous pct_min.
+    Steam range par paliers : très positifs, puis les jeux à moins de 50 avis (traversés sans s'arrêter), puis plutôt positifs."""
     vus, pannes = {}, 0
     for k in range(pages_max):
         d = get("https://store.steampowered.com/search/results/",
@@ -527,7 +528,7 @@ def mieux_notes(pages_max, pct_min):
         for r in rows:
             vus.setdefault(r["appid"], r)
         pcts = [r["pct"] for r in rows if r["pct"] is not None and r["n"] >= 50]
-        if not pcts or max(pcts) < pct_min:
+        if pcts and max(pcts) < pct_min:
             break
     return list(vus.values())
 
@@ -585,7 +586,8 @@ def update_catalogue():
         ailleurs |= {l["appid"] for l in load("sheet_steam.json", {}).values() if l.get("appid")}
         rows = mieux_notes(cfg["pages_max"], cfg["pourcentage_min"])
         choix = choisir_catalogue(rows, cfg, ailleurs)
-        print(f"  {len(rows)} jeux vus, {len(choix)} retenus ({elapsed_min():.1f} min)")
+        print(f"  {len(rows)} jeux vus en {STATUS['catalogue_pages']} pages, {len(choix)} retenus ({elapsed_min():.1f} min)")
+        STATUS["catalogue_tailles"] = [sum(bas <= r["n"] < haut for r in choix) for bas, haut, _ in cfg["tailles"]]
         noms = {t["tagid"]: t["name"].lower() for t in get("https://store.steampowered.com/tagdata/populartags/english") or []}
         games, desc = [], {}
         for k in range(0, len(choix), 100):

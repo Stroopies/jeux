@@ -1,7 +1,7 @@
 name: Robot séries
 on:
   schedule:
-    - cron: "43 5 * * *"
+    - cron: "43 19 * * *"   # 20h43 à Paris en hiver, même raison que robot.yml
   push:
     branches: [main]
     paths: ["scripts/fetch_series.py"]

@@ -75,6 +75,12 @@ function suivreAlias() {
   }
 }
 
+// Gros fichier : lu une seule fois, et seulement quand il ouvre les jeux
+function chargerDescriptions() {
+  if (S.descLues || !S.pret || document.body.dataset.media !== "jeux") return;
+  S.descLues = true;
+  charger("data/descriptions.json", null).then(d => { if (d) { S.desc = new Map(d.textes); rendre(); } });
+}
 async function charger(path, defaut) {
   try { const r = await fetch(path + "?v=" + Date.now()); return r.ok ? await r.json() : defaut; } catch { return defaut; }
 }
@@ -166,7 +172,7 @@ async function init() {
   $("#allTitles").innerHTML = [...new Set([...S.jeux.map(g => g.title), ...[...S.finisBase.values()].map(p => p.title)])]
     .sort().map(t => `<option value="${esc(t)}">`).join("");
   rendre(); majEtatNotes();
-  charger("data/descriptions.json", null).then(d => { if (d) { S.desc = new Map(d.textes); rendre(); } });   // après le premier affichage
+  S.pret = true; chargerDescriptions();
   let connecte = null; try { connecte = localStorage.getItem("pioche.nuage"); } catch {}
   if (connecte) chargerNuage().catch(e => console.warn("Synchro indisponible", e));
 }
@@ -487,6 +493,7 @@ function choisirMedia(m) {
   document.body.dataset.media = m;
   $$("#medias button").forEach(b => b.classList.toggle("on", b.dataset.media === m));
   try { sessionStorage.setItem("pioche.media", m); } catch {}
+  chargerDescriptions();
   scrollTo(0, 0);
 }
 document.addEventListener("click", e => { const b = e.target.closest("[data-media]"); if (b && b !== document.body) choisirMedia(b.dataset.media); });

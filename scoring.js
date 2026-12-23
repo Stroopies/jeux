@@ -63,13 +63,21 @@
     if (!prof.index) { prof.index = new Map(); prof.tous.forEach((p, i) => { for (const [t, x] of p.v) (prof.index.get(t) || prof.index.set(t, []).get(t)).push([i, x]); }); }
     const s = new Float64Array(prof.tous.length);
     for (const [t, x] of v) for (const [i, y] of prof.index.get(t) || []) s[i] += x * y;
-    const sims = [];
-    prof.tous.forEach((p, i) => { if (s[i] > 0 && (id == null || p.id !== id)) sims.push({ title: p.title, note: p.note, s: s[i] }); });
-    sims.sort((a, b) => b.s - a.s);
-    const fort = p => p.s * (1 + BONUS_NOTE * (p.note - NOTE_AIME));
-    const top = sims.filter(p => p.note >= NOTE_AIME).sort((a, b) => fort(b) - fort(a)).slice(0, POIDS_VOISINS.length);
-    const valeur = top.reduce((t, p, i) => t + POIDS_VOISINS[i] * fort(p), 0);
-    const contre = sims.slice(0, 5).find(p => p.note <= 6 && p.s >= 0.3) || null;
+    // Une seule lecture : les 3 meilleurs parmi ses jeux aimés, et les 5 plus proches tous confondus (sans trier des milliers de fois)
+    const fort = i => s[i] * (1 + BONUS_NOTE * (prof.tous[i].note - NOTE_AIME)), aimes = [], proches = [];
+    const garder = (l, i, val, max) => {
+      if (l.length === max && val <= l[max - 1][1]) return;
+      let k = l.length; while (k > 0 && l[k - 1][1] < val) k--;
+      l.splice(k, 0, [i, val]); if (l.length > max) l.pop();
+    };
+    for (let i = 0; i < s.length; i++) {
+      if (!(s[i] > 0) || (id != null && prof.tous[i].id === id)) continue;
+      garder(proches, i, s[i], 5);
+      if (prof.tous[i].note >= NOTE_AIME) garder(aimes, i, fort(i), POIDS_VOISINS.length);
+    }
+    const voisin = ([i]) => ({ title: prof.tous[i].title, note: prof.tous[i].note, s: s[i] });
+    const top = aimes.map(voisin), valeur = aimes.reduce((t, a, k) => t + POIDS_VOISINS[k] * a[1], 0);
+    const contre = proches.map(voisin).find(p => p.note <= 6 && p.s >= 0.3) || null;
     return { valeur, voisins: top, contre };
   }
 
