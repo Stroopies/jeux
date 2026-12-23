@@ -14,7 +14,7 @@ const idDe = (title, appid) => appid ? "s" + appid : "t:" + norm(title);
 
 const S = {
   jeux: [], parId: new Map(), finisBase: new Map(), alias: new Map(), upcoming: [], status: null, taxo: { genres: {}, adulte: { tags: [], rang_max: 8 } },
-  plat: "Tous", limite: PAS, nouveauxIds: new Set(), res: [], etat: null,
+  plat: "Tous", limite: PAS, nouveauxIds: new Set(), desc: new Map(), res: [], etat: null,
 };
 
 // ---------- état local (statuts, notes, réglages) ----------
@@ -136,8 +136,10 @@ async function init() {
   }
   // Catalogue complet : bons jeux plus anciens trouvés par le robot
   for (const c of cat.games) {
-    const g = { ...c, tags: Scoring.normTags(c.tags), id: idDe(c.title, c.appid) };
-    if (!S.parId.has(g.id) && !S.jeux.some(x => x.appid === g.appid)) ajouter(g);
+    const g = { ...c, platform: "PC", id: idDe(c.title, c.appid), tags: Scoring.normTags(cat.tags ? c.tags.map(t => cat.tags[t]).filter(Boolean) : c.tags) };
+    if (c.date) g.year = +c.date.slice(0, 4);
+    if (c.img) g.image = "https://shared.akamai.steamstatic.com/store_item_assets/" + c.img;
+    ajouter(g);   // l'identifiant contient l'appid : un jeu déjà connu n'est pas ajouté deux fois
   }
   // Un remaster et l'original = un seul jeu, avec la meilleure des deux notes
   const fus = Scoring.fusionnerEditions(S.jeux);
@@ -156,7 +158,7 @@ async function init() {
   // « Nouveau depuis ta dernière visite »
   const vus = S.etat.vus ? new Set(S.etat.vus) : null;
   if (vus) for (const g of S.jeux) if (g.recent && [g, ...(g.editions || [])].some(x => !vus.has(x.id))) S.nouveauxIds.add(g.id);
-  S.etat.vus = S.jeux.flatMap(g => [g, ...(g.editions || [])].map(x => x.id)); sauver();
+  S.etat.vus = S.jeux.filter(g => g.recent).flatMap(g => [g, ...(g.editions || [])].map(x => x.id)); sauver();
 
   const plats = ["Tous", ...new Set(S.jeux.map(g => g.platform).filter(Boolean))];
   $("#platforms").innerHTML = plats.map(p => `<button class="chip${p === "Tous" ? " on" : ""}" data-p="${esc(p)}">${esc(p)}</button>`).join("");
@@ -164,6 +166,7 @@ async function init() {
   $("#allTitles").innerHTML = [...new Set([...S.jeux.map(g => g.title), ...[...S.finisBase.values()].map(p => p.title)])]
     .sort().map(t => `<option value="${esc(t)}">`).join("");
   rendre(); majEtatNotes();
+  charger("data/descriptions.json", null).then(d => { if (d) { S.desc = new Map(d.textes); rendre(); } });   // après le premier affichage
   let connecte = null; try { connecte = localStorage.getItem("pioche.nuage"); } catch {}
   if (connecte) chargerNuage().catch(e => console.warn("Synchro indisponible", e));
 }
@@ -218,6 +221,10 @@ function calculer() {
   const pool = S.jeux.filter(g => { const i = infoDe(g.id); return i ? i.statut !== "fini" : !finis.has(Scoring.sansEdition(g.title)); });
   const envies = Object.entries((S.etat.reglages.test || {}).n || {}).filter(([id, n]) => n > 0 && S.parId.has(id))
     .map(([id, note]) => { const g = S.parId.get(id); return { id, note, tags: g.tags, origine: g.repere ? "sheet" : g.recent ? "recent" : "ancien" }; });
+  // Rien n'a changé dans ses notes (simple filtre, recherche…) : on garde le classement déjà calculé
+  const cle = JSON.stringify([pool.length, notes.map(n => [n.id, n.note]), envies.map(e => [e.id, e.note])]);
+  if (cle === S.cleCalcul) return;
+  S.cleCalcul = cle;
   S.res = Scoring.classer(pool, notes, envies);
   S.parRes = new Map(S.res.map(x => [x.g.id, x]));
   S.nbNotes = notes.length;
@@ -249,6 +256,7 @@ function carte(x, rang) {
       <div class="sub">${esc([g.platform, g.year, dureeTxt(g), note, avis].filter(Boolean).join(" · "))} · <span class="noto">${Scoring.notoriete(g)}</span></div>
       ${(g.editions || []).length ? `<div class="sub">Aussi : ${g.editions.map(e => { const t = esc(e.title) + (e.year ? ` (${e.year})` : "") + (e.steamdb ? `, ${fmt(e.steamdb)} %` : ""); return e.appid ? `<a href="https://store.steampowered.com/app/${e.appid}/" target="_blank" rel="noopener">${t}</a>` : t; }).join(" · ")}</div>` : ""}
       <div class="why">${pourquoi(x)}</div>
+      ${S.desc.get(g.appid) ? `<div class="desc">${esc(S.desc.get(g.appid))}</div>` : ""}
       <details><summary>Détail</summary>
         <div class="detail">
           <div>${x.qualite != null ? `Score <b>${sur100(x.score)}</b> = ¾ Tes goûts <b>${sur100(x.gouts)}</b> (comparés aux autres suggestions) + ¼ Qualité <b>${sur100(x.qualite)}</b> (comparée aux jeux « ${Scoring.notoriete(g)} »)` : `Qualité : pas de note fiable (moins de 100 avis) · Tes goûts <b>${sur100(x.gouts)}</b>`}</div>
@@ -272,6 +280,7 @@ function imageKo(el) {
   if (r) { el.dataset.repli = ""; el.src = r; } else { el.parentNode.classList.add("vide"); el.remove(); }
 }
 
+const source = () => S.etat.reglages.source || "nouveaux";   // Explorer montre d'abord ce qu'il n'avait pas déjà repéré
 function filtrer(liste, { avecFiltres }) {
   const q = $("#search").value.trim().toLowerCase(), nq = norm(q);
   const ad = S.etat.reglages.adultes || "tous", caches = $("#fCaches").checked;
@@ -281,6 +290,7 @@ function filtrer(liste, { avecFiltres }) {
     if (ad === "masquer" && estAdulte(g)) return false;
     if (ad === "seuls" && !estAdulte(g)) return false;
     if (!avecFiltres) return true;
+    const so = source(); if (!q && so !== "tout" && (so === "sheet") !== !!g.repere) return false;
     if (S.plat !== "Tous" && g.platform !== S.plat) return false;
     if (q && !norm(g.title).includes(nq) && !g.tags.some(t => t.includes(q))) return false;
     const ft = $("#fTaille").value; if (ft && Scoring.notoriete(g) !== ft) return false;
@@ -294,6 +304,7 @@ function filtrer(liste, { avecFiltres }) {
 function rendre() {
   calculer();
   // Explorer
+  $("#sources").innerHTML = [["nouveaux", "À découvrir"], ["sheet", "Déjà repérés"], ["tout", "Tout"]].map(([v, t]) => `<button class="chip${source() === v ? " on" : ""}" data-source="${v}">${t}</button>`).join("");
   const notes = S.res.filter(x => x.score != null), sansNote = S.res.filter(x => x.score == null);
   const liste = [...Scoring.ordonner(filtrer(notes, { avecFiltres: true }), genreDe), ...filtrer(sansNote, { avecFiltres: true })];
   $("#exploList").innerHTML = liste.slice(0, S.limite).map((x, k) => carte(x, k + 1)).join("") || `<li class="empty">Aucun jeu ne correspond.</li>`;
@@ -320,7 +331,7 @@ function renderRobot() {
   if (!st) { el.textContent = "Le robot n'a pas encore écrit de bilan."; return; }
   const h = Math.round((Date.now() - Date.parse(st.finished)) / 36e5), bad = !st.ok || h > 36;
   el.innerHTML = `<span class="dot ${bad ? "bad" : "good"}"></span> Robot : il y a ${h} h · +${st.new_games_added} sorties, ${st.sheet_refreshed} notes rafraîchies`
-    + (st.catalogue_games ? ` · catalogue : ${fmtInt(st.catalogue_games)} bons jeux plus anciens (+${st.catalogue_added})` : "")
+    + (st.catalogue_games ? ` · catalogue : ${fmtInt(st.catalogue_games)} bons jeux tirés de tout Steam` : "")
     + (st.problems && st.problems.length ? ` · <b>${st.problems.map(esc).join(" ; ")}</b>` : "");
 }
 
@@ -490,6 +501,7 @@ $("#platforms").addEventListener("click", e => {
 });
 for (const id of ["search", "fTaille", "fDuree", "fCoop", "fCaches"])
   $("#" + id).addEventListener(id === "search" ? "input" : "change", () => { S.limite = PAS; rendre(); });
+$("#sources").addEventListener("click", e => { const b = e.target.closest("[data-source]"); if (!b) return; S.etat.reglages.source = b.dataset.source; S.etat.reglages.maj = Date.now(); S.limite = PAS; sauver(); rendre(); });
 $("#fAdultes").addEventListener("change", e => { S.etat.reglages.adultes = e.target.value; S.etat.reglages.maj = Date.now(); sauver(); rendre(); });
 $("#exclus").addEventListener("change", e => { S.etat.reglages.exclus = e.target.value; S.etat.reglages.maj = Date.now(); sauver(); rendre(); });
 $("#cloudBtn").addEventListener("click", async () => {
@@ -553,7 +565,7 @@ function montrerTest() {
   }
   const g = S.parId.get(id), infos = [g.platform, g.year, dureeTxt(g), estCoop(g) ? "coop" : ""].filter(Boolean).join(" · ");
   $("#testCorps").innerHTML = `<div class="sub">${faits + 1} sur ${t.ids.length}</div><progress max="${t.ids.length}" value="${faits}"></progress>
-    ${g.image ? `<img src="${esc(g.image)}" alt="" onerror="this.remove()">` : ""}<h3>${esc(g.title)}</h3><div class="sub">${esc(infos)}</div>
+    ${g.image ? `<img src="${esc(g.image)}" alt="" onerror="this.remove()">` : ""}<h3>${esc(g.title)}</h3><div class="sub">${esc(infos)}</div>${S.desc.get(g.appid) ? `<p>${esc(S.desc.get(g.appid))}</p>` : ""}
     <div class="alltags">${g.tags.slice(0, 12).map(x => `<span class="tag">${esc(x)}</span>`).join("")}</div>
     ${g.appid ? `<p class="sub"><a href="https://store.steampowered.com/app/${g.appid}/" target="_blank" rel="noopener">Bande-annonce et description sur Steam</a></p>` : ""}
     <p><b>As-tu envie d'y jouer ?</b> <span class="muted">1 = pas du tout, 10 = tout de suite</span></p>
@@ -563,7 +575,7 @@ function montrerTest() {
 function actionTest(quoi, v) {
   if (quoi === "ouvrir" || quoi === "plus") {
     const t = test() || { ids: [], n: {}, ordre: [] }, vus = new Set(t.ids);
-    if (!t.ids.length || quoi === "plus") garderTest({ ...t, ids: [...t.ids, ...Scoring.tirerTest(filtrer(S.res, { avecFiltres: false }).filter(x => !infoDe(x.g.id) && !vus.has(x.g.id)), quoi === "plus" ? 30 : TEST_N)] });
+    if (!t.ids.length || quoi === "plus") garderTest({ ...t, ids: [...t.ids, ...Scoring.tirerTest(filtrer(S.res, { avecFiltres: false }).filter(x => !infoDe(x.g.id) && !vus.has(x.g.id) && (quoi !== "plus" || !x.g.repere)), quoi === "plus" ? 30 : TEST_N)] });
     montrerTest(); if (!$("#testDlg").open) $("#testDlg").showModal();
   } else if (quoi === "fichier") $("#exportBtn").click();
   else {

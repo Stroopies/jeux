@@ -17,12 +17,29 @@
     "images_par_jour": 400
   },
   "catalogue": {
-    "pages_par_jour": 6,
-    "avis_min": 100,
-    "ratio_min": 0.9,
-    "note_steamdb_min": 85,
-    "nouveaux_par_jour": 150,
-    "minutes_max": 45
+    "pages_max": 200,
+    "pourcentage_min": 80,
+    "note_steamdb_min": 80,
+    "tailles": [
+      [
+        100,
+        2000,
+        2500
+      ],
+      [
+        2000,
+        20000,
+        1800
+      ],
+      [
+        20000,
+        1000000000,
+        1200
+      ]
+    ],
+    "refaire_jours": 7,
+    "durees_par_passage": 150,
+    "minimum": 1000
   },
   "calibration_alerte": 1.5
 }

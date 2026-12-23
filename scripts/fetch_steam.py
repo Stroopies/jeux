@@ -6,11 +6,12 @@
      l'appel exact IUserReviewsService n'est fait que pour un jeu qui entre, un jeu de moins de 14 jours,
      ou une fois par semaine ensuite.
   2. sheet : relie les jeux du Google Sheet et les jeux notés à leur appid Steam, rafraîchit leur note tous les 30 jours.
-  3. catalogue : parcourt tout le catalogue Steam via SteamSpy (une page de 1 000 jeux par minute, quelques pages par jour)
-     pour garder les bons jeux plus anciens que Gaylor a pu rater (≥ 100 avis, ≥ 90 % positifs ou SteamDB ≥ 85).
+  3. catalogue : la recherche du store triée par avis donne les jeux les mieux notés de tout Steam (100 par page) ;
+     IStoreBrowseService/GetItems complète par paquets de 100 (tags, date, image, coop, description).
+     Refait une fois par semaine, ou dès que ses réglages changent.
 
 Sources (pas de SteamDB : son site interdit le scraping) : recherche du store Steam, IUserReviewsService/GetAppReviews,
-store appdetails (date, image, catégories coop, metacritic), SteamSpy (tags, temps de jeu médian, catalogue).
+store appdetails (date, image, catégories coop, metacritic), SteamSpy (temps de jeu médian, tags des sorties récentes).
 
 Chaque passage écrit data/robot_status.json (+ résumé sur la page du run GitHub) et échoue s'il n'a rien pu récupérer.
 
@@ -53,7 +54,7 @@ STATUS = {
     "reviews_ok": 0, "reviews_failed": 0,
     "sheet_linked": 0, "sheet_not_found": 0, "sheet_doubtful": 0,
     "sheet_refreshed": 0,
-    "catalogue_pages": 0, "catalogue_next_page": None, "catalogue_games": 0, "catalogue_added": 0,
+    "catalogue_pages": 0, "catalogue_games": 0, "catalogue_added": 0,
     "calibration": None, "sources": {}, "http_errors": {}, "problems": [], "warnings": [],
 }
 _last_call = {}
@@ -504,73 +505,132 @@ def update_sheet_games():
 
 # ---------- étape 3 : catalogue complet (bons jeux plus anciens) ----------
 
-def catalogue_keep(pos, neg, cfg):
-    tot = pos + neg
-    if tot < cfg["avis_min"]:
-        return False
-    return pos / tot >= cfg["ratio_min"] or (steamdb_rating(pos, neg) or 0) >= cfg["note_steamdb_min"]
+GETITEMS = {"include_tag_count": 20, "include_reviews": True, "include_release": True, "include_assets": True, "include_basic_info": True}
+
+
+def mieux_notes(pages_max, pct_min):
+    """Jeux Steam par avis décroissants, jusqu'à passer sous pct_min (les jeux à moins de 50 avis viennent après)."""
+    vus, pannes = {}, 0
+    for k in range(pages_max):
+        d = get("https://store.steampowered.com/search/results/",
+                {"sort_by": "Reviews_DESC", "category1": 998, "infinite": 1, "start": k * 100,
+                 "count": 100, "cc": "us", "l": "english", "ndl": 1})
+        rows = parse_search_rows((d or {}).get("results_html") or "")
+        source("search_avis", bool(rows))
+        if not rows:
+            pannes += 1
+            if d is None and pannes < 3:
+                continue   # une page perdue ne fait pas perdre les suivantes
+            break
+        pannes = 0
+        STATUS["catalogue_pages"] += 1
+        for r in rows:
+            vus.setdefault(r["appid"], r)
+        pcts = [r["pct"] for r in rows if r["pct"] is not None and r["n"] >= 50]
+        if not pcts or max(pcts) < pct_min:
+            break
+    return list(vus.values())
+
+
+def choisir_catalogue(rows, cfg, ailleurs=()):
+    """Les meilleurs de chaque taille, pour que les petits jeux ne soient pas écrasés par les très connus."""
+    out = []
+    for (bas, haut, places) in cfg["tailles"]:
+        l = [(estimate(r["pct"], r["n"]), r) for r in rows if r["pct"] and bas <= r["n"] < haut and r["appid"] not in ailleurs]
+        out += [r for note, r in sorted((x for x in l if x[0] >= cfg["note_steamdb_min"]), key=lambda x: -x[0])[:places]]
+    return out
+
+
+def fiche_catalogue(it):
+    """Fiche compacte : les tags restent des numéros, traduits par la table « tags » du fichier."""
+    if it.get("success") != 1 or it.get("type") != 0:
+        return None, None   # 0 = jeu (ni DLC, ni logiciel, ni démo)
+    av, appid = (it.get("reviews") or {}).get("summary_filtered") or {}, it.get("appid") or it["id"]
+    n, pct = av.get("review_count") or 0, av.get("percent_positive")
+    if not n or pct is None:
+        return None, None
+    a, cats = it.get("assets") or {}, it.get("categories") or {}
+    joueurs = set(cats.get("supported_player_categoryids") or [])
+    t = (it.get("release") or {}).get("steam_release_date") or (it.get("release") or {}).get("original_release_date")
+    g = {"appid": appid, "title": it.get("name") or str(appid), "steamdb": estimate(pct, n), "steamdbN": n,
+         "date": dt.datetime.fromtimestamp(t, dt.timezone.utc).date().isoformat() if t else None,
+         "tags": [x["tagid"] for x in it.get("tags") or []][:20]}
+    if a.get("header") and a.get("asset_url_format"):
+        g["img"] = a["asset_url_format"].replace("${FILENAME}", a["header"])
+    if joueurs & {9, 38, 39, 48}:   # coop : toutes, en ligne, écran partagé, LAN
+        g["coop"] = 1
+    return g, (it.get("basic_info") or {}).get("short_description")
+
+
+def ecrire_lignes(name, entete, cle, lignes):
+    """JSON avec une fiche par ligne : fichier compact et différences git lisibles."""
+    if ARGS.dry_run:
+        print(f"  (dry-run) {name} non écrit")
+        return
+    c = lambda o: json.dumps(o, ensure_ascii=False, separators=(",", ":"))
+    (DATA / name).write_text(c(entete)[:-1] + f',"{cle}":[\n' + ",\n".join(c(l) for l in lignes) + "\n]}\n", encoding="utf-8")
 
 
 def update_catalogue():
     cfg = CONFIG["catalogue"]
-    state = load("catalogue_state.json", {"page": 0, "tours": 0})
-    cat = {g["appid"]: g for g in load("catalogue_games.json", {"games": []})["games"]}
-    ailleurs = {g["appid"] for g in load("steam_games.json", {"games": []})["games"]}
-    ailleurs |= {l["appid"] for l in load("sheet_steam.json", {}).values() if l.get("appid")}
-    print(f"Catalogue SteamSpy à partir de la page {state['page']}…")
-    todo, sans_avis = [], 0
-    for _ in range(cfg["pages_par_jour"]):
-        if elapsed_min() > cfg["minutes_max"]:
-            break
-        page = lambda n: get("https://steamspy.com/api.php", {"request": "all", "page": n}, host_delay=61, tries=2)
-        d = page(state["page"])
-        if d is None:
-            # Panne de SteamSpy ou page cassée ? On ne saute la page que si la suivante répond, sinon des jeux seraient perdus
-            d = page(state["page"] + 1)
-            if d is not None:
-                STATUS["warnings"].append(f"SteamSpy : page {state['page']} illisible, sautée (la suivante répond).")
-                state["page"] += 1
-        source("steamspy_all", d is not None)
-        if d is None:
-            STATUS["warnings"].append(f"SteamSpy ne répond pas (page {state['page']}), reprise au prochain passage.")
-            break
-        if not d:  # page vide : tour du catalogue terminé, on recommence
-            state["page"], state["tours"] = 0, state.get("tours", 0) + 1
-            break
-        STATUS["catalogue_pages"] += 1
-        for k, e in d.items():
-            pos, neg = e.get("positive"), e.get("negative")
-            if pos is None or neg is None:
-                sans_avis += 1
-                continue
-            appid = int(e.get("appid") or k)
-            if appid in cat:
-                set_rating(cat[appid], int(pos), int(neg), exact=False)
-                continue
-            if appid not in ailleurs and catalogue_keep(int(pos), int(neg), cfg):
-                todo.append((appid, e))
-        state["page"] += 1
-    if sans_avis and not todo and STATUS["catalogue_pages"]:
-        STATUS["problems"].append("SteamSpy ne fournit plus les avis positifs/négatifs dans le catalogue.")
-
-    todo.sort(key=lambda x: -(int(x[1].get("positive", 0)) + int(x[1].get("negative", 0))))
-    for appid, e in limited(todo)[:cfg["nouveaux_par_jour"]]:
-        if elapsed_min() > cfg["minutes_max"]:
-            break
-        g = {"appid": appid, "title": e.get("name") or str(appid), "platform": "PC", "source": "catalogue",
-             "firstSeen": TODAY.isoformat()}
-        set_rating(g, int(e["positive"]), int(e["negative"]), exact=False)
-        info = enrich(g, appid)
-        if info and info.get("type") not in (None, "game"):
-            continue  # DLC, logiciel, bande-son…
-        cat[appid] = g
-        STATUS["catalogue_added"] += 1
-        print(f"  + {g['title']} ({g.get('year')}): {g['steamdb']} ({g['steamdbN']} avis)")
-    STATUS["catalogue_games"] = len(cat)
-    STATUS["catalogue_next_page"] = state["page"]
-    games = sorted(cat.values(), key=lambda g: -(g.get("steamdbN") or 0))
-    save("catalogue_games.json", {"updated": now_iso(), "games": games})
-    save("catalogue_state.json", state)
+    ancien = load("catalogue_games.json", {"games": []})
+    reglages = json.dumps(cfg, sort_keys=True)
+    STATUS["catalogue_games"] = len(ancien["games"])
+    a_refaire = ancien.get("reglages") != reglages or days_since(ancien.get("jour")) >= cfg["refaire_jours"]
+    durees = {g["appid"]: g["dureeMed"] for g in ancien["games"] if g.get("dureeMed")}
+    sans_duree = set(ancien.get("sans_duree") or [])
+    if a_refaire:
+        print("Catalogue : meilleurs jeux de tout Steam…")
+        ailleurs = {g["appid"] for g in load("steam_games.json", {"games": []})["games"]}
+        ailleurs |= {l["appid"] for l in load("sheet_steam.json", {}).values() if l.get("appid")}
+        rows = mieux_notes(cfg["pages_max"], cfg["pourcentage_min"])
+        choix = choisir_catalogue(rows, cfg, ailleurs)
+        print(f"  {len(rows)} jeux vus, {len(choix)} retenus ({elapsed_min():.1f} min)")
+        noms = {t["tagid"]: t["name"].lower() for t in get("https://store.steampowered.com/tagdata/populartags/english") or []}
+        games, desc = [], {}
+        for k in range(0, len(choix), 100):
+            p = {"ids": [{"appid": r["appid"]} for r in choix[k:k + 100]],
+                 "context": {"language": "english", "country_code": "US", "steam_realm": 1}, "data_request": GETITEMS}
+            d = get("https://api.steampowered.com/IStoreBrowseService/GetItems/v1/", {"input_json": json.dumps(p)})
+            items = ((d or {}).get("response") or {}).get("store_items") or []
+            source("getitems", bool(items))
+            for it in items:
+                g, texte = fiche_catalogue(it)
+                if g:
+                    games.append(g)
+                    if texte:
+                        desc[g["appid"]] = texte
+        # Récolte anormalement petite (panne, format changé) : on garde l'ancienne plutôt que de vider l'appli
+        if not noms or len(games) < max(cfg["minimum"], 0.5 * len(ancien["games"])):
+            STATUS["problems"].append(f"Catalogue : seulement {len(games)} jeux récupérés, l'ancien est gardé.")
+            return
+        STATUS["catalogue_added"] = len({g["appid"] for g in games} - {g["appid"] for g in ancien["games"]})
+        entete = {"updated": now_iso(), "jour": TODAY.isoformat(), "reglages": reglages,
+                  "tags": {str(i): noms[i] for i in sorted({t for g in games for t in g["tags"]}) if i in noms}}
+        ecrire_lignes("descriptions.json", {"updated": now_iso()}, "textes", [[i, t] for i, t in sorted(desc.items())])
+    else:
+        games, entete = ancien["games"], {k: ancien.get(k) for k in ("updated", "jour", "reglages", "tags")}
+    # Temps de jeu médian (SteamSpy, un appel par jeu) : quelques-uns par passage, les mieux notés d'abord ; facultatif
+    for g in games:
+        if g["appid"] in durees:
+            g["dureeMed"] = durees[g["appid"]]
+    echecs = 0
+    todo = sorted((g for g in games if not g.get("dureeMed") and g["appid"] not in sans_duree), key=lambda g: -(g["steamdb"] or 0))
+    for g in limited(todo)[:cfg["durees_par_passage"]]:
+        spy = steamspy_app(g["appid"])
+        if not spy:
+            echecs += 1
+            if echecs >= 3:
+                STATUS["warnings"].append("SteamSpy ne répond pas : durées complétées au prochain passage.")
+                break
+            continue
+        if spy.get("median_forever"):
+            g["dureeMed"] = round(spy["median_forever"] / 60, 1)
+        else:
+            sans_duree.add(g["appid"])
+    STATUS["catalogue_games"] = len(games)
+    entete["sans_duree"] = sorted(sans_duree)
+    ecrire_lignes("catalogue_games.json", entete, "games", sorted(games, key=lambda g: g["appid"]))
 
 
 # ---------- bilan ----------

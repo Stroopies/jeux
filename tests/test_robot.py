@@ -97,24 +97,60 @@ def test_drapeaux_coop():
     assert not f.coop_flags({"categories": [{"description": "Single-player"}]})["coop"]
 
 
-def test_catalogue(monkeypatch, tmp_path):
+def ligne_recherche(appid, pct, n):
+    return (f'<a data-ds-appid="{appid}"><span class="title">Jeu {appid}</span><div class="search_released">Sep 21, 2024</div>'
+            f'<span data-tooltip-html="Very Positive&lt;br&gt;{pct}% of the {n:,} user reviews for this game"></span></a>')
+
+
+def faux_steam(monkeypatch, tmp_path, pages):
+    """Recherche triée par avis, table des tags et GetItems, au format relevé le 23/12/2026."""
     monkeypatch.setattr(f, "DATA", tmp_path)
-    pages = [fixture("steamspy_all.json"), {}]
+    monkeypatch.setitem(f.CONFIG, "catalogue", {"pages_max": 9, "pourcentage_min": 80, "note_steamdb_min": 80,
+                                                "tailles": [[100, 2000, 2], [2000, 10 ** 9, 2]], "refaire_jours": 7, "durees_par_passage": 5, "minimum": 3})
+    appels = []
 
-    def fake_get(url, params=None, **k):
-        return pages.pop(0) if params and params.get("request") == "all" else None
-    monkeypatch.setattr(f, "get", fake_get)
+    def get(url, params=None, **k):
+        appels.append(url)
+        if "search/results" in url:
+            p = params["start"] // 100
+            return {"results_html": pages[p]} if p < len(pages) and pages[p] is not None else None
+        if "populartags" in url:
+            return [{"tagid": 1, "name": "Indie"}, {"tagid": 2, "name": "Puzzle"}]
+        if "GetItems" in url:
+            ids = [i["appid"] for i in json.loads(params["input_json"])["ids"]]
+            return {"response": {"store_items": [{"success": 1, "type": 4 if i == 50 else 0, "appid": i, "id": i, "name": f"Jeu {i}",
+                    "tags": [{"tagid": 2}, {"tagid": 1}], "categories": {"supported_player_categoryids": [2, 38]},
+                    "reviews": {"summary_filtered": {"review_count": 5000, "percent_positive": 95}}, "release": {"steam_release_date": 1726876800},
+                    "assets": {"asset_url_format": f"steam/apps/{i}/${{FILENAME}}?t=1", "header": "abc/header.jpg"},
+                    "basic_info": {"short_description": "Un jeu."}} for i in ids]}}
+        return {"median_forever": 120}   # SteamSpy
+    monkeypatch.setattr(f, "get", get)
+    f.STATUS.update(problems=[], warnings=[], catalogue_added=0, catalogue_pages=0)
+    return appels
 
-    def fake_enrich(e, appid):
-        e["tags"] = ["indie"]
-        return {"type": "dlc" if appid == 50 else "game"}
-    monkeypatch.setattr(f, "enrich", fake_enrich)
-    f.STATUS.update(problems=[], catalogue_added=0, catalogue_pages=0)
+
+def test_catalogue(monkeypatch, tmp_path):
+    p1 = "".join(ligne_recherche(*x) for x in [(10, 97, 500), (20, 96, 90000), (30, 95, 300), (40, 91, 150), (50, 99, 9000), (60, 99, 60)])
+    appels = faux_steam(monkeypatch, tmp_path, [p1, None, ligne_recherche(70, 70, 5000)])   # une page en panne, puis trop bas : arrêt
+    (tmp_path / "sheet_steam.json").write_text(json.dumps({"x": {"appid": 30}}))
     f.update_catalogue()
-    cat = json.loads((tmp_path / "catalogue_games.json").read_text())["games"]
-    assert {g["appid"] for g in cat} == {10, 20}            # moyen, trop peu d'avis et DLC écartés
-    state = json.loads((tmp_path / "catalogue_state.json").read_text())
-    assert state == {"page": 0, "tours": 1}                # page vide : le tour recommence
+    d = json.loads((tmp_path / "catalogue_games.json").read_text())
+    assert [g["appid"] for g in d["games"]] == [10, 20, 40]      # déjà dans le sheet, trop peu d'avis et non-jeu écartés
+    g = d["games"][0]
+    assert d["tags"] == {"1": "indie", "2": "puzzle"} and g["tags"] == [2, 1] and g["coop"] and g["dureeMed"] == 2
+    assert g["img"] == "steam/apps/10/abc/header.jpg?t=1" and g["date"] == "2024-09-21" and g["steamdbN"] == 5000
+    assert json.loads((tmp_path / "descriptions.json").read_text())["textes"][0] == [10, "Un jeu."]
+    n = len(appels)
+    f.update_catalogue()                                         # refait seulement la semaine suivante
+    assert len(appels) == n and f.STATUS["catalogue_games"] == 3 and not f.STATUS["problems"]
+
+
+def test_catalogue_panne_garde_l_ancien(monkeypatch, tmp_path):
+    faux_steam(monkeypatch, tmp_path, [])
+    avant = json.dumps({"games": [{"appid": 1, "steamdb": 90, "tags": []}]})
+    (tmp_path / "catalogue_games.json").write_text(avant)
+    f.update_catalogue()
+    assert f.STATUS["problems"] and (tmp_path / "catalogue_games.json").read_text() == avant
 
 
 def test_nouveautes_estimation_sans_appel(monkeypatch, tmp_path):
@@ -131,20 +167,6 @@ def test_nouveautes_estimation_sans_appel(monkeypatch, tmp_path):
     f.update_new_releases()
     g = json.loads((tmp_path / "steam_games.json").read_text())["games"][0]
     assert appels == [] and g["estime"] and g["steamdbN"] == 1234  # vérifié hier : estimation, pas d'appel
-
-
-def test_catalogue_page_illisible_non_bloquante(monkeypatch, tmp_path):
-    monkeypatch.setattr(f, "DATA", tmp_path)
-    monkeypatch.setattr(f, "get", lambda *a, **k: None)
-    f.STATUS.update(problems=[], warnings=[], catalogue_pages=0)
-    f.update_catalogue()
-    assert f.STATUS["problems"] == [] and f.STATUS["warnings"]
-    assert json.loads((tmp_path / "catalogue_state.json").read_text())["page"] == 0
-    # la page suivante répond : seule la page cassée est sautée
-    monkeypatch.setattr(f, "get", lambda url, params=None, **k: {} if params.get("page") == 1 else None)
-    f.STATUS.update(problems=[], warnings=[], catalogue_pages=0)
-    f.update_catalogue()
-    assert "sautée" in f.STATUS["warnings"][0]
 
 
 def test_liens_manuels_nom_corrige_et_verifie(monkeypatch):

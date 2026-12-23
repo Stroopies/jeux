@@ -59,7 +59,13 @@
   // Ressemblance d'un jeu + ses voisins pour l'explication (des deux côtés)
   function ressemblance(tags, prof, id) {   // id : le jeu lui-même, à ne pas comparer à sa propre note
     const v = vec(normTags(tags), prof.idf);
-    const sims = prof.tous.filter(p => id == null || p.id !== id).map(p => ({ title: p.title, note: p.note, s: cos(v, p.v) })).sort((a, b) => b.s - a.s);
+    // Cosinus avec tous les jeux notés d'un coup, par un index étiquette -> jeux (le catalogue compte des milliers de jeux)
+    if (!prof.index) { prof.index = new Map(); prof.tous.forEach((p, i) => { for (const [t, x] of p.v) (prof.index.get(t) || prof.index.set(t, []).get(t)).push([i, x]); }); }
+    const s = new Float64Array(prof.tous.length);
+    for (const [t, x] of v) for (const [i, y] of prof.index.get(t) || []) s[i] += x * y;
+    const sims = [];
+    prof.tous.forEach((p, i) => { if (s[i] > 0 && (id == null || p.id !== id)) sims.push({ title: p.title, note: p.note, s: s[i] }); });
+    sims.sort((a, b) => b.s - a.s);
     const fort = p => p.s * (1 + BONUS_NOTE * (p.note - NOTE_AIME));
     const top = sims.filter(p => p.note >= NOTE_AIME).sort((a, b) => fort(b) - fort(a)).slice(0, POIDS_VOISINS.length);
     const valeur = top.reduce((t, p, i) => t + POIDS_VOISINS[i] * fort(p), 0);
@@ -131,7 +137,7 @@
     const rangS = centiles(res.filter(x => x.score != null).map(x => x.score));
     for (const x of res) {
       x.centile = x.score == null ? null : rangS(x.score);
-      x.verdict = x.centile == null ? "Sans note" : x.centile >= 0.9 ? "Pour toi" : x.centile >= 0.4 ? "À considérer" : "Probablement pas";
+      x.verdict = x.centile == null ? "Sans note" : x.centile >= 0.95 ? "Pour toi" : x.centile >= 0.5 ? "À considérer" : "Probablement pas";
     }
     return res;
   }
@@ -159,6 +165,7 @@
         for (const k of ["hltb", "dureeMed", "coop", "metacritic", "image"]) if (f[k] == null && a[k] != null) f[k] = a[k];
         if (!(f.tags || []).length) f.tags = a.tags;
         if (a.recent) f.recent = true;
+        if (a.repere) f.repere = true;
       }
       par.set(m.id, f);
     }
