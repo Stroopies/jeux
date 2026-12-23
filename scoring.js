@@ -1,8 +1,9 @@
-// Score v4 (23/12/2026) : une NOTE PRÉVUE sur 10, « combien tu lui mettrais », et non plus une ressemblance.
-//   note prévue = sa moyenne + qualité publique + ce que ses jeux notés proches apportent OU enlèvent + son test d'envie
-//   - un jeu qui ne ressemble à rien de connu reste à sa moyenne : « je ne sais pas » n'est pas « tu n'aimeras pas »
-//   - les notes basses comptent autant que les hautes : un jeu proche d'un jeu noté 5 descend
-//   - méthode : processus gaussien (régression à noyau), noyau = cosinus TF-IDF des étiquettes au carré
+// Score v5 (23/12/2026), principe de Gaylor : une NOTE PRÉVUE sur 10 = part × ses goûts + (1 − part) × avis du public.
+//   - la part des goûts dépend de la ressemblance du jeu noté le plus proche : 20 % -> 30, 35 % -> 50, 50 % -> 63, 95 % -> 82.
+//     Un jeu qui ne ressemble à rien de connu est donc jugé surtout sur les avis du public
+//   - ses goûts : sa moyenne + ce que ses jeux notés apportent OU enlèvent ; un jeu très proche pèse beaucoup plus qu'un
+//     jeu un peu proche (ressemblance au carré). Processus gaussien, noyau = cosinus TF-IDF des étiquettes au carré
+//   - avis du public : rang de la note SteamDB (ou Metacritic) dans le catalogue, ramené à son échelle de notes (5,6 à 8,8)
 //   - réglé sur ses 238 notes et 95 envies, chaque jeu prévu sans sa propre note
 //   - dans les 20 premiers : au plus 3 jeux d'un même genre, et 2 inspirés du même jeu noté
 // Utilisable dans le navigateur (window.Scoring) et dans Node (module.exports).
@@ -11,7 +12,8 @@
   const PLANCHER_AVIS = 100, PLANCHER_ADULTES = 20;
   const PENTE_ENVIE = 1.3;        // une envie varie plus qu'une note
   const FORCE = 2, BRUIT_NOTE = 1, BRUIT_ENVIE = 2, LIBRE = 25;   // variances ; LIBRE : niveau propre à chaque origine du test
-  const POIDS_QUALITE = 0.2, ECART_QUALITE = 8;                   // ± 0,3 point au plus : la qualité prédit très peu ses notes
+  const AMPLEUR = 2.4, ECART_PUBLIC = 0.8;                        // étalement des goûts et des avis du public, en points
+  const PENTE_PART = 1.5, MOITIE = 0.35;                          // part des goûts = 50 % quand le plus proche ressemble à 35 %
   const MOYENNE_DEPART = 7, INCONNU = 0.4;
 
   const normTags = tags => (typeof tags === "string" ? tags.split(",") : tags || [])
@@ -60,7 +62,7 @@
   }
 
   // Ce que ses notes et ses envies apprennent. notes, envies : [{id, title, tags, note, steamdb…}] ; docs : tags du catalogue
-  function apprendre(notes, envies, docs, qualite) {
+  function apprendre(notes, envies, docs) {
     const ok = l => l.filter(p => typeof p.note === "number" && normTags(p.tags).length), N = ok(notes), E = ok(envies), tous = [...N, ...E], n = tous.length;
     const idf = idfOf([...N.map(p => normTags(p.tags)), ...docs.map(normTags).filter(t => t.length)]);
     const base = (N.reduce((s, p) => s + p.note, 0) + 5 * MOYENNE_DEPART) / (N.length + 5);
@@ -73,7 +75,7 @@
       if (i === j) k += i < N.length ? BRUIT_NOTE : BRUIT_ENVIE;
       A[i * n + j] = A[j * n + i] = k;
     }
-    const inv = inverser(A, n), reste = tous.map((p, i) => p.note - base - pente[i] * qualite(p)), alpha = new Float64Array(n);
+    const inv = inverser(A, n), reste = tous.map((p, i) => p.note - base), alpha = new Float64Array(n);
     for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) alpha[i] += inv[i * n + j] * reste[j];
     const index = new Map(); V.forEach((v, i) => { for (const [t, x] of v) (index.get(t) || index.set(t, []).get(t)).push([i, x]); });
     const place = new Map(); tous.forEach((p, i) => { if (p.id != null) (place.get(p.id) || place.set(p.id, []).get(p.id)).push(i); });
@@ -90,7 +92,7 @@
     const garder = (l, i, a, max) => { const val = Math.abs(a); if (l.length === max && val <= Math.abs(l[max - 1][1])) return; let k = l.length; while (k && Math.abs(l[k - 1][1]) < val) k--; l.splice(k, 0, [i, a]); if (l.length > max) l.pop(); };
     for (let i = 0; i < n; i++) {
       if (!(s[i] > 0) || soi.includes(i)) continue;
-      const a = FORCE * s[i] * s[i] * m.pente[i] * al[i];
+      const a = AMPLEUR * FORCE * s[i] * s[i] * m.pente[i] * al[i];
       if (i >= m.nNotes) { test += a; continue; }
       jeux += a; if (s[i] > connu) connu = s[i];
       garder(a > 0 ? plus : moins, i, a, 3);
@@ -118,6 +120,13 @@
     return x => (bas(x) + haut(x)) / 2 / n;
   }
 
+  // Écart (en écarts-types) d'un rang entre 0 et 1, approximation d'Acklam simplifiée
+  function quantileNormal(p) {
+    if (p > 0.5) return -quantileNormal(1 - p);
+    const t = Math.sqrt(-2 * Math.log(p));
+    return -(t - (2.515517 + 0.802853 * t + 0.010328 * t * t) / (1 + 1.432788 * t + 0.189269 * t * t + 0.001308 * t * t * t));
+  }
+
   function notoriete(g) {
     const t = tranche(g);
     return { petit: "Confidentiel", adulte: "Confidentiel", moyen: "Connu", gros: "Très connu", console: "Console" }[t] || "Peu d'avis";
@@ -129,14 +138,19 @@
     const groupes = {};
     for (const g of candidats) { const t = tranche(g); if (t) (groupes[t] = groupes[t] || []).push(noteQualite(g)); }
     const rangQ = Object.fromEntries(Object.entries(groupes).map(([t, v]) => [t, centiles(v)]));
-    // Qualité publique, en points : écart à un jeu ordinaire du même catalogue (0 si on ne sait pas)
-    const milieu = l => [...l].sort((a, b) => a - b)[l.length >> 1], steam = milieu(Object.entries(groupes).flatMap(([t, v]) => (t === "console" ? [] : v))), console_ = milieu(groupes.console || []);
-    const qualite = g => { const t = tranche(g), m = t === "console" ? console_ : steam; return t && m != null ? POIDS_QUALITE * Math.max(-1.5, Math.min(1.5, (noteQualite(g) - m) / ECART_QUALITE)) : 0; };
-    const m = apprendre(notes, envies, candidats.map(g => g.tags), qualite);
-    const prevoir = g => { const a = apports(g, m), q = qualite(g); return { a, q, prevu: Math.max(1, Math.min(10, m.base + q + a.jeux + a.test)) }; };
+    const m = apprendre(notes, envies, candidats.map(g => g.tags));
+    // Avis du public sur son échelle : un jeu au milieu du catalogue vaut sa moyenne
+    const rangP = { steam: centiles(Object.entries(groupes).flatMap(([t, v]) => (t === "console" ? [] : v))), console: centiles(groupes.console || []) };
+    const avis = g => { const t = tranche(g); if (!t) return null; const c = rangP[t === "console" ? t : "steam"](noteQualite(g)); return m.base + ECART_PUBLIC * quantileNormal(Math.max(0.02, Math.min(0.98, c || 0.5))); };
+    const borne = v => Math.max(1, Math.min(10, v));
+    const prevoir = g => {
+      const a = apports(g, m), c = Math.pow(a.connu, PENTE_PART), part = c / (c + Math.pow(MOITIE, PENTE_PART));
+      const gouts = borne(m.base + a.jeux + a.test), public_ = avis(g);
+      return { a, part, gouts, public: public_, prevu: part * gouts + (1 - part) * (public_ ?? m.base) };
+    };
     const res = candidats.map(g => {
-      const { a, q, prevu } = prevoir(g), t = tranche(g);
-      return { g, a, q, prevu, base: m.base, inconnu: a.connu < INCONNU, qualite: t ? rangQ[t](noteQualite(g)) : null, score: t ? prevu / 10 : null };
+      const p = prevoir(g), t = tranche(g);
+      return { g, ...p, base: m.base, inconnu: p.a.connu < INCONNU, qualite: t ? rangQ[t](noteQualite(g)) : null, score: t ? p.prevu / 10 : null };
     });
     const rangS = centiles(res.filter(x => x.score != null).map(x => x.score));
     for (const x of res) {
@@ -146,7 +160,7 @@
     // Tags partagés avec un jeu noté, du plus important au moins important
     res.communs = (g, i) => { const v = vec(normTags(g.tags), m.idf), b = m.V[i]; return [...v].filter(([t]) => b.has(t)).map(([t, y]) => [t, y * b.get(t)]).sort((x, y) => y[1] - x[1]).filter(x => x[1] >= 0.01).slice(0, 4).map(x => x[0]); };
     // Note qu'il aurait prévue pour un jeu déjà noté, sans connaître cette note
-    res.estimer = g => { const p = prevoir(g); return { prevu: p.prevu, score: p.prevu / 10, partiel: !tranche(g), a: p.a }; };
+    res.estimer = g => { const p = prevoir(g); return { prevu: p.prevu, score: p.prevu / 10, partiel: !tranche(g), a: p.a, gouts: p.gouts, public: p.public, part: p.part }; };
     return res;
   }
 
@@ -186,7 +200,7 @@
     const out = [], reportes = [], compte = {};
     for (const x of tri) {
       // Au plus `max` par genre, et 2 venant du même jeu noté (sinon un seul 10 remplit le haut de la liste)
-      const gnr = genreDe(x), src = x.a && x.a.plus[0] && x.a.plus[0].apport >= 0.2 ? "jeu:" + x.a.plus[0].i : null;
+      const gnr = genreDe(x), src = x.a && x.a.plus[0] && x.a.plus[0].apport >= 0.4 ? "jeu:" + x.a.plus[0].i : null;
       if (out.length < tete && ((gnr && (compte[gnr] || 0) >= max) || (src && (compte[src] || 0) >= 2))) { reportes.push(x); continue; }
       if (gnr) compte[gnr] = (compte[gnr] || 0) + 1;
       if (src) compte[src] = (compte[src] || 0) + 1;

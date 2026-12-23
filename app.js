@@ -275,21 +275,22 @@ function calculer() {
 }
 
 // ---------- rendu ----------
-// La note prévue en clair : une addition, dont chaque terme est montré
+// La note prévue en clair : part des goûts et part du public, puis ce que chaque jeu proche apporte aux goûts
 const signe2 = v => (v >= 0 ? "+" : "−") + fmt(Math.abs(v), 2);
 function expliquer(x) {
-  const m = mondeDe(x.g), tags = l => l.map(t => `<span class="tag">${esc(t)}</span>`).join(" "), { a } = x;
-  const ligne = v => `<li><b class="${v.apport >= 0 ? "plus" : "moins"}">${signe2(v.apport)}</b> ${esc(v.title)} (noté ${fmt(v.note)}) ${tags(S.communs[m](x.g, v.i))}</li>`;
-  const cites = [...a.plus, ...a.moins].filter(v => Math.abs(v.apport) >= 0.02), autres = a.jeux - cites.reduce((s, v) => s + v.apport, 0);
+  const m = mondeDe(x.g), tags = l => l.map(t => `<span class="tag">${esc(t)}</span>`).join(" "), { a } = x, pc = sur100(x.part);
+  const ligne = v => `<li><b class="${v.apport >= 0 ? "plus" : "moins"}">${signe2(v.apport)}</b> ${esc(v.title)}, noté <b>${fmt(v.note)}</b>, ressemble à ${sur100(v.s)} % ${tags(S.communs[m](x.g, v.i))}</li>`;
+  const cites = [...a.plus, ...a.moins].filter(v => Math.abs(v.apport) >= 0.03).sort((v, w) => w.s - v.s), autres = a.jeux - cites.reduce((s, v) => s + v.apport, 0);
   return `<div class="expl"><b>Pourquoi ${fmt(x.prevu, 1)} ?</b>
-    <p>${fmt(x.base, 2)} (ta moyenne) ${signe2(x.q)} (avis du public) ${signe2(a.jeux)} (tes jeux proches)${Math.abs(a.test) >= 0.005 ? ` ${signe2(a.test)} (ton test d'envie)` : ""} = <b>${fmt(x.prevu, 2)}</b></p>
-    ${x.inconnu ? `<p>Terrain inconnu : aucun jeu que tu as noté ne lui ressemble vraiment. Dig ne sait pas, donc il reste près de ta moyenne. Ce n'est ni un bon ni un mauvais signe.</p>` : ""}
-    ${cites.length ? `<ul>${cites.map(ligne).join("")}${Math.abs(autres) >= 0.02 ? `<li><b class="${autres >= 0 ? "plus" : "moins"}">${signe2(autres)}</b> tous tes autres jeux</li>` : ""}</ul>` : ""}</div>`;
+    <p><b>${pc} %</b> tes goûts (<b>${fmt(x.gouts, 1)}</b>) + <b>${100 - pc} %</b> avis du public (<b>${x.public == null ? `${fmt(x.base, 1)}, faute d'avis` : fmt(x.public, 1)}</b>)</p>
+    <div class="partBarre"><i style="width:${pc}%"></i></div>
+    <p>${a.connu > 0 ? `Le jeu noté le plus proche lui ressemble à ${sur100(a.connu)} %${x.inconnu ? " seulement : Dig connaît mal ce genre chez toi et s'appuie davantage sur le public" : ""}.` : "Aucun de tes jeux notés ne lui ressemble : seul le public compte."}</p>
+    ${cites.length ? `<p>Tes goûts : ${fmt(x.base, 1)} (ta moyenne), puis</p><ul>${cites.map(ligne).join("")}${Math.abs(autres) >= 0.03 ? `<li><b class="${autres >= 0 ? "plus" : "moins"}">${signe2(autres)}</b> tes autres jeux</li>` : ""}${Math.abs(a.test) >= 0.03 ? `<li><b class="${a.test >= 0 ? "plus" : "moins"}">${signe2(a.test)}</b> ton test d'envie</li>` : ""}</ul>` : ""}</div>`;
 }
 const resume = g => S.desc.get(g.appid) || g.resume || "";
 const sur100 = v => Math.round(v * 100);
 function pourquoi(x) {
-  const p = x.a.plus[0], c = x.a.moins[0], gros = v => v && Math.abs(v.apport) >= 0.08;
+  const p = x.a.plus[0], c = x.a.moins[0], gros = v => v && Math.abs(v.apport) >= 0.2;
   if (x.inconnu) return `Terrain inconnu <span class="muted">· ${x.qualite != null ? "top " + Math.max(1, Math.round((1 - x.qualite) * 100)) + " % des jeux de sa taille" : "pas encore de note"}</span>`;
   if (gros(p)) return `Comme ${esc(p.title)} (${fmt(p.note)})${gros(c) ? ` <span class="muted">· mais aussi ${esc(c.title)} (${fmt(c.note)})</span>` : ""}`;
   if (gros(c)) return `<span class="muted">Comme ${esc(c.title)} (${fmt(c.note)})</span>`;
@@ -445,7 +446,7 @@ function renderPile() {
     .sort(triF === "estime" ? (x, y) => y.est.score - x.est.score : triF === "ecart" ? (x, y) => Math.abs(y.ecart) - Math.abs(x.ecart) : (x, y) => y.note - x.note);
   $("#finisInfo").textContent = `${finis.length} jeux${S.monde === "adultes" ? " 18+" : ""} · moyenne ${fmt(finis.reduce((s, p) => s + p.note, 0) / (finis.length || 1), 1)}`;
   $("#finisBody").innerHTML = finis.map(p => { const e = p.est, v = e && fmt(e.prevu, 1);
-    const pourquoi = e ? [...e.a.plus.slice(0, 2), ...e.a.moins.slice(0, 2)].map(y => `${signe2(y.apport)} ${y.title} (${fmt(y.note)})`).join(", ") : "";
+    const pourquoi = e ? `${sur100(e.part)} % goûts ${fmt(e.gouts, 1)}, ${100 - sur100(e.part)} % public ${fmt(e.public, 1)}. ` + [...e.a.plus.slice(0, 2), ...e.a.moins.slice(0, 2)].map(y => `${signe2(y.apport)} ${y.title} (${fmt(y.note)})`).join(", ") : "";
     return `<tr data-id="${esc(p.id)}"><td>${esc(p.title)}</td><td><button class="btn small ghost" data-act="fini">${fmt(p.note)}</button></td><td class="est" title="${esc(pourquoi)}">${e ? `<b>${e.partiel ? "~" : ""}${v}</b>${Math.abs(p.ecart) >= 0.5 ? ` <span class="${p.ecart > 0 ? "plus" : "moins"}">${p.ecart > 0 ? "sous-estimé" : "surestimé"}</span>` : ""}` : "–"}</td><td class="lacts"><button class="btn small ghost" data-act="supprimer" title="Retirer de mes jeux">✕</button></td></tr>`; }).join("");
 }
 

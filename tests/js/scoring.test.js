@@ -1,4 +1,4 @@
-// Tests hors ligne du score v4 : node --test tests/js
+// Tests hors ligne du score v5 : node --test tests/js
 const test = require("node:test"), assert = require("node:assert");
 const S = require("../../scoring.js");
 
@@ -34,9 +34,9 @@ test("la ressemblance favorise les jeux proches des jeux aimés et cite un voisi
   const c = [jeu("JRPG", ["jrpg", "open world", "anime"], 90, 5000), jeu("Foot", ["sports", "football"], 90, 5000)];
   const res = S.classer(c, notes);
   const jrpg = res.find(x => x.g.title === "JRPG"), foot = res.find(x => x.g.title === "Foot");
-  assert.ok(jrpg.prevu > foot.prevu);
+  assert.ok(jrpg.gouts > foot.gouts);
   assert.equal(jrpg.a.plus[0].title, "Xenoblade 2");
-  assert.ok(foot.a.moins[0].title === "FIFA" && foot.prevu < foot.base);   // une note basse fait baisser
+  assert.ok(foot.a.moins[0].title === "FIFA" && foot.gouts < foot.base);   // une note basse fait baisser
 });
 
 test("au plus 3 jeux d'un même genre dans les 20 premiers", () => {
@@ -76,18 +76,25 @@ test("test d'envie : tirage équilibré, sans doublon ni jeu sans note", () => {
   assert.deepEqual([nb("a"), nb("b"), nb("c"), new Set(l).size], [10, 10, 10, 30]);
   assert.equal(S.tirerTest(res.slice(0, 5), 30).length, 5);
 });
-test("genre inconnu : prévision neutre, ni punie ni favorisée", () => {
+test("genre inconnu : jugé sur le public ; plus un jeu ressemble, plus les goûts pèsent", () => {
   const n = [...Array(12)].map((_, i) => ({ id: "n" + i, title: "n" + i, tags: ["idle", "clic"], note: i % 2 ? 9 : 5 })).concat([{ id: "m", title: "m", tags: ["foot"], note: 2 }, { id: "b", title: "b", tags: ["rythme"], note: 10 }]);
-  const c = ["voile", "foot", "rythme"].map(x => jeu(x, [x], 85, 500)), R = Object.fromEntries(S.classer(c, n).map(x => [x.g.title, x]));
-  assert.ok(Math.abs(R.voile.prevu - R.voile.base) < 0.05 && R.voile.inconnu && !R.foot.inconnu);
-  assert.ok(R.rythme.prevu > R.voile.prevu && R.voile.prevu > R.foot.prevu);
+  const c = [jeu("voile top", ["voile"], 97, 500), jeu("voile bof", ["voile"], 76, 500), jeu("foot", ["foot"], 90, 500), jeu("rythme", ["rythme"], 80, 500), jeu("mixte", ["voile", "rythme"], 85, 500)];
+  const R = Object.fromEntries(S.classer(c, n).map(x => [x.g.title, x]));
+  assert.ok(R["voile top"].part === 0 && R["voile top"].prevu === R["voile top"].public && R["voile top"].prevu > R["voile bof"].prevu + 0.5);
+  assert.ok(R.rythme.part > R.mixte.part && R.mixte.part > 0 && R.rythme.part > 0.75);
+  assert.ok(R.rythme.prevu > R.foot.prevu + 1);                    // aimé mais moins bien noté du public
+});
+test("exemple de Gaylor : le 6 très ressemblant l'emporte sur le 10 peu ressemblant", () => {
+  const n = [{ id: "a", title: "proche", tags: ["x", "y", "z"], note: 5 }, { id: "b", title: "loin", tags: ["w", "z", "v", "u"], note: 10 }, ...[...Array(10)].map((_, i) => ({ id: "k" + i, title: "k" + i, tags: ["k" + i], note: 7 }))];
+  const [x] = S.classer([jeu("g", ["x", "y", "z"], 85, 500), jeu("h", ["q"], 85, 500)], n);
+  assert.ok(x.gouts < x.base && x.a.moins[0].title === "proche");
 });
 test("test d'envie : ses réponses déplacent la prévision, et celle d'un jeu testé ignore sa propre réponse", () => {
   const cand = Array.from({ length: 60 }, (_, i) => ({ id: "c" + i, title: "c" + i, tags: [i % 2 ? "cute" : "gore", "t" + (i % 7)], steamdb: 85, steamdbN: 500 }));
   const env = cand.slice(0, 30).map((g, i) => ({ id: g.id, tags: g.tags, note: i % 2 ? 9 : 2, origine: "recent" })); env[0].note = 10;
   const res = S.classer(cand, [], env);
-  assert.ok(res[31].prevu > res[30].prevu + 0.5);
-  assert.ok(res[0].prevu < res[1].prevu);   // noté 10 au test, mais prévu comme les autres « gore »
+  assert.ok(res[31].gouts > res[30].gouts + 0.5);
+  assert.ok(res[0].gouts < res[1].gouts);   // noté 10 au test, mais prévu comme les autres « gore »
 });
 test("catalogue : démos, VR et titres non traduits écartés", () => {
   for (const [t, g] of [["Tukoni: Prologue", []], ["Homicipher: Demo", []], ["Moss II VR", []], ["Job Simulator", ["vr", "funny"]], ["月影魅像-解放之羽-", []]]) assert.ok(S.intrus(t, g), t);
@@ -98,9 +105,9 @@ test("jeux adultes peu connus : notés dès 20 avis, comparés entre eux", () =>
   assert.equal(S.tranche({ steamdb: 80, steamdbN: 25 }), null);
   assert.equal(S.tranche({ adulte: 1, steamdb: 80, steamdbN: 5000 }), "moyen");
 });
-test("aucune note : la prévision suit la qualité, bornée à ± 0,3", () => {
+test("aucune note : seul le public compte", () => {
   const vide = S.classer([jeu("a", ["x"], 60, 500), jeu("b", ["y"], 85, 500), jeu("c", ["z"], 97, 500)], []);
-  assert.deepEqual(vide.map(x => Math.round(x.prevu * 100) / 100), [6.7, 7, 7.3]);
+  assert.ok(vide.every(x => x.part === 0 && x.prevu === x.public) && Math.abs(vide[1].prevu - 7) < 0.01 && vide[2].prevu > 7.5);
 });
 test("goûts par tag : écart à la moyenne, un seul jeu ne fait pas un goût", () => {
   const n = [...Array(6)].map((_, i) => ({ title: "a" + i, note: 9, tags: ["bien", "tous"] })).concat([...Array(6)].map((_, i) => ({ title: "b" + i, note: 5, tags: ["bof", "tous"] })), [{ title: "c", note: 9, tags: ["rare"] }]);
@@ -112,8 +119,8 @@ test("note prévue d'un jeu déjà noté : identique à celle sans sa note, et s
   const c = Array.from({ length: 40 }, (_, i) => jeu("c" + i, ["t" + (i % 8), "u" + (i % 3)], 85, 500));
   const n = [["a", "t1", 10], ["b", "t1", 9], ["d", "t2", 5], ["e", "u1", 6]].map(([id, x, note]) => ({ id, title: id, tags: [x], note }));
   const g = { id: "a", tags: ["t1"], steamdb: 85, steamdbN: 500 }, avec = S.classer(c, n).estimer(g).prevu, sans = S.classer(c, n.slice(1)).estimer({ ...g, id: "z" }).prevu;
-  assert.ok(Math.abs(avec - sans) < 0.35 && avec > 7);
-  for (const x of S.classer(c, n)) assert.ok(Math.abs(x.base + x.q + x.a.jeux + x.a.test - x.prevu) < 1e-9);
+  assert.ok(Math.abs(avec - sans) < 0.6 && avec > 7);
+  for (const x of S.classer(c, n)) assert.ok(Math.abs(x.part * Math.max(1, Math.min(10, x.base + x.a.jeux + x.a.test)) + (1 - x.part) * x.public - x.prevu) < 1e-9);
   assert.ok(S.classer(c, n).estimer({ id: "a", tags: ["t1"] }).partiel);
 });
 test("tags partagés avec un jeu noté", () => {
