@@ -77,3 +77,11 @@ test("animés : saisons et films sur une fiche, score de ce qu'il reste à voir,
   proche(tout.k.c, tout.k.ct);
   assert.ok(A.rangVu(f({ s: "encours", vu: 0, vm: 0 })) === -1 && A.suite(f({ s: "envie" })) === null);
 });
+
+test("dessins animés pour enfants : cachés sans perdre ceux que les adultes regardent", () => {
+  const k = (t, th, n, v, g = [], o = {}) => ({ id: t, t, th, n, v, g: ["Animation", ...g], l: "English", ...o });
+  const l = [k("Avatar", ["american children's animated action"], 9.3, 464000), k("Avatar: Seven Havens", ["american children's"], 7.6, 900), k("Rick and Morty", ["american adult animated", "children's"], 9, 700000), k("Bluey", ["preschool education"], 9.2, 50000, ["Family"]),
+    k("The Loud House", ["american children's comedy"], 6.9, 11000), k("SpongeBob", ["children's"], 8.2, 130000, ["Family"]), k("Kipo", ["teen animated", "children's"], 8.3, 9000), k("Shin", ["children's"], 7, 900, ["Family"], { l: "Japanese" }),
+    k("Planète", [], 8.5, 60000, ["Family", "Documentary"]), k("Arcane", ["adult animated"], 9, 400000), k("Tom and Jerry", [], 8.6, 90000, ["Family"]), k("Thomas: le train", ["preschool education"], 6, 900)];
+  assert.deepEqual([...S.Animes.pourEnfants(l)].sort(), ["Bluey", "SpongeBob", "The Loud House", "Thomas: le train", "Tom and Jerry"]);
+});

@@ -80,7 +80,7 @@ const Gouts = (() => {
 //   cle = documents Firestore ; act/id = attributs data- ; e = accord (vue / vu) ; garde = fiches du média ; poids = votes fictifs à 7 
 const creerSeries = M => {
   const CACHE = M.cache, PAS = 24, E = M.e, A = "data-" + M.act, I = "data-" + M.id;
-  const D = { liste: [], robot: null, etat: {}, cat: [], catMaj: 0, index: null, m: null, pret: false, xs: [], parId: new Map(),
+  const D = { liste: [], robot: null, etat: {}, cat: [], catMaj: 0, index: null, m: null, pret: false, enfants: new Set(), xs: [], parId: new Map(),
     ecran: "decouvrir", vue: "populaires", mes: "avoir", limite: PAS, filtres: { genres: [], sortie: "", longueur: "" }, vues: false, ouvert: false };
   const LIB = { envie: "À voir", encours: "En cours", fini: "Vu" + E, non: "Pas pour moi", repere: "Repéré" + E };
   const INDE = ["Hindi", "Tamil", "Telugu", "Malayalam", "Bengali", "Kannada", "Marathi", "Punjabi", "Panjabi", "Gujarati", "Urdu"];
@@ -146,6 +146,23 @@ const creerSeries = M => {
   const pour = x => (x.pv ? x.pv.prevu : x.k && x.k.c ? x.k.c : 0);
   const docs = () => (S.etat && S.etat.reglages["docs" + M.r]) || "tous";
   const passeDocs = k => { const d = (k.g || []).includes("Documentary"); return docs() === "tous" || (docs() === "seuls" ? d : !d); };
+  // Dessins animés pour enfants (demande de Gaylor) : les cacher sans perdre Avatar ou Rick et Morty. Jamais un titre japonais.
+  // Étiquetés « enfants » par Wikipédia ou « Family » par IMDb, sauf s'ils sont aussi étiquetés adultes, ou si un large public adulte les note très bien
+  function pourEnfants(ks) {
+    const out = new Set(), garde = new Set(), debut = k => plat(k.t.split(":")[0]);
+    for (const k of ks) {
+      const t = (k.th || []).join("|"), fam = (k.g || []).includes("Family"), petits = /preschool/.test(t);
+      if (k.l === "Japanese" || k.se || /adult|mature/.test(t) || (k.g || []).includes("Documentary") || !(fam || /child|kids|preschool/.test(t))) { if (/adult|mature/.test(t)) garde.add(debut(k)); continue; }
+      const v = k.v || 0, n = k.n || 0;
+      if (!petits && !fam && (n >= 8 && v >= 20000 || n >= 8.5 && v >= 10000 || /teen/.test(t) && n >= 8 && v >= 5000)) garde.add(debut(k)); else out.add(k);
+    }
+    const ids = new Set();   // « Star Wars: The Bad Batch » suit « Star Wars: The Clone Wars »
+    for (const k of out) if (!(k.t.includes(":") && garde.has(debut(k)) && !/preschool/.test((k.th || []).join("|")))) ids.add(k.id);
+    return ids;
+  }
+  const enfants = () => (S.etat && S.etat.reglages.enfants) || "masquer";
+  const estEnfant = k => { const c = ((S.etat && S.etat.reglages.enfantsMain) || {})[k.id]; return c != null ? !!c : D.enfants.has(k.id); };   // classement à la main d'abord
+  const passeEnfants = k => !M.origine || enfants() === "tous" || (enfants() === "seuls") === estEnfant(k);
   const ORIGINES = { "": "Tous", jp: "Japon", as: "Chine et Corée", occ: "Occident" };
   const origine = () => (M.origine && S.etat && S.etat.reglages.origineA) || "";
   const origineDe = k => k.l === "Japanese" || k.p === "JP" ? "jp" : ["Chinese", "Korean"].includes(k.l) || ["CN", "KR", "TW"].includes(k.p) ? "as" : "occ";
@@ -166,7 +183,7 @@ const creerSeries = M => {
   function selection(xs, vue, aujourdhui, jours = 0) {
     const min = jours && xs.some(x => x.k && x.k.de) ? new Date(new Date(aujourdhui) - jours * 864e5).toISOString().slice(0, 10) : "";
     const an = new Date(new Date(aujourdhui) - 365 * 864e5).toISOString().slice(0, 10);
-    const ok = { populaires: k => k.w > 0 && (k.de || "") >= min, meilleures: k => k.c >= 7.5, nouvelles: k => (k.d || "") >= an && k.d <= aujourdhui && k.n >= 7 && k.v >= 500 }[vue];
+    const ok = { populaires: k => k.w > 0 && (k.de || "") >= min, meilleures: k => k.c >= 7.5, nouvelles: k => (k.d || "") >= an && k.d <= aujourdhui && (k.n >= 7 && k.v >= 500 || k.mn >= 7 && k.mv >= 3000) }[vue];
     return xs.filter(x => x.k && ok(x.k)).sort((a, b) => TRI[vue](b) - TRI[vue](a));
   }
 
@@ -202,19 +219,20 @@ const creerSeries = M => {
   const vide = (t, b = "") => `<p class="empty">${t} ${b}</p>`;
 
   function panneau() {
-    const f = D.filtres, nb = f.genres.length + !!f.sortie + !!f.longueur + (docs() !== "tous"), l = masquees();
+    const f = D.filtres, nb = f.genres.length + !!f.sortie + !!f.longueur + (docs() !== "tous") + (!!M.origine && enfants() !== "masquer"), l = masquees();
     const connues = [...new Set(D.xs.map(x => x.k && x.k.l).filter(y => y && !INDE.includes(y) && !l.includes(y)))].sort((a, b) => (LANGUES[a] || a).localeCompare(LANGUES[b] || b));
     return `<button class="btn small ghost ouvreF" ${A}="panneau">Filtres${nb ? ` · ${nb}` : ""}</button><div class="panneau${D.ouvert ? " on" : ""}">
       <h4>Genre</h4><div class="chips">${Object.entries(GENRES).map(([g, t]) => puce("genre", g, t, f.genres.includes(g))).join("")}</div>
       <h4>Sortie</h4><div class="chips">${[["", "Toutes"], ["2020", "Depuis 2020"], ["2010", "2010-2019"], ["avant", "Avant 2010"]].map(([v, t]) => puce("sortie", v, t, f.sortie === v)).join("")}</div>
       <h4>Longueur</h4><div class="chips">${[["", "Toutes"], ...(M.origine ? [["serie", "Sans les films"], ["film", "Films"]] : []), ["mini", "Mini-série"], ["1", "1 à 3 saisons"], ["4", "4 et plus"]].map(([v, t]) => puce("longueur", v, t, f.longueur === v)).join("")}</div>
+      ${M.origine ? `<h4>Dessins animés pour enfants</h4><div class="chips">${[["masquer", "Masqués"], ["tous", "Visibles"], ["seuls", "Seulement"]].map(([v, t]) => puce("enfants", v, t, enfants() === v)).join("")}</div>` : ""}
       <h4>Documentaires</h4><div class="chips">${[["tous", "Visibles"], ["masquer", "Masqués"], ["seuls", "Seulement"]].map(([v, t]) => puce("docs", v, t, docs() === v)).join("")}</div>
       ${nb ? `<button class="lien" ${A}="effacer">Effacer les filtres</button>` : ""}
       <h4>Langues masquées <span class="hint">gardées en mémoire</span></h4><div class="chips">${l.map(y => puce("demasquer", y, (LANGUES[y] || y) + " ✕", true)).join("")}
         <select id="masquerL" aria-label="Masquer une langue"><option value="">+ Masquer…</option>${l.includes("inde") ? "" : `<option value="inde">Langues indiennes</option>`}${connues.map(y => `<option value="${esc(y)}">${esc(LANGUES[y] || y)}</option>`).join("")}</select></div></div>`;
   }
   function decouvrir() {
-    const tout = selection(D.xs, D.vue, jour(), periode()).filter(x => !masquee(x.k) && passeDocs(x.k) && x.s !== "non" && passe(x.k, D.filtres) && (!origine() || origineDe(x.k) === origine()));
+    const tout = selection(D.xs, D.vue, jour(), periode()).filter(x => !masquee(x.k) && passeDocs(x.k) && passeEnfants(x.k) && x.s !== "non" && passe(x.k, D.filtres) && (!origine() || origineDe(x.k) === origine()));
     if (D.vue === "populaires" && triPop() === "score") tout.sort((a, b) => pour(b) - pour(a));
     const deja = tout.filter(x => x.s === "fini" || x.s === "encours"), l = D.vues ? tout : tout.filter(x => !deja.includes(x));
     const perso = D.gouts ? `, classé${E}s par note prévue d'après tes ${D.gouts.N} notes` : "", officiel = `<a href="${M.officiel[0]}" target="_blank" rel="noopener">${M.officiel[1]}</a>`;
@@ -250,10 +268,10 @@ const creerSeries = M => {
       const co = D.m && D.m.NU.user;
       el.innerHTML = accueil.innerHTML = vide(!co && !D.pret ? `Tes ${M.mots} sont privé${E}s : <button class="lien" ${A}="connexion">connecte-toi</button> pour les voir.` : D.pret && D.robot ? `Le robot prépare le catalogue : ${M.mots}. Reviens dans une dizaine de minutes.` : `Chargement de tes ${M.mots}…`); return;
     }
-    D.xs = fusion(D.liste, D.robot, D.etat, D.cat); predire(); D.parId = new Map(D.xs.map(x => [x.id, x]));
+    D.xs = fusion(D.liste, D.robot, D.etat, D.cat); predire(); if (M.origine) D.enfants = pourEnfants(D.xs.filter(x => x.k).map(x => x.k)); D.parId = new Map(D.xs.map(x => [x.id, x]));
     const nb = suites().filter(o => o.q.type === "sortie").length, past = nb ? ` <span class="pastille">${nb}</span>` : "";
     $(M.nb).innerHTML = past;
-    const libres = v => selection(D.xs, v, jour(), periode()).filter(x => !x.s && !masquee(x.k) && passeDocs(x.k)).slice(0, 14);
+    const libres = v => selection(D.xs, v, jour(), periode()).filter(x => !x.s && !masquee(x.k) && passeDocs(x.k) && passeEnfants(x.k)).slice(0, 14);
     const rail = (t, v) => `<h2 class="gap">${t} <button class="lien" ${A}="allerD" data-v="${v}">Tout voir</button></h2><div class="rail">${libres(v).map(x => `<button class="vign" ${A}="fiche" ${I}="${esc(x.id)}">${affiche(x)}<span class="sub"><b class="noto">${dec(pour(x), x.pv ? 1 : 2)}</b> · ${x.k.a}</span></button>`).join("")}</div>`;
     accueil.innerHTML = `<button class="champ" ${A}="chercher">${LOUPE} Rechercher ${M.un}…</button>` + (nb ? `<button class="bloc alerte" ${A}="allerS">${nb} suite${nb > 1 ? "s" : ""} à rattraper <span>Voir ›</span></button>` : "") + (M.e ? rail("Séries populaires", "populaires") + rail("Nouvelles séries", "nouvelles") : rail("Animés populaires", "populaires"));
     el.innerHTML = `<nav class="sousnav">${[["decouvrir", "Découvrir"], ["suivi", "Suivi" + past], ["mes", "Mes " + M.mots]].map(([v, t]) => `<button ${A}="ecran" data-v="${v}" class="${v === D.ecran ? "on" : ""}">${t}</button>`).join("")}</nav><button class="champ" ${A}="chercher">${LOUPE} Rechercher ${M.un}…</button>` +
@@ -276,6 +294,7 @@ const creerSeries = M => {
     const k = x.k || {}, d = x.dates || {}, q = suite(x), n = Math.max(d.saisons || 0, k.sa || 0, x.vu || 0), dlg = $("#ficheDlg"), avant = D.ecran;
     const dl = k.se ? [] : [d.suite && `Saison ${d.suite.saison} : ${d.suite.date ? dateFr(d.suite.date) : "annoncée, sans date"}`, d.episode && d.episode.date && `Prochain épisode : ${dateFr(d.episode.date)} (saison ${d.episode.saison}, épisode ${d.episode.numero})`, { Ended: "Terminée", Running: "Toujours en production", "To Be Determined": "Suite incertaine" }[k.et || d.etat]].filter(Boolean);
     const autres = [x.s !== "envie" && x.s !== "fini" ? bt("envie", "+ À voir") : "", x.s === "envie" || x.s === "repere" ? bt("retablir", "Retirer de ma liste") : "", x.s !== "encours" ? bt("commence", x.s === "fini" ? `Je ${M.le} reprends` : `Je l'ai commencé${E}`) : "", x.s !== "fini" ? bt("vue", `Déjà vu${E}`) : bt("noter", x.n != null ? `★ ${fmt(x.n)}/10` : "☆ Noter"), x.s !== "non" ? bt("non", "Pas pour moi") : bt("retablir", "Rétablir"),
+      M.origine && k.id && k.l !== "Japanese" && !k.se ? bt("enfant", estEnfant(k) ? "Pas pour enfants" : "Pour enfants") : "",
       k.l && k.l !== "English" && !masquee(k) ? bt("masquerDe", `Masquer : ${estIndienne(k) ? "langues indiennes" : (LANGUES[k.l] || k.l).toLowerCase()}`, false, `data-v="${estIndienne(k) ? "inde" : esc(k.l)}"`) : ""].join("");
     $("#ficheCorps").innerHTML = `<div class="ficheS" ${I}="${esc(id)}"><div class="haut">${affiche(x)}<div><div class="tete"><h3>${esc(x.titre)}</h3>${blocScore(x)}</div>
         ${k.tf ? `<div class="sub">${esc(k.tf)}</div>` : ""}<div class="sub">${esc([infos(k), k.ep ? `${k.ep} épisodes` : "", k.ch, k.l && (LANGUES[k.l] || k.l)].filter(Boolean).join(" · "))}</div>${notesK(k)}${x.s ? `<span class="badge st">${LIB[x.s]}</span>` : ""}</div></div>
@@ -346,8 +365,9 @@ const creerSeries = M => {
     triPop: v => { S.etat.reglages["triPop" + M.r] = v; S.etat.reglages.maj = Date.now(); sauver(); rendre(); },
     periode: v => { S.etat.reglages["periode" + M.r] = +v; S.etat.reglages.maj = Date.now(); sauver(); rendre(); },
     origine: v => { S.etat.reglages.origineA = v; S.etat.reglages.maj = Date.now(); sauver(); rendre(); },
+    enfants: v => { S.etat.reglages.enfants = v; S.etat.reglages.maj = Date.now(); sauver(); rendre(); },
     docs: v => { S.etat.reglages["docs" + M.r] = v; S.etat.reglages.maj = Date.now(); sauver(); rendre(); }, chercher: () => ouvrirRecherche(),
-    effacer: () => { if (docs() !== "tous") NAV.docs("tous"); D.filtres = { genres: [], sortie: "", longueur: "" }; rendre(); }, demasquer: v => langues(masquees().filter(l => l !== v)),
+    effacer: () => { if (docs() !== "tous") NAV.docs("tous"); if (M.origine && enfants() !== "masquer") NAV.enfants("masquer"); D.filtres = { genres: [], sortie: "", longueur: "" }; rendre(); }, demasquer: v => langues(masquees().filter(l => l !== v)),
     masquerDe: v => { langues([...masquees(), v]); $("#ficheDlg").close(); toast(`${LANGUES[v] || v} : masqué partout`, () => langues(masquees().filter(l => l !== v))); },
     allerD: v => { D.vue = v; aller("decouvrir"); }, allerS: () => aller("suivi"),
   };
@@ -371,6 +391,11 @@ const creerSeries = M => {
       maj(x, { ...chgt, s: s2 }, e ? `${x.titre} : vu jusqu'à « ${e[1]} »` : `${x.titre} : rien de vu`);
       if (ouverte) fiche(x.id);   // la fiche reste ouverte : on voit la liste et le score changer
       return;
+    }
+    if (act === "enfant") {
+      const v = estEnfant(x.k) ? 0 : 1, m = { ...(S.etat.reglages.enfantsMain || {}), [x.id]: v };
+      S.etat.reglages.enfantsMain = m; S.etat.reglages.maj = Date.now(); sauver(); rendre();
+      return toast(`${x.titre} : ${v ? "classé pour enfants, masqué dans Découvrir" : "n'est plus classé pour enfants"}`);
     }
     if (act === "commence") return maj(x, { s: "encours", vu: x.s === "fini" ? x.vu || 0 : 0, ...(x.k && x.k.se ? { vm: x.s === "fini" && rangVu(x) >= 0 ? x.k.se[rangVu(x)][0] : 0 } : {}) }, `${x.titre} : en cours`);
     if (act === "stop") return maj(x, { s: "fini", vu: sorties, ...fin }, `${x.titre} : tu seras prévenu des prochaines saisons seulement`);
@@ -411,7 +436,7 @@ const creerSeries = M => {
     $("#rechTxt").addEventListener("input", e => { if ($("#rechDlg").dataset.m === M.media) chercher(e.target.value); });
     rendre();
   }
-  return { M, init, ouvrir, fermer, fusion, suite, rangVu, restantes, selection, passe, score, Gouts, D, rendre, ouvrirRecherche, outils: { Coffre, Gouts, LOUPE, dec, ent, dateFr, jour, plat, GENRES, LANGUES, INDE, masquees, masquee, langues } };
+  return { M, init, ouvrir, fermer, pourEnfants, fusion, suite, rangVu, restantes, selection, passe, score, Gouts, D, rendre, ouvrirRecherche, outils: { Coffre, Gouts, LOUPE, dec, ent, dateFr, jour, plat, GENRES, LANGUES, INDE, masquees, masquee, langues } };
 };
 const Series = creerSeries({ cle: "serie", media: "series", cache: "pioche.serie2", act: "sact", id: "sid", corps: "#seriesCorps", accueil: "#accueilSeries", nb: "#nbSuites", r: "",
   un: "une série", mot: "série", mots: "séries", e: "e", le: "la", poids: 5000, garde: k => !(k.g || []).includes("Animation"), officiel: ["https://www.imdb.com/chart/tvmeter/", "classement officiel d'IMDb"] });

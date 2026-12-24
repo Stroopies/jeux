@@ -33,23 +33,37 @@ def base_titre(t):
 
 def appel_mal(cle, url, params):
     import requests
-    for essai in range(3):
-        r = requests.get("https://api.myanimelist.net/v2" + url, timeout=60, headers={"X-MAL-CLIENT-ID": cle, **fs.AGENT}, params=params)
-        if r.status_code == 200:
-            return r.json()
-        if r.status_code == 404:
-            return None
-        time.sleep(10 * (essai + 1))
-    r.raise_for_status()
+    code = ""
+    for essai in range(4):
+        try:
+            r = requests.get("https://api.myanimelist.net/v2" + url, timeout=45, headers={"X-MAL-CLIENT-ID": cle, **fs.AGENT}, params=params)
+            if r.status_code == 200:
+                return r.json()
+            if r.status_code == 404:
+                return None
+            code = r.status_code
+        except requests.RequestException as e:   # serveur lent : on réessaie
+            code = type(e).__name__
+        time.sleep(5 * (essai + 1))
+    raise RuntimeError(f"MyAnimeList {code}")
 
 
-def lire_mal(cle, pages=14):
-    """{id: animé} des 7 000 plus suivis de MyAnimeList, une entrée par saison ou film (API officielle v2)."""
-    out = {}
-    for p in range(pages):
-        d = appel_mal(cle, "/anime/ranking", {"ranking_type": "bypopularity", "limit": 500, "offset": 500 * p, "fields": CHAMPS})
+def lire_mal(cle, total=7000, pas=100):
+    """{id: animé} des 7 000 plus suivis de MyAnimeList, une entrée par saison ou film (API officielle v2). Petites pages : les grandes expirent."""
+    out, rates = {}, 0
+    for p in range(0, total, pas):
+        try:
+            d = appel_mal(cle, "/anime/ranking", {"ranking_type": "bypopularity", "limit": pas, "offset": p, "fields": CHAMPS})
+        except RuntimeError as e:
+            rates += 1
+            if rates > 5 or p == 0:
+                raise
+            print(f"Page {p // pas} sautée : {e}")
+            continue
+        if not d or not d["data"]:
+            break
         out.update({x["node"]["id"]: x["node"] for x in d["data"]})
-        time.sleep(0.6)
+        time.sleep(0.4)
     return out
 
 
@@ -57,7 +71,7 @@ class Liens:
     """Liens entre saisons, films et suites. MyAnimeList ne les donne qu'animé par animé : ils sont gardés d'un jour à l'autre."""
     def __init__(self, cle, lignes, memo, minutes=MINUTES_LIENS):
         self.cle, self.lignes, self.memo, self.fin = cle, lignes, memo, time.time() + 60 * minutes
-        self.jour, self.lus, self.manques = dt.date.today(), 0, 0
+        self.jour, self.lus, self.manques, self.rates = dt.date.today(), 0, 0, 0
 
     def de(self, i):
         m = self.memo.get(str(i))
@@ -66,10 +80,14 @@ class Liens:
         fini = (self.lignes.get(i) or {}).get("status") == "finished_airing"
         if m and (self.jour - dt.date.fromisoformat(m[0])).days < (45 if fini else 7) + i % 10:   # étalé, pour ne pas tout relire le même jour
             return m[1]
-        if time.time() > self.fin:
+        if time.time() > self.fin or self.rates > 15:
             self.manques += 1
             return m[1] if m else []
-        d = appel_mal(self.cle, f"/anime/{i}", {"fields": CHAMPS + ",related_anime"}) or {}
+        try:
+            d = appel_mal(self.cle, f"/anime/{i}", {"fields": CHAMPS + ",related_anime"}) or {}
+        except RuntimeError:
+            self.rates += 1
+            return m[1] if m else []
         time.sleep(0.35)
         self.lus += 1
         l = [[x["node"]["id"], x["relation_type"]] for x in d.pop("related_anime", [])]
@@ -259,7 +277,7 @@ def lire_oeuvres(cle, appel_wiki, cat, cat_films, siens, robot):
     GENRES_MAL.update({i: [x["name"].lower() for x in l.get("genres") or []] for i, l in lignes.items()})
     se = {o: et for o, ids in par.items() if (et := etapes(ids, a_part.get(o, []), lignes))}
     caches = {s["id"] for s in fiche_imdb.values() if s} | {i for i in par_imdb if i in cat_films}
-    print(f"MyAnimeList : {len(lignes)} saisons et films lus, {len(se)} œuvres dont {len(films)} films seuls · {liens.lus} liens lus aujourd'hui, {liens.manques} remis à demain · {len(caches)} films retirés de l'onglet Films")
+    print(f"MyAnimeList : {len(lignes)} saisons et films lus, {len(se)} œuvres dont {len(films)} films seuls · {liens.lus} liens lus aujourd'hui, {liens.manques} remis à demain, {liens.rates} raté(s) · {len(caches)} films retirés de l'onglet Films")
     return se, films, caches
 
 
@@ -292,7 +310,7 @@ def main():
             robot.document("mal_films").set({"ids": sorted(caches)})
         except Exception as e:   # panne non bloquante : on garde les saisons de la veille
             import traceback
-            print("MyAnimeList en panne :", type(e).__name__, [t.lineno for t in traceback.extract_tb(e.__traceback__) if "fetch_animes" in t.filename])
+            print("MyAnimeList en panne :", type(e).__name__, str(e)[:60] if isinstance(e, RuntimeError) else "", [t.lineno for t in traceback.extract_tb(e.__traceback__) if "fetch_animes" in t.filename])
     else:
         print("MyAnimeList : pas de clé, notes IMDb seulement")
     if not se:   # catalogue de la veille
