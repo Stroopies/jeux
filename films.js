@@ -40,7 +40,7 @@ const Films = (() => {
   }
   function passe(k, f) {
     if (f.genres.length && !f.genres.some(g => (k.g || []).includes(g))) return false;
-    if (f.sortie && !(f.sortie === "2020" ? k.a >= 2020 : f.sortie === "2000" ? k.a >= 2000 && k.a < 2020 : k.a < 2000)) return false;
+    if (f.sortie && !(f.sortie === "an" ? (k.d || "") >= new Date(Date.now() - 365 * 864e5).toISOString().slice(0, 10) : f.sortie === "2020" ? k.a >= 2020 : f.sortie === "2000" ? k.a >= 2000 && k.a < 2020 : k.a < 2000)) return false;
     return !f.duree || (!!k.du && (f.duree === "100" ? k.du <= 100 : f.duree === "140" ? k.du > 100 && k.du <= 140 : k.du > 140));
   }
   const pour = x => (x.pv ? x.pv.prevu : (x.k && x.k.c) || 0), chiffre = x => dec(pour(x), x.pv ? 1 : 2);
@@ -75,7 +75,7 @@ const Films = (() => {
       <button class="ouvrir" data-fact="fiche" aria-label="Fiche de ${esc(x.titre)}">${affiche(x)}</button>
       <div class="body"><div class="tete"><button class="titreS" data-fact="fiche">${rang ? `<span class="muted">${rang}.</span> ` : ""}${esc(x.titre)}${x.s === "envie" && D.ecran === "mes" ? ' <span class="coeur">♥</span>' : ""}</button>${blocScore(x)}</div>
         ${k.tf ? `<div class="sub">${esc(k.tf)}</div>` : ""}<div class="sub">${esc(infos(k))}</div>${k.n ? `<div class="sub">IMDb ${dec(k.n)} · ${ent(k.v)} votes</div>` : ""}
-        ${futur ? `<div class="sub noto">${quand(k)}</div>` : D.ecran === "decouvrir" && D.vue === "nouveaux" ? `<div class="sub noto">${quand(k)}</div>` : ""}
+        ${futur ? `<div class="sub noto">${quand(k)}</div>` : D.ecran === "decouvrir" && D.vue === "meilleurs" && D.filtres.sortie === "an" ? `<div class="sub noto">${quand(k)}</div>` : ""}
         <div class="actsS">${boutons(x)}<button class="btn small ghost plusS" data-fact="fiche" aria-label="Plus">⋯</button></div></div></li>`; };
   const cartes = (l, rang) => `<ol class="list grilleS">${l.slice(0, D.limite).map((x, i) => carte(x, rang ? i + 1 : 0)).join("")}</ol>` + (l.length > D.limite ? `<button class="btn ghost more" data-fact="plus">Afficher plus</button>` : "");
   const seg = (nom, choix, actif) => `<div class="seg" role="group">${choix.map(([v, t]) => `<button data-fact="${nom}" data-v="${v}" class="${v === actif ? "on" : ""}" aria-pressed="${v === actif}">${t}</button>`).join("")}</div>`;
@@ -87,7 +87,7 @@ const Films = (() => {
     const connues = [...new Set(D.xs.map(x => x.k && x.k.l).filter(y => y && !INDE.includes(y) && !l.includes(y)))].sort((a, b) => (LANGUES[a] || a).localeCompare(LANGUES[b] || b));
     return `<button class="btn small ghost ouvreF" data-fact="panneau">Filtres${nb ? ` · ${nb}` : ""}</button><div class="panneau${D.ouvert ? " on" : ""}">
       <h4>Genre</h4><div class="chips">${Object.entries(GENRES).filter(([g]) => g !== "Documentary").map(([g, t]) => puce("genre", g, t, f.genres.includes(g))).join("")}</div>
-      <h4>Sortie</h4><div class="chips">${[["", "Toutes"], ["2020", "Depuis 2020"], ["2000", "2000-2019"], ["avant", "Avant 2000"]].map(([v, t]) => puce("sortie", v, t, f.sortie === v)).join("")}</div>
+      <h4>Sortie</h4><div class="chips">${[["", "Toutes"], ["an", "Moins d'un an"], ["2020", "Depuis 2020"], ["2000", "2000-2019"], ["avant", "Avant 2000"]].map(([v, t]) => puce("sortie", v, t, f.sortie === v)).join("")}</div>
       <h4>Durée</h4><div class="chips">${[["", "Toutes"], ["100", "Jusqu'à 1 h 40"], ["140", "1 h 40 à 2 h 20"], ["long", "Plus de 2 h 20"]].map(([v, t]) => puce("duree", v, t, f.duree === v)).join("")}</div>
       <h4>Documentaires</h4><div class="chips">${[["tous", "Visibles"], ["masquer", "Masqués"], ["seuls", "Seulement"]].map(([v, t]) => puce("docs", v, t, docs() === v)).join("")}</div>
       ${nb ? `<button class="lien" data-fact="effacer">Effacer les filtres</button>` : ""}
@@ -95,12 +95,13 @@ const Films = (() => {
         <select id="masquerF" aria-label="Masquer une langue"><option value="">+ Masquer…</option>${l.includes("inde") ? "" : `<option value="inde">Langues indiennes</option>`}${connues.map(y => `<option value="${esc(y)}">${esc(LANGUES[y] || y)}</option>`).join("")}</select></div></div>`;
   }
   function decouvrir() {
-    const tout = selection(D.xs, D.vue, jour(), periode()).filter(x => visible(x) && passe(x.k, D.filtres)), pop = D.vue === "populaires";
+    const recents = D.vue === "meilleurs" && D.filtres.sortie === "an";   // ancien onglet « Nouveaux » : seuil plus souple, une nouveauté a peu de votes
+    const tout = selection(D.xs, recents ? "nouveaux" : D.vue, jour(), periode()).filter(x => visible(x) && passe(x.k, D.filtres)), pop = D.vue === "populaires";
     if (pop && triPop() === "score") tout.sort((a, b) => pour(b) - pour(a));
     const deja = tout.filter(x => x.s === "fini"), l = D.vus ? tout : tout.filter(x => x.s !== "fini");
     const aide = { populaires: `Films les plus consultés sur Wikipédia (en anglais) ces 7 derniers jours. Voir aussi le <a href="https://www.imdb.com/chart/moviemeter/" target="_blank" rel="noopener">classement officiel d'IMDb</a>.`,
-      meilleurs: D.gouts ? `Les mieux notés d'IMDb, classés par note prévue d'après tes ${D.gouts.N} notes (films, séries et animés).` : "Tous les films sortis, par score : la note IMDb, tirée vers 7 quand il y a peu de votes.", nouveaux: `Sortis depuis moins d'un an, notés 6,5 ou plus sur IMDb, par ${D.gouts ? "note prévue" : "score"}.`, avenir: "Films pas encore sortis, les plus attendus d'abord (vues sur Wikipédia)." }[D.vue];
-    return `<div class="decouvrir"><aside>${panneau()}</aside><div>${seg("vueD", [["populaires", "Populaires"], ["meilleurs", "Meilleurs"], ["nouveaux", "Nouveaux"], ["avenir", "À venir"]], D.vue)}
+      meilleurs: D.gouts ? `Les mieux notés d'IMDb, classés par note prévue d'après tes ${D.gouts.N} notes (films, séries et animés).` : "Tous les films sortis, par score : la note IMDb, tirée vers 7 quand il y a peu de votes.", avenir: "Films pas encore sortis, les plus attendus d'abord (vues sur Wikipédia)." }[D.vue];
+    return `<div class="decouvrir"><aside>${panneau()}</aside><div>${seg("vueD", [["populaires", "Populaires"], ["meilleurs", "Meilleurs"], ["avenir", "À venir"]], D.vue)}
       ${pop ? `<div class="chips periode"><span class="sub">Sortis depuis :</span>${PERIODES.map(([v, t]) => puce("periode", String(v), t, periode() === v)).join("")}</div><div class="chips periode"><span class="sub">Trier par :</span>${[["vues", "Popularité"], ["score", "Score"]].map(([v, t]) => puce("triPop", v, t, triPop() === v)).join("")}</div>` : ""}
       <p class="meta">${aide}<br>${l.length} films${deja.length ? ` · ${deja.length} déjà vus ${D.vus ? "affichés" : "masqués"} · <button class="lien" data-fact="dejaVus">les ${D.vus ? "masquer" : "afficher"}</button>` : ""}</p>
       ${l.length ? cartes(l, D.vue !== "avenir") : vide("Aucun film avec ces filtres.", `<button class="lien" data-fact="effacer">Effacer les filtres</button>`)}</div></div>`;

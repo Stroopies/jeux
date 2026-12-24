@@ -9,6 +9,10 @@ test("fusion : lien, note du sheet, puis action de l'appli prioritaire", () => {
   const m = new Map(F.fusion(liste, robot, { tt2: { s: "envie", titre: "B" }, tt9: { s: "envie", titre: "Neuf", fiche: k("tt9") } }, [k("tt1"), k("tt4")]).map(x => [x.id, x]));
   assert.ok(m.get("tt1").n === 9 && m.get("tt2").s === "envie" && m.get("c:z").doute.length === 1 && m.get("tt4").s === null && m.get("tt9").k);
 });
+test("filtre « Moins d'un an » : remplace l'onglet Nouveaux", () => {
+  const il = n => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10), f = { genres: [], sortie: "an", duree: "" };
+  assert.deepEqual([il(30), il(400), undefined].map(d => F.passe({ id: "x", d, a: 2026, g: [] }, f)), [true, false, false]);
+});
 test("suites : seulement celles des films vus, pas déjà vues ni écartées", () => {
   const xs = [{ id: "1", s: "fini", k: k("1", { su: "2" }) }, { id: "2", s: null, k: k("2", { su: "3" }) }, { id: "3", s: null, k: k("3") }, { id: "4", s: "fini", k: k("4", { su: "5" }) }, { id: "5", s: "non", k: k("5") }];
   assert.deepEqual(F.suites(xs).map(o => [o.x.id, o.de.id]), [["2", "1"]]);
