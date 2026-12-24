@@ -31,19 +31,23 @@ test("sélections et filtres", () => {
   assert.ok(S.score(8.1, 67000) > S.score(8.9, 4000));
   assert.ok(S.passe(cat[1], { genres: ["Crime"], sortie: "2020", longueur: "4" }) && !S.passe(cat[0], { genres: ["Crime"], sortie: "", longueur: "" }));
 });
-test("note prévue : proche d'une série aimée, sans thèmes = public seul, sa propre note ignorée, rien sous 20 notes", () => {
-  const Sc = require("../../scoring.js");
+test("goûts communs : proche d'un titre aimé, même d'un autre média ; sans thèmes = public seul ; sa propre note ignorée ; rien sous 20 notes", () => {
+  const Sc = require("../../scoring.js"), { Gouts: Go } = S;
   const x = (id, th, n, c = 8) => ({ id, titre: id, s: n ? "fini" : null, n, k: { c, v: 50000, th } });
   const xs = Array.from({ length: 30 }, (_, i) => x("n" + i, i % 2 ? ["Drug trafficking", "@Vince Gilligan"] : ["Space opera", "@Autre"], i % 2 ? 9 : 6, 7.8 + (i % 5) / 10));
-  const A = x("a", ["Drug trafficking"], null), B = x("b", ["Space opera"], null), C = x("c", undefined, null, 8.6), G = S.apprendre([...xs, A, B, C], Sc), p = y => S.prevoir(y, G);
-  assert.ok(p(A).prevu > p(B).prevu + 1 && p(A).part > 0.5);
+  const A = x("a", ["Drug trafficking"], null), B = x("b", ["Space opera"], null), C = x("c", undefined, null, 8.6), G = Go.apprendre({ serie: [...xs, A, B, C] }, Sc), p = y => Go.prevoir(y, G, "serie");
+  assert.ok(p(A).prevu > p(B).prevu + 0.5 && p(A).part > 0.5);
   assert.ok(p(C).part === 0 && p(C).prevu === p(C).public && p(C).prevu > G.m.base);
   assert.ok(!p(xs[1]).a.plus.some(v => v.title === "n1"));
-  assert.ok(S.etiquettes({ th: ["Works about cooking", "@Christopher Storer"] }).join() === "works about cooking,@christopher storer,·cooking");
-  const ratee = x('r', ['Drug trafficking', '@Vince Gilligan'], null, 5.5), pr = S.prevoir(ratee, G);
+  const pr = p(x("r", ["Drug trafficking", "@Vince Gilligan"], null, 5.5));
   assert.ok(pr.prevu < 5 && pr.malus < 0);
-  assert.equal(S.apprendre(xs.slice(0, 10), Sc), null);
-  assert.equal(S.prevoir(xs[0], null), null);
+  assert.equal(Go.etiquettes({ th: ["Works about cooking", "@Christopher Storer"] }).join(), "works about cooking,@christopher storer,·cooking");
+  // Un film profite des notes de séries ; son public se juge parmi les films déjà vus ; aucun film vu = pas de prévision
+  const films = Array.from({ length: 6 }, (_, i) => x("f" + i, ["Comédie"], 7, 7 + i / 10)), F = x("fa", ["Drug trafficking"], null, 7.2), G2 = Go.apprendre({ serie: xs, film: [...films, F] }, Sc);
+  assert.ok(Go.prevoir(F, G2, "film").gouts > G2.m.base + 0.3 && G2.media.get("f0") === "film");
+  assert.equal(Go.prevoir(F, G2, "anime"), null);
+  assert.equal(Go.apprendre({ serie: xs.slice(0, 10) }, Sc), null);
+  assert.equal(Go.prevoir(xs[0], null, "serie"), null);
 });
 test("populaires : période du dernier épisode", () => {
   const x = (id, de, w) => ({ id, k: { w, c: 8, de, g: [] } }), xs = [x("a", "2026-12-20", 5), x("b", "2026-11-10", 9), x("c", undefined, 20)];
@@ -56,6 +60,4 @@ test("animés : même module, réglages propres ; un dessin animé n'apparaît p
   const cat = [k("ttA", ["Animation"]), k("ttD", ["Drama"])];
   assert.deepEqual([S.fusion([], {}, {}, cat).map(x => x.id), A.fusion([], {}, {}, cat).map(x => x.id)], [["ttD"], ["ttA"]]);
   assert.ok(Math.abs(A.score(9, 2000) - 8) < 1e-9 && Math.abs(S.score(9, 5000) - 8) < 1e-9);
-  const xs = Array.from({ length: 30 }, (_, i) => ({ id: "n" + i, titre: "n" + i, s: "fini", n: 8, k: k("n" + i, ["Animation"], { th: ["ninja"] }) }));
-  assert.equal(A.apprendre(xs, require("../../scoring.js")), null);   // pas de note prévue avant un test réussi
 });

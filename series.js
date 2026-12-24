@@ -2,9 +2,67 @@
    dig/serie_liste = import du sheet ; dig/serie, serie_catalogue, serie_index = robot (IMDb + TVmaze) ;
    dig/serie_etat = actions, une entrée par série. `vu` = dernière saison entièrement vue.
    Fiche courte k : {id,t titre,a année,g genres,n note,v votes,c score,m mini,sa saisons,ep épisodes,img,l langue,p pays,ch chaîne,d début,et état,r résumé,u lien,w popularité,th thèmes} */
+// ---------- goûts communs aux séries, animés et films ----------
+// Même règle que les jeux (Scoring) : part × goûts + (1 − part) × public. Un seul profil appris de TOUTES ses notes (24/12/2026 : mieux
+// pour les films, 0,17 -> 0,31, et pour les séries, 0,45 -> 0,48). Étiquettes = thèmes du robot (k.th : Wikipédia et Wikidata, « @ » devant
+// les créateurs) + chacun de leurs mots (« · » devant), présents dans 5 titres au moins. Rien sous 20 notes.
+const Gouts = (() => {
+  const xs = {}, NOM = { serie: "série", anime: "animé", film: "film" }, VIDES = new Set("television series shows show about set in the of on by and a based works american fiction with programs film films to from for an culture york city state related united states".split(" "));
+  let G = null, cle = "", garde = {};
+  const dec = (n, k = 1) => Number(n).toFixed(k).replace(".", ",");
+  const mots = th => [...new Set(th.filter(t => t[0] !== "@").join(" ").replace(/\d{4}s?/g, " ").split(/[^a-zà-ÿ-]+/).filter(m => m.length > 2 && !VIDES.has(m)))].map(m => "·" + m);
+  const etiquettes = k => { const th = (k.th || []).map(t => t.toLowerCase()); return [...th, ...mots(th)]; };
+  const note = x => x.s === "fini" && x.n != null && x.k && x.k.c;
+  // listes = {média: titres}
+  function apprendre(listes, Sc = Scoring) {
+    const tous = Object.entries(listes).flatMap(([m, l]) => l.map(x => ({ m, x }))), d = tous.filter(o => note(o.x));
+    if (d.filter(o => (o.x.k.th || []).length).length < 20) return null;
+    const m = Sc.apprendre(d.map(({ x }) => ({ id: x.id, title: x.titre, note: x.n, tags: etiquettes(x.k) })), [], tous.filter(o => o.x.k && !note(o.x)).map(o => etiquettes(o.x.k)), { egal: true, min: 5 });
+    // Public, média par média : un titre aussi bien noté que ceux qu'il regarde d'habitude vaut sa moyenne
+    const ref = {}, media = new Map(d.map(o => [o.x.id, o.m]));
+    for (const [n, l] of Object.entries(listes)) {
+      const c = l.filter(x => x.s === "fini" && x.k && x.k.c).map(x => x.k.c); if (c.length < 5) continue;
+      const moy = c.reduce((s, v) => s + v, 0) / c.length; ref[n] = { moy, ec: Math.sqrt(c.reduce((s, v) => s + (v - moy) ** 2, 0) / c.length) || 1 };
+    }
+    const g = { N: d.length, m, ref, media, Sc }, parId = new Map(d.map(o => [o.x.id, o.x.k]));
+    m.publics = m.tous.map(t => avis(parId.get(t.id), g, media.get(t.id)) ?? m.base);
+    return g;
+  }
+  const avis = (k, g, media) => { const f = g.ref[media]; if (!f) return null; const z = (k.c - f.moy) / f.ec; return Math.max(1, g.m.base + g.Sc.ECART_PUBLIC * Math.max(-2, Math.min(2, z)) + 0.8 * Math.min(0, z + 2)); };   // nettement mal noté : descend vite
+  function prevoir(x, g, media) {
+    if (!g || !x.k || !x.k.c) return null;
+    const p = avis(x.k, g, media); if (p == null) return null;
+    return g.Sc.melanger(g.m, g.Sc.apports({ id: x.id, tags: etiquettes(x.k) }, g.m, p), p);
+  }
+  // Appelé à chaque affichage d'un média : ne recalcule que si une note ou un catalogue a changé, et prévient alors les autres onglets
+  function predire(media, l) {
+    xs[media] = l;
+    const c = JSON.stringify(Object.entries(xs).map(([m, l]) => [m, l.length, l.reduce((t, x) => t + ((x.k || {}).th || []).length, 0), l.filter(x => x.s === "fini").map(x => [x.id, x.n ?? null])]));
+    if (c !== cle) {
+      cle = c; G = apprendre(xs); garde = {};
+      setTimeout(() => { for (const [m, o] of [["serie", Series], ["anime", Animes], ["film", typeof Films !== "undefined" && Films]]) if (o && m !== media && xs[m]) o.rendre(); });
+    }
+    const pv = garde[media] || (garde[media] = new Map());
+    for (const x of l) { if (!pv.has(x.id) || pv.get(x.id).c !== (x.k || {}).c) pv.set(x.id, { c: (x.k || {}).c, p: prevoir(x, G, media) }); x.pv = pv.get(x.id).p; }
+    return G;
+  }
+  function expliquer(x) {
+    const p = x.pv; if (!p) return "";
+    const pc = Math.round(p.part * 100), sg = v => (v >= 0 ? "+" : "−") + dec(Math.abs(v), 2), { a } = p, base = G.m.base, g = { tags: etiquettes(x.k) }, quoi = v => ` <span class="muted">(${NOM[G.media.get(G.m.tous[v.i].id)]})</span>`;
+    const cites = [...a.plus, ...a.moins].filter(v => Math.abs(v.apport) >= 0.03).sort((v, w) => w.s - v.s), seul = G.Sc.pilier(a), autres = a.jeux - cites.reduce((s, v) => s + v.apport, 0);
+    const malus = p.malus < -0.03 ? `<li><b class="moins">${sg(p.malus)}</b> très mauvaises notes du public</li>` : "";
+    const li = (v, t) => `<li><b class="${v >= 0 ? "plus" : "moins"}">${sg(v)}</b> ${t}</li>`, tags = i => G.Sc.communs(g, i, G.m).filter(t => t[0] !== "·").slice(0, 4).map(t => `<span class="tag">${esc(t.replace("@", "de "))}</span>`).join(" ");
+    return `<details class="explS"><summary>Pourquoi ${dec(p.prevu)} ?</summary><div class="expl"><p><b>${pc} %</b> tes goûts (<b>${dec(p.gouts)}</b>) + <b>${100 - pc} %</b> avis du public (<b>${dec(p.public)}</b>, d'après IMDb${x.k.mn ? " et MyAnimeList" : ""})</p><div class="partBarre"><i style="width:${pc}%"></i></div>
+      <p>${a.proche ? `Le titre noté le plus proche est ${esc(a.proche.title)}${quoi(a.proche)}, qui lui ressemble à ${Math.round(a.connu * 100)} %.` : "Rien de ce que tu as noté ne lui ressemble : seul le public compte."}</p>
+      ${seul ? `<p>Cette note repose surtout sur <b>${esc(seul.title)}</b> : à prendre avec prudence.</p>` : ""}
+      ${cites.length || malus ? `<p>Tes goûts : ${dec(base)} (ta moyenne), puis</p><ul>${malus}${cites.map(v => li(v.apport, `${esc(v.title)}${quoi(v)} : <b>${fmt(v.note)}/10</b>, ressemble à ${Math.round(v.s * 100)} %${v.garde < 0.9 ? ` <span class="muted">(compte à ${Math.round(v.garde * 100)} % : public ${v.apport > 0 ? "nettement meilleur" : "nettement moins bon"})</span>` : ""} ${tags(v.i)}`)).join("")}${Math.abs(autres) >= 0.03 ? li(autres, "tes autres notes") : ""}</ul>` : ""}</div></details>`;
+  }
+  const oublier = media => { delete xs[media]; delete garde[media]; };   // déconnexion
+  return { etiquettes, apprendre, prevoir, predire, expliquer, oublier };
+})();
+
 // Les animés suivent exactement les mêmes écrans : une seule fabrique, deux réglages (M).
-//   cle = documents Firestore ; act/id = attributs data- ; e = accord (vue / vu) ; garde = fiches du média ; poids = votes fictifs à 7 ;
-//   gouts = note prévue active (il faut d'abord un test réussi)
+//   cle = documents Firestore ; act/id = attributs data- ; e = accord (vue / vu) ; garde = fiches du média ; poids = votes fictifs à 7 
 const creerSeries = M => {
   const CACHE = M.cache, PAS = 24, E = M.e, A = "data-" + M.act, I = "data-" + M.id;
   const D = { liste: [], robot: null, etat: {}, cat: [], catMaj: 0, index: null, m: null, pret: false, xs: [], parId: new Map(),
@@ -41,42 +99,7 @@ const creerSeries = M => {
     if (x.attendue && x.attendue > vu) return { type: "annoncee", saison: x.attendue, texte: x.dateTexte };
     return null;
   }
-  // Même règle que les jeux (Scoring) : part × goûts + (1 − part) × public. Étiquettes = thèmes du robot (k.th : Wikipédia et Wikidata,
-  // « @ » devant les créateurs) + chacun de leurs mots (« · » devant), présents dans 5 séries au moins. Rien sous 20 notes.
-  const VIDES = new Set("television series shows show about set in the of on by and a based works american fiction with programs film to from for an culture york city state related united states".split(" "));
-  const mots = th => [...new Set(th.filter(t => t[0] !== "@").join(" ").replace(/\d{4}s?/g, " ").split(/[^a-zà-ÿ-]+/).filter(m => m.length > 2 && !VIDES.has(m)))].map(m => "·" + m);
-  const etiquettes = k => { const th = (k.th || []).map(t => t.toLowerCase()); return [...th, ...mots(th)]; };
-  function apprendre(xs, Sc = Scoring) {
-    if (!M.gouts) return null;
-    const d = xs.filter(x => x.s === "fini" && x.n != null && x.k && x.k.v); if (d.length < 20 || d.filter(x => (x.k.th || []).length).length < 20) return null;
-    const m = Sc.apprendre(d.map(x => ({ id: x.id, title: x.titre, note: x.n, tags: etiquettes(x.k) })), [], xs.filter(x => x.k && !(x.s === "fini" && x.n != null)).map(x => etiquettes(x.k)), { egal: true, min: 5 });
-    // Public : une série aussi bien notée que celles qu'il choisit d'habitude vaut sa moyenne
-    const moy = d.reduce((s, x) => s + x.k.c, 0) / d.length, ec = Math.sqrt(d.reduce((s, x) => s + (x.k.c - moy) ** 2, 0) / d.length) || 1;
-    const G = { N: d.length, m, moy, ec, Sc }; m.publics = d.filter(x => etiquettes(x.k).length).map(x => avis(x.k, G));
-    return G;
-  }
-  const avis = (k, G) => { const z = (k.c - G.moy) / G.ec; return Math.max(1, G.m.base + G.Sc.ECART_PUBLIC * Math.max(-2, Math.min(2, z)) + 0.8 * Math.min(0, z + 2)); };   // nettement mal notée : descend vite
-  function prevoir(x, G) {
-    if (!G || !x.k || !x.k.c) return null;
-    const p = avis(x.k, G);
-    return G.Sc.melanger(G.m, G.Sc.apports({ id: x.id, tags: etiquettes(x.k) }, G.m, p), p);
-  }
-  function predire() {   // une seule fois tant que ni ses notes ni le catalogue n'ont changé
-    const cle = JSON.stringify([D.catMaj, D.xs.length, D.xs.filter(x => x.s === "fini" && x.n != null).map(x => [x.id, x.n])]);
-    if (cle !== D.cle) { D.cle = cle; D.gouts = apprendre(D.xs); D.pv = new Map(); for (const x of D.xs) D.pv.set(x.id, prevoir(x, D.gouts)); }
-    for (const x of D.xs) x.pv = D.pv.get(x.id) || null;
-  }
-  function expliquer(x) {
-    const p = x.pv; if (!p) return "";
-    const pc = Math.round(p.part * 100), sg = v => (v >= 0 ? "+" : "−") + dec(Math.abs(v), 2), { a } = p, base = D.gouts.m.base, g = { tags: etiquettes(x.k) };
-    const cites = [...a.plus, ...a.moins].filter(v => Math.abs(v.apport) >= 0.03).sort((v, w) => w.s - v.s), seul = D.gouts.Sc.pilier(a), autres = a.jeux - cites.reduce((s, v) => s + v.apport, 0);
-    const malus = p.malus < -0.03 ? `<li><b class="moins">${sg(p.malus)}</b> très mal noté${E} par le public</li>` : "";
-    const li = (v, t) => `<li><b class="${v >= 0 ? "plus" : "moins"}">${sg(v)}</b> ${t}</li>`, tags = i => D.gouts.Sc.communs(g, i, D.gouts.m).filter(t => t[0] !== "·").slice(0, 4).map(t => `<span class="tag">${esc(t.replace("@", "de "))}</span>`).join(" ");
-    return `<details class="explS"><summary>Pourquoi ${dec(p.prevu)} ?</summary><div class="expl"><p><b>${pc} %</b> tes goûts (<b>${dec(p.gouts)}</b>) + <b>${100 - pc} %</b> avis du public (<b>${dec(p.public)}</b>, d'après IMDb)</p><div class="partBarre"><i style="width:${pc}%"></i></div>
-      <p>${a.connu > 0 ? `${M.e ? "La série notée la plus proche" : "L'animé noté le plus proche"} lui ressemble à ${Math.round(a.connu * 100)} %.` : "Aucune de tes séries notées ne lui ressemble : seul le public compte."}</p>
-      ${seul ? `<p>Cette note repose surtout sur <b>${esc(seul.title)}</b> : à prendre avec prudence.</p>` : ""}
-      ${cites.length || malus ? `<p>Tes goûts : ${dec(base)} (ta moyenne), puis</p><ul>${malus}${cites.map(v => li(v.apport, `${esc(v.title)}, noté${E} <b>${fmt(v.note)}</b>, ressemble à ${Math.round(v.s * 100)} %${v.garde < 0.9 ? ` <span class="muted">(compte à ${Math.round(v.garde * 100)} % : ${v.apport > 0 ? "nettement mieux" : "nettement moins bien"} notée du public)</span>` : ""} ${tags(v.i)}`)).join("")}${Math.abs(autres) >= 0.03 ? li(autres, "tes autres séries") : ""}</ul>` : ""}</div></details>`;
-  }
+  const predire = () => { D.gouts = Gouts.predire(M.cle, D.xs); }, expliquer = Gouts.expliquer;
   const pour = x => (x.pv ? x.pv.prevu : x.k && x.k.c ? x.k.c : 0);
   const docs = () => (S.etat && S.etat.reglages["docs" + M.r]) || "tous";
   const passeDocs = k => { const d = (k.g || []).includes("Documentary"); return docs() === "tous" || (docs() === "seuls" ? d : !d); };
@@ -152,7 +175,7 @@ const creerSeries = M => {
     const deja = tout.filter(x => x.s === "fini" || x.s === "encours"), l = D.vues ? tout : tout.filter(x => !deja.includes(x));
     const perso = D.gouts ? `, classé${E}s par note prévue d'après tes ${D.gouts.N} notes` : "", officiel = `<a href="${M.officiel[0]}" target="_blank" rel="noopener">${M.officiel[1]}</a>`;
     const aide = { populaires: (D.robot.mode === "wikipedia" ? `Les plus consulté${E}s sur Wikipédia (en anglais) ces 7 derniers jours.` : /jour/.test(D.robot.mode) ? `Séries qui gagnent le plus de votes sur IMDb depuis ${D.robot.mode}.` : "Séries les plus suivies en ce moment selon TVmaze.") + ` Voir aussi le ${officiel}.`,
-      meilleures: D.gouts ? `Les mieux noté${E}s d'IMDb, classé${E}s par note prévue d'après tes ${D.gouts.N} notes.` : `Les mieux noté${E}s d'IMDb, note tirée vers 7 quand il y a peu de votes.`, nouvelles: `Commencé${E}s depuis moins d'un an${perso || ", par score"}.` }[D.vue];
+      meilleures: D.gouts ? `Les mieux noté${E}s d'IMDb, classé${E}s par note prévue d'après tes ${D.gouts.N} notes (séries, animés et films).` : `Les mieux noté${E}s d'IMDb, note tirée vers 7 quand il y a peu de votes.`, nouvelles: `Commencé${E}s depuis moins d'un an${perso || ", par score"}.` }[D.vue];
     return `<div class="decouvrir"><aside>${panneau()}</aside><div>${seg("vueD", [["populaires", "Populaires"], ["meilleures", `Meilleur${E}s`], ["nouvelles", M.e ? "Nouvelles" : "Nouveaux"]], D.vue)}
       ${M.origine ? `<div class="chips periode"><span class="sub">Origine :</span>${Object.entries(ORIGINES).map(([v, t]) => puce("origine", v, t, origine() === v)).join("")}</div>` : ""}
       ${D.vue === "populaires" ? `<div class="chips periode"><span class="sub">Dernier épisode sorti depuis :</span>${PERIODES.map(([v, t]) => puce("periode", String(v), t, periode() === v)).join("")}</div><div class="chips periode"><span class="sub">Trier par :</span>${[["vues", "Popularité"], ["score", "Score"]].map(([v, t]) => puce("triPop", v, t, triPop() === v)).join("")}</div>` : ""}
@@ -313,7 +336,7 @@ const creerSeries = M => {
       rendre();
     });
   }
-  function fermer() { if (D.suivi) D.suivi(); Object.assign(D, { suivi: null, liste: [], robot: null, etat: {}, cat: [], catMaj: 0, index: null, pret: false }); try { localStorage.removeItem(CACHE); } catch {} rendre(); }
+  function fermer() { if (D.suivi) D.suivi(); Gouts.oublier(M.cle); Object.assign(D, { suivi: null, liste: [], robot: null, etat: {}, cat: [], catMaj: 0, index: null, pret: false }); try { localStorage.removeItem(CACHE); } catch {} rendre(); }
   function init() {
     try { const c = JSON.parse(localStorage.getItem(CACHE)); if (c) Object.assign(D, c, { pret: true }); } catch {}
     document.addEventListener("click", e => { const b = e.target.closest(`[${A}]`); if (b) action(b); else if (e.target.id === "ficheDlg" || e.target.id === "rechDlg") e.target.close(); });
@@ -324,11 +347,11 @@ const creerSeries = M => {
     $("#rechTxt").addEventListener("input", e => { if ($("#rechDlg").dataset.m === M.media) chercher(e.target.value); });
     rendre();
   }
-  return { M, init, ouvrir, fermer, fusion, suite, selection, passe, score, apprendre, prevoir, etiquettes, D, rendre, ouvrirRecherche, outils: { LOUPE, dec, ent, dateFr, jour, plat, GENRES, LANGUES, INDE, masquees, masquee, langues } };
+  return { M, init, ouvrir, fermer, fusion, suite, selection, passe, score, Gouts, D, rendre, ouvrirRecherche, outils: { Gouts, LOUPE, dec, ent, dateFr, jour, plat, GENRES, LANGUES, INDE, masquees, masquee, langues } };
 };
 const Series = creerSeries({ cle: "serie", media: "series", cache: "pioche.serie2", act: "sact", id: "sid", corps: "#seriesCorps", accueil: "#accueilSeries", nb: "#nbSuites", r: "",
-  un: "une série", mot: "série", mots: "séries", e: "e", le: "la", poids: 5000, gouts: true, garde: k => !(k.g || []).includes("Animation"), officiel: ["https://www.imdb.com/chart/tvmeter/", "classement officiel d'IMDb"] });
-// Animés : tout le dessin animé en série, japonais ou non (choix de Gaylor). Ses 58 animés finis n'ont pas de note : pas de note prévue avant un test.
+  un: "une série", mot: "série", mots: "séries", e: "e", le: "la", poids: 5000, garde: k => !(k.g || []).includes("Animation"), officiel: ["https://www.imdb.com/chart/tvmeter/", "classement officiel d'IMDb"] });
+// Animés : tout le dessin animé en série, japonais ou non (choix de Gaylor). Note prévue activée à sa demande (24/12/2026), pas encore mesurée : 3 animés notés seulement.
 const Animes = creerSeries({ cle: "anime", media: "animes", cache: "pioche.anime1", act: "nact", id: "nid", corps: "#animesCorps", accueil: "#accueilAnimes", nb: "#nbAnimes", r: "A",
-  un: "un animé", mot: "animé", mots: "animés", e: "", le: "le", poids: 2000, gouts: false, garde: k => (k.g || []).includes("Animation"), origine: true, officiel: ["https://myanimelist.net/topanime.php?type=airing", "classement de MyAnimeList"] });
+  un: "un animé", mot: "animé", mots: "animés", e: "", le: "le", poids: 2000, garde: k => (k.g || []).includes("Animation"), origine: true, officiel: ["https://myanimelist.net/topanime.php?type=airing", "classement de MyAnimeList"] });
 if (typeof module !== "undefined") { module.exports = Series; module.exports.Animes = Animes; }
