@@ -18,7 +18,7 @@ const idDe = (title, appid) => appid ? "s" + appid : "t:" + norm(title);
 
 const S = {
   jeux: [], parId: new Map(), finisBase: new Map(), alias: new Map(), upcoming: [], status: null, taxo: { genres: {}, adulte: { tags: [], rang_max: 8 } },
-  plat: "Tous", limite: PAS, nouveauxIds: new Set(), monde: "jeux", limiteTags: 30, estimer: {}, communs: {}, nbNotes: {}, desc: new Map(), res: [], etat: null,
+  plat: "Tous", limite: PAS, nouveauxIds: new Set(), monde: "jeux", limiteTags: 30, limiteRecents: 40, estimer: {}, communs: {}, nbNotes: {}, desc: new Map(), res: [], etat: null,
 };
 
 // ---------- état local (statuts, notes, réglages) ----------
@@ -381,11 +381,15 @@ function rendre() {
   $("#exploInfo").textContent = `${liste.length} jeux · ${fTri ? (fTri === "note" ? "classés par note Steam, sans tenir compte de tes goûts" : fTri === "inconnu" ? "sans équivalent parmi tes jeux notés, les mieux notés du public d'abord" : "du plus récent au plus ancien") : `classés par note prévue, d'après tes ${S.nbNotes[S.monde]} jeux ${S.monde === "adultes" ? "18+ " : ""}notés et ton test · 20 premiers variés : 3 par genre, 2 par jeu dont ils s'inspirent`}`;
 
   // Aujourd'hui
-  const recents = Scoring.ordonner(filtrer(S.res.filter(x => x.g.recent && x.score != null), { avecFiltres: false }), genreDe);
+  // Dans l'ordre des sorties (demande de Gaylor), un titre par jour ; le même jour, les mieux prévus d'abord
+  const recents = filtrer(S.res.filter(x => x.g.recent && x.score != null), { avecFiltres: false }).sort((x, y) => date(y.g).localeCompare(date(x.g)) || y.score - x.score);
   const nb = recents.filter(x => S.nouveauxIds.has(x.g.id)).length;
   $("#nouvHint").textContent = nb ? `${nb} nouvelle(s) depuis ta dernière visite` : "rien de nouveau depuis ta dernière visite";
-  const tri = [...recents.filter(x => S.nouveauxIds.has(x.g.id)), ...recents.filter(x => !S.nouveauxIds.has(x.g.id))];
-  $("#nouvList").innerHTML = tri.slice(0, 40).map((x, k) => carte(x, k + 1)).join("") || `<li class="empty">Le robot n'a pas encore trouvé de sortie récente.</li>`;
+  const jourLocal = n => new Date(Date.now() - n * 864e5).toLocaleDateString("sv-SE");
+  const titreJour = d => d === jourLocal(0) ? "Aujourd'hui" : d === jourLocal(1) ? "Hier" : d.length === 10 ? new Date(d + "T12:00").toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" }) : "Date inconnue";
+  let jourVu = null;
+  $("#nouvList").innerHTML = recents.slice(0, S.limiteRecents).map(x => { const d = date(x.g), t = d === jourVu ? "" : `<li class="jour">${titreJour(d)}</li>`; jourVu = d; return t + carte(x); }).join("") || `<li class="empty">Le robot n'a pas encore trouvé de sortie récente.</li>`;
+  $("#moreRecents").hidden = recents.length <= S.limiteRecents;
   const enCours = S.res.filter(x => mondeDe(x.g) === S.monde).filter(x => { const i = infoDe(x.g.id); return i && (i.statut === "encours" || (i.statut === "pause" && i.reprendre)); });
   $("#blocReprendre").innerHTML = enCours.length ? `<h2>En cours et à reprendre</h2><ol class="list">${enCours.map(x => carte(x)).join("")}</ol>` : "";
   renderRobot(); renderTest();
@@ -603,7 +607,7 @@ $("#goutsList").addEventListener("click", e => {
 });
 $("#mondes").addEventListener("click", e => {
   const b = e.target.closest("[data-monde]"); if (!b) return;
-  S.monde = b.dataset.monde; S.limite = PAS; $$("#mondes button").forEach(x => x.classList.toggle("on", x === b)); rendre();
+  S.monde = b.dataset.monde; S.limite = PAS; S.limiteRecents = 40; $$("#mondes button").forEach(x => x.classList.toggle("on", x === b)); rendre();
 });
 $("#tabs").addEventListener("click", e => {
   const b = e.target.closest("button"); if (!b) return;
@@ -629,6 +633,7 @@ $("#cloudBtn").addEventListener("click", async () => {
 });
 $("#searchFinis").addEventListener("input", renderPile);
 $("#triFinis").addEventListener("change", renderPile);
+$("#moreRecents").addEventListener("click", () => { S.limiteRecents += 40; rendre(); });
 $("#more").addEventListener("click", () => { S.limite += PAS; rendre(); });
 
 $("#addGame").addEventListener("click", () => { $("#addForm").reset(); choixAjout = null; forcerAjout = false; $("#addProches").innerHTML = ""; $("#addDlg").showModal(); });
