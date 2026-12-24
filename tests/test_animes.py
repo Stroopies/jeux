@@ -58,6 +58,16 @@ def test_resumes_et_parties(monkeypatch):
     assert [(e[0], e[3], e[4]) for e in f.etapes(par["A"], films["A"], li.lignes)] == [(1, 1, None), (2, 2, None), (3, 3, None), (4, 3, 2), (5, 3, 3), (6, None, None)]
 
 
+def test_bonus_et_resumes_dans_la_chaine(monkeypatch):
+    a = [l(1, "Abysse", 8, 9, "2017-01-01", liens=[(2, "sequel"), (3, "summary"), (3, "sequel")]), l(2, "Journal", 7, 9, "2018-01-01", typ="ona", liens=[(4, "sequel")]), l(3, "Aube", 8, 9, "2019-01-01", typ="movie"), l(4, "Abysse 2", 8, 9, "2020-01-01")]
+    a[1]["average_episode_duration"] = 300
+    brancher(monkeypatch, a)
+    li = liens_faux(a)
+    par, films = f.chaines({"A": {1}}, li)
+    assert [(e[0], e[3], e[10]) for e in f.etapes(par["A"], films["A"], li.lignes)] == [(1, 1, 0), (3, None, 1), (4, 2, 0)]
+    assert len(f.etapes([2], [], li.lignes)) == 1   # une œuvre faite seulement d'épisodes courts garde sa note
+
+
 def test_deux_oeuvres_reliees_restent_separees(monkeypatch):
     a = [l(1, "Naru", 8, 9, "2002-01-01", liens=[(2, "sequel")]), l(2, "Naru Shippu", 8, 9, "2007-01-01", liens=[(1, "prequel"), (3, "sequel")]), l(3, "Le dernier film", 8, 9, "2014-01-01", typ="movie", liens=[(2, "prequel")])]
     brancher(monkeypatch, a)

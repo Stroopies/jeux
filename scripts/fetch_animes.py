@@ -121,7 +121,7 @@ def chaines(g, liens, siens=(), suivre=None):
     """Range chaque saison et chaque film sous une seule œuvre : {œuvre: ids}, et les films à part (histoires parallèles, résumés) : {œuvre: ids}.
     Les siennes d'abord (le temps de lecture est compté), puis l'ordre de `g`. Les « suites » passent avant les « précédents » :
     la partie 3 d'une saison va à l'œuvre qui la précède, pas à celle qui la suit. `suivre` : œuvres dont on lit les liens (toutes si absent)."""
-    proprio, a_part, tas, n = {}, {}, [], 0
+    proprio, a_part, tas, n, resumes = {}, {}, [], 0, set()
     for rang, (o, ids) in enumerate(g.items()):
         for i in sorted(ids):
             if i not in proprio:
@@ -136,14 +136,21 @@ def chaines(g, liens, siens=(), suivre=None):
                 continue
             proprio[i] = o
         for r, t in liens.de(i):
+            if t == "full_story":
+                resumes.add(i)
+            elif t == "summary":
+                resumes.add(r)
             if t in ("sequel", "prequel"):
                 if r not in proprio:
                     heapq.heappush(tas, (autre, int(t == "prequel"), rang, n, r, o, False))
                     n += 1
             elif t in ("side_story", "spin_off", "other", "full_story", "summary") and (liens.lignes.get(r) or {}).get("media_type") == "movie":
                 a_part.setdefault(r, o)
-    par, films = {}, {}
+    par, films, departs = {}, {}, {i for ids in g.values() for i in ids}
     for i, o in proprio.items():
+        if i in resumes and i not in departs and (liens.lignes.get(i) or {}).get("media_type") == "movie":   # film résumé glissé entre deux saisons
+            films.setdefault(o, []).append(i)
+            continue
         par.setdefault(o, []).append(i)
     for i, o in a_part.items():
         if i not in proprio:
@@ -167,6 +174,12 @@ def numeros(titre):
 RESUME = re.compile(r"\brecaps?\b|\bcompilation\b|\bsoushuuhen\b", re.I)
 
 
+def bonus(l):
+    """Mini-épisodes, journaux, épisode spécial isolé : pas une étape."""
+    n, d, t = l.get("num_episodes") or 0, l.get("average_episode_duration") or 0, l.get("media_type")
+    return t != "movie" and (0 < d < 900 or t == "ona" and 0 < n <= 3 or t == "tv_special" and n == 1)
+
+
 def etapes(ids, films, lignes):
     """Saisons et films d'une œuvre, dans l'ordre de sortie :
     [id, titre, type ('s' saison, 'f' film), saison, partie, date, note, votes, image, épisodes, à part ?]"""
@@ -175,6 +188,8 @@ def etapes(ids, films, lignes):
         en = (l.get("alternative_titles") or {}).get("en") or l["title"]
         img = ((l.get("main_picture") or {}).get("medium") or "").replace("https://cdn.myanimelist.net/images/anime/", "")
         return [i, en, "f" if l.get("media_type") == "movie" else "s", None, None, l.get("start_date"), l.get("mean"), l.get("num_scoring_users") or 0, img, l.get("num_episodes") or 0, 1 if part else 0]
+    if any(i in lignes and lignes[i].get("media_type") in FORMATS and not bonus(lignes[i]) for i in ids):
+        ids = [i for i in ids if i in lignes and not bonus(lignes[i])]
     out = [ligne(i, False) for i in ids if (lignes.get(i) or {}).get("media_type") in FORMATS and not RESUME.search(lignes[i]["title"])] + [ligne(i, True) for i in films if i in lignes]
     out.sort(key=lambda e: (e[5] or "9999", e[0]))
     n, finale = 0, 0
