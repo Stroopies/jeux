@@ -73,7 +73,7 @@ const Films = (() => {
       <button class="ouvrir" data-fact="fiche" aria-label="Fiche de ${esc(x.titre)}">${affiche(x)}</button>
       <div class="body"><div class="tete"><button class="titreS" data-fact="fiche">${rang ? `<span class="muted">${rang}.</span> ` : ""}${esc(x.titre)}${x.s === "envie" && D.ecran === "mes" ? ' <span class="coeur">♥</span>' : ""}</button>${blocScore(x)}</div>
         ${k.tf ? `<div class="sub">${esc(k.tf)}</div>` : ""}<div class="sub">${esc(infos(k))}</div>${k.n ? `<div class="sub">IMDb ${dec(k.n)} · ${ent(k.v)} votes</div>` : ""}
-        ${futur ? `<div class="sub noto">${quand(k)}</div>` : D.ecran === "decouvrir" && D.vue === "populaires" && k.w ? `<div class="sub noto">${ent(k.w)} vues par jour sur Wikipédia</div>` : D.ecran === "decouvrir" && D.vue === "nouveaux" ? `<div class="sub noto">${quand(k)}</div>` : ""}
+        ${futur ? `<div class="sub noto">${quand(k)}</div>` : D.ecran === "decouvrir" && D.vue === "nouveaux" ? `<div class="sub noto">${quand(k)}</div>` : ""}
         <div class="actsS">${boutons(x)}<button class="btn small ghost plusS" data-fact="fiche" aria-label="Plus">⋯</button></div></div></li>`; };
   const cartes = (l, rang) => `<ol class="list grilleS">${l.slice(0, D.limite).map((x, i) => carte(x, rang ? i + 1 : 0)).join("")}</ol>` + (l.length > D.limite ? `<button class="btn ghost more" data-fact="plus">Afficher plus</button>` : "");
   const seg = (nom, choix, actif) => `<div class="seg" role="group">${choix.map(([v, t]) => `<button data-fact="${nom}" data-v="${v}" class="${v === actif ? "on" : ""}" aria-pressed="${v === actif}">${t}</button>`).join("")}</div>`;
