@@ -154,6 +154,7 @@ const creerSeries = M => {
     if (x.attendue && x.attendue > vu) return { type: "annoncee", saison: x.attendue, texte: x.dateTexte };
     return null;
   }
+  const aRattraper = x => x.s === "fini" && (suite(x) || {}).type === "sortie";   // vue, mais une suite est sortie
   const predire = () => { D.gouts = Gouts.predire(M.cle, D.xs); }, expliquer = Gouts.expliquer;
   const pour = x => (x.pv ? x.pv.prevu : x.k && x.k.c ? x.k.c : 0);
   const docs = () => (S.etat && S.etat.reglages["docs" + M.r]) || "tous";
@@ -215,6 +216,7 @@ const creerSeries = M => {
   function boutons(x) {
     if (x.s === "encours" && x.k && x.k.se && restantes(x)[0]) { const e = restantes(x)[0]; return bt("etape", e[2] === "f" ? "Film vu" : `${nomEtape(e)} vue`, true, `data-v="${e[0]}"`) + bt("pause", "Remettre à voir"); }
     if (x.s === "encours") return bt("saison", `Saison ${(x.vu || 0) + 1} vue`, true) + bt("pause", "Remettre à voir");
+    if (aRattraper(x)) { const q = suite(x); return (q.etape ? bt("etape", q.etape[2] === "f" ? "Film vu" : `${nomEtape(q.etape)} vue`, true, `data-v="${q.etape[0]}"`) : bt("saison", `Saison ${q.saison} vue`, true)) + bt("commence", "En cours"); }
     if (x.s === "fini") return bt("noter", x.n != null ? `★ ${fmt(x.n)}/10` : "☆ Noter");
     if (x.s === "non") return bt("retablir", "Rétablir");
     const avoir = x.s === "envie" || x.s === "repere";
@@ -222,7 +224,7 @@ const creerSeries = M => {
   }
   const carte = (x, rang) => { const k = x.k || {}; return `<li class="card cs" ${I}="${esc(x.id)}">
       <button class="ouvrir" ${A}="fiche" aria-label="Fiche de ${esc(x.titre)}">${affiche(x)}</button>
-      <div class="body"><div class="tete"><button class="titreS" ${A}="fiche">${rang ? `<span class="muted">${rang}.</span> ` : ""}${esc(x.titre)}${x.s === "envie" && D.ecran === "mes" ? ' <span class="coeur">♥</span>' : ""}</button>${blocScore(x)}</div>
+      <div class="body"><div class="tete"><button class="titreS" ${A}="fiche">${rang ? `<span class="muted">${rang}.</span> ` : ""}${esc(x.titre)}${x.s === "envie" && D.ecran === "mes" ? ' <span class="coeur">♥</span>' : ""}${aRattraper(x) ? ' <span class="badge st">à rattraper</span>' : ""}</button>${blocScore(x)}</div>
         <div class="sub">${esc(infos(k))}</div>${notesK(k)}${raison(k) ? `<div class="sub noto">${raison(k)}${k.de ? ` · épisode du ${dateFr(k.de)}` : ""}</div>` : ""}
         <div class="actsS">${boutons(x)}<button class="btn small ghost plusS" ${A}="fiche" aria-label="Plus">⋯</button></div></div></li>`; };
   const cartes = (l, rang) => `<ol class="list grilleS">${l.slice(0, D.limite).map((x, i) => carte(x, rang ? i + 1 : 0)).join("")}</ol>` + (l.length > D.limite ? `<button class="btn ghost more" ${A}="plus">Afficher plus</button>` : "");
@@ -244,9 +246,12 @@ const creerSeries = M => {
         <select id="masquerL" aria-label="Masquer une langue"><option value="">+ Masquer…</option>${l.includes("inde") ? "" : `<option value="inde">Langues indiennes</option>`}${connues.map(y => `<option value="${esc(y)}">${esc(LANGUES[y] || y)}</option>`).join("")}</select></div></div>`;
   }
   function decouvrir() {
-    const tout = selection(D.xs, D.vue, jour(), periode()).filter(x => !masquee(x.k) && passeDocs(x.k) && passeEnfants(x.k) && x.s !== "non" && passe(x.k, D.filtres) && (!origine() || origineDe(x.k) === origine()));
+    // Demande de Gaylor : ce qu'il a mis « à voir » et ce qu'il a à rattraper est toujours là, même hors période ou sous le seuil ; seuls ses filtres s'appliquent
+    const choisies = selection(D.xs, D.vue, jour(), periode()), dedans = new Set(choisies), siennes = new Set(D.xs.filter(x => x.k && (x.s === "envie" || aRattraper(x))));
+    const tout = [...choisies, ...[...siennes].filter(x => !dedans.has(x))].filter(x => (siennes.has(x) || !masquee(x.k) && passeDocs(x.k) && passeEnfants(x.k)) && x.s !== "non" && passe(x.k, D.filtres) && (!origine() || origineDe(x.k) === origine()))
+      .sort((a, b) => TRI[D.vue](b) - TRI[D.vue](a) || pour(b) - pour(a));
     if (D.vue === "populaires" && triPop() === "score") tout.sort((a, b) => pour(b) - pour(a));
-    const deja = tout.filter(x => x.s === "fini" || x.s === "encours"), l = D.vues ? tout : tout.filter(x => !deja.includes(x));
+    const deja = tout.filter(x => (x.s === "fini" || x.s === "encours") && !siennes.has(x)), l = D.vues ? tout : tout.filter(x => !deja.includes(x));
     const perso = D.gouts ? `, classé${E}s par note prévue d'après tes ${D.gouts.N} notes` : "", officiel = `<a href="${M.officiel[0]}" target="_blank" rel="noopener">${M.officiel[1]}</a>`;
     const aide = { populaires: (D.robot.mode === "wikipedia" ? `Les plus consulté${E}s sur Wikipédia (en anglais) ces 7 derniers jours.` : /jour/.test(D.robot.mode) ? `Séries qui gagnent le plus de votes sur IMDb depuis ${D.robot.mode}.` : "Séries les plus suivies en ce moment selon TVmaze.") + ` Voir aussi le ${officiel}.`,
       meilleures: D.gouts ? `Les mieux noté${E}s d'IMDb, classé${E}s par note prévue d'après tes ${D.gouts.N} notes (séries, animés et films).` : `Les mieux noté${E}s d'IMDb, note tirée vers 7 quand il y a peu de votes.`, nouvelles: `Commencé${E}s depuis moins d'un an${perso || ", par score"}.` }[D.vue];
@@ -267,7 +272,7 @@ const creerSeries = M => {
       sec("Annoncées", "sans date précise", sans.map(({ x, q }) => ligne(x, q.etape ? `${nomEtape(q.etape)} : ${esc(q.etape[1])}` : `saison ${q.saison}`, q.texte && q.texte !== "?" ? esc(q.texte) : "")))) || vide("Aucune suite en vue pour l'instant.");
   }
   function mes() {
-    const n0 = pour, l = { avoir: D.xs.filter(x => x.s === "envie" || x.s === "repere").sort((a, b) => (b.s === "envie") - (a.s === "envie") || n0(b) - n0(a)),
+    const n0 = pour, envie = x => x.s === "envie" || aRattraper(x), l = { avoir: D.xs.filter(x => envie(x) || x.s === "repere").sort((a, b) => envie(b) - envie(a) || n0(b) - n0(a)),
       vues: D.xs.filter(x => x.s === "fini").sort((a, b) => (b.n ?? -1) - (a.n ?? -1) || n0(b) - n0(a)), ecartees: D.xs.filter(x => x.s === "non") };
     const doutes = D.xs.filter(x => x.doute && x.s !== "non");
     return seg("vueM", [["avoir", `À voir ${l.avoir.length}`], ["vues", `Vu${E}s ${l.vues.length}`], ["ecartees", `Écarté${E}s ${l.ecartees.length}`]], D.mes) +
@@ -471,7 +476,7 @@ const creerSeries = M => {
     $("#rechTxt").addEventListener("input", e => { if ($("#rechDlg").dataset.m === M.media) chercher(e.target.value); });
     rendre();
   }
-  return { M, init, ouvrir, fermer, pourEnfants, fusion, suite, rangVu, restantes, selection, passe, score, Gouts, D, rendre, ouvrirRecherche, outils: { Coffre, Gouts, LOUPE, dec, ent, dateFr, jour, plat, GENRES, LANGUES, INDE, masquees, masquee, langues } };
+  return { M, init, ouvrir, fermer, pourEnfants, aRattraper, fusion, suite, rangVu, restantes, selection, passe, score, Gouts, D, rendre, ouvrirRecherche, outils: { Coffre, Gouts, LOUPE, dec, ent, dateFr, jour, plat, GENRES, LANGUES, INDE, masquees, masquee, langues } };
 };
 const Series = creerSeries({ cle: "serie", media: "series", cache: "pioche.serie2", act: "sact", id: "sid", corps: "#seriesCorps", accueil: "#accueilSeries", nb: "#nbSuites", r: "",
   un: "une série", mot: "série", mots: "séries", e: "e", le: "la", poids: 5000, garde: k => !(k.g || []).includes("Animation"), officiel: ["https://www.imdb.com/chart/tvmeter/", "classement officiel d'IMDb"] });
