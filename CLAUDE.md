@@ -54,6 +54,7 @@ Appli perso de suggestions de jeux pour Gaylor (et peut-être quelques proches).
 - Détail d'une carte : le calcul exact de la prévision (`x.part`, `x.gouts`, `x.public`, `x.a`) et les tags partagés (`res.communs`). Toute nouvelle formule doit rester explicable ainsi. « Comme X » = le jeu noté le plus ressemblant (`a.proche`), pas le mieux noté ; c'est aussi lui que compte la limite de 2 par jeu dans les 20 premiers. « Terrain inconnu » (`x.inconnu`) : aucun jeu noté à plus de 0,4 de ressemblance.
 - Ma pile, colonne « Prévu » : `res.estimer(jeu)` = note prévue sans sa propre note. Moyennes prévues : environ 7,7 pour ses 9-10 ; 7,2 pour ses 5 et moins.
 - Même origine que Sillons (`stroopies.github.io`) : clés localStorage préfixées `pioche.`.
+- **Copies locales des catalogues** (séries, films, animés) : IndexedDB `pioche.cache` (`Coffre`, `series.js`), jamais localStorage (5 Mo pour tout le site, Sillons compris). La session Google est gardée par Firebase ; le bouton affiche « Connexion… » dès l'ouverture si `pioche.nuage` existe.
 - Interface et textes en **français**.
 - **Notes de Gaylor = privées** : `localStorage pioche.base` + Firestore `utilisateurs/{uid}/pioche/base`, jamais dans ce dépôt public (ni ses listes de films, séries, animés, webtoons). Retirées du dépôt le 22/12/2026, historique git compris.
 

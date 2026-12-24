@@ -26,11 +26,14 @@ const canon = x => JSON.stringify(x, (k, v) => v && typeof v === "object" && !Ar
   ? Object.keys(v).sort().reduce((o, c) => (o[c] = v[c], o), {}) : v);
 
 let fb = null, ref = null, stop = null, dernierDistant = "", minuteur = 0, hooks = null;
+let enCours = false;   // fenêtre de connexion Google ouverte
 export const NU = { user: null, etat: "hors", err: "" };
 
+const modules = () => Promise.all(["app", "auth", "firestore"].map(x => import(`${SDK}firebase-${x}.js`)));
+export const prechauffer = modules;
 async function charger() {
   if (fb) return fb;
-  const [a, au, fs] = await Promise.all([import(SDK + "firebase-app.js"), import(SDK + "firebase-auth.js"), import(SDK + "firebase-firestore.js")]);
+  const [a, au, fs] = await modules();
   const app = a.initializeApp(CONFIG, "pioche");
   if (/^(stroopies\.github\.io|localhost)$/.test(location.hostname)) try {
     const ac = await import(SDK + "firebase-app-check.js");
@@ -39,7 +42,11 @@ async function charger() {
   const auth = au.getAuth(app);
   let db; try { db = fs.initializeFirestore(app, { localCache: fs.memoryLocalCache() }); } catch { db = fs.getFirestore(app); }
   fb = { app, auth, db, au, fs };
-  au.onAuthStateChanged(auth, u => u ? demarrer(u) : arreter());
+  au.onAuthStateChanged(auth, u => {
+    if (u) return demarrer(u);
+    arreter(); NU.user = null;
+    if (NU.etat === "connexion" && !enCours) { NU.etat = "hors"; NU.err = "session expirée, reconnecte-toi"; signal(); NU.err = ""; }   // les copies locales restent
+  });
   return fb;
 }
 
@@ -60,7 +67,7 @@ export async function init(h) {
 }
 
 export async function connecter() {
-  NU.err = ""; NU.etat = "connexion"; signal();
+  NU.err = ""; NU.etat = "connexion"; enCours = true; signal();
   try {
     const { auth, au } = await charger();
     const p = new au.GoogleAuthProvider(); p.setCustomParameters({ prompt: "select_account" });
@@ -72,6 +79,7 @@ export async function connecter() {
       await au.signInWithRedirect(auth, p);
     }
   } catch (e) { NU.etat = "hors"; NU.err = message(e); signal(); }
+  finally { enCours = false; }
 }
 
 export async function deconnecter() {

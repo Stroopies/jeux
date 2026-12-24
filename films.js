@@ -5,7 +5,7 @@
    Note prévue : `Gouts` (series.js), profil commun aux séries, animés et films ; mesuré sur 52 films notés, 0,17 (public seul) -> 0,31. */
 const Films = (() => {
   const CACHE = "pioche.film1", PAS = 24;
-  const O = (typeof Series !== "undefined" ? Series : require("./series.js")).outils, { Gouts, LOUPE, dec, ent, dateFr, jour, plat, LANGUES, INDE } = O;
+  const O = (typeof Series !== "undefined" ? Series : require("./series.js")).outils, { Coffre, Gouts, LOUPE, dec, ent, dateFr, jour, plat, LANGUES, INDE } = O;
   const GENRES = { ...O.GENRES, Animation: "Animation", Documentary: "Documentaire", Music: "Musique", Musical: "Comédie musicale", Western: "Western", Sport: "Sport" };
   const D = { liste: [], robot: null, etat: {}, cat: [], catMaj: 0, index: null, m: null, pret: false, xs: [], parId: new Map(),
     ecran: "decouvrir", vue: "populaires", mes: "avoir", limite: PAS, filtres: { genres: [], sortie: "", duree: "" }, vus: false, ouvert: false };
@@ -213,7 +213,7 @@ const Films = (() => {
   }
 
   // ---------- données ----------
-  function cacher() { try { localStorage.setItem(CACHE, JSON.stringify({ liste: D.liste, robot: D.robot, etat: D.etat, cat: D.cat, catMaj: D.catMaj })); } catch { try { localStorage.removeItem(CACHE); } catch {} } }
+  function cacher() { return Coffre.ecrire(CACHE, { liste: D.liste, robot: D.robot, etat: D.etat, cat: D.cat, catMaj: D.catMaj }); }
   async function catalogue() {
     if (!D.robot || D.catMaj === D.robot.maj) return;
     try { const p = await D.m.lirePaquet("film_catalogue"); if (p) { D.cat = p.donnees; D.catMaj = p.maj; cacher(); rendre(); } } catch (e) { toast("Catalogue de films indisponible : " + (e.message || e)); }
@@ -231,9 +231,9 @@ const Films = (() => {
       rendre();
     });
   }
-  function fermer() { if (D.suivi) D.suivi(); Gouts.oublier("film"); Object.assign(D, { suivi: null, liste: [], robot: null, etat: {}, cat: [], catMaj: 0, index: null, pret: false }); try { localStorage.removeItem(CACHE); } catch {} rendre(); }
+  function fermer() { if (D.suivi) D.suivi(); Gouts.oublier("film"); Object.assign(D, { suivi: null, liste: [], robot: null, etat: {}, cat: [], catMaj: 0, index: null, pret: false }); Coffre.effacer(CACHE); rendre(); }
   function init() {
-    try { const c = JSON.parse(localStorage.getItem(CACHE)); if (c) Object.assign(D, c, { pret: true }); } catch {}
+    Coffre.lire(CACHE).then(c => { if (c && !D.suivi) { Object.assign(D, c, { pret: true }); rendre(); } });
     document.addEventListener("click", e => { const b = e.target.closest("[data-fact]"); if (b) action(b); });
     document.addEventListener("change", e => { if (e.target.id === "masquerF" && e.target.value) O.langues([...O.masquees(), e.target.value]); });
     $("#rechTxt").addEventListener("input", e => { if ($("#rechDlg").dataset.m === "films") chercher(e.target.value); });

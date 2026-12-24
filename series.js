@@ -8,6 +8,19 @@
 // Même règle que les jeux (Scoring) : part × goûts + (1 − part) × public. Un seul profil appris de TOUTES ses notes (24/12/2026 : mieux
 // pour les films, 0,17 -> 0,31, et pour les séries, 0,45 -> 0,48). Étiquettes = thèmes du robot (k.th : Wikipédia et Wikidata, « @ » devant
 // les créateurs) + chacun de leurs mots (« · » devant), présents dans 5 titres au moins. Rien sous 20 notes.
+// Copies locales des catalogues (affichage immédiat à l'ouverture) : IndexedDB, car localStorage est limité à 5 Mo pour tout le site
+const Coffre = (() => {
+  const ouvrir = () => new Promise((ok, non) => { const r = indexedDB.open("pioche.cache", 1); r.onupgradeneeded = () => r.result.createObjectStore("c"); r.onsuccess = () => ok(r.result); r.onerror = () => non(r.error); });
+  let base = null;
+  const faire = async (mode, f) => { const b = await (base = base || ouvrir()); return new Promise((ok, non) => { const t = b.transaction("c", mode), q = f(t.objectStore("c")); t.oncomplete = () => ok(q.result); t.onerror = t.onabort = () => non(t.error); }); };
+  const vieux = cle => { try { const v = localStorage.getItem(cle); localStorage.removeItem(cle); return v && JSON.parse(v); } catch { return null; } };   // ancienne copie
+  return {
+    async lire(cle) { const v = vieux(cle); if (v) { this.ecrire(cle, v); return v; } try { return await faire("readonly", c => c.get(cle)); } catch { return null; } },
+    ecrire(cle, v) { return faire("readwrite", c => c.put(v, cle)).catch(() => {}); },
+    effacer(cle) { try { localStorage.removeItem(cle); } catch {} return faire("readwrite", c => c.delete(cle)).catch(() => {}); },
+  };
+})();
+
 const Gouts = (() => {
   const xs = {}, NOM = { serie: "série", anime: "animé", film: "film" }, VIDES = new Set("television series shows show about set in the of on by and a based works american fiction with programs film films to from for an culture york city state related united states".split(" "));
   let G = null, cle = "", garde = {};
@@ -369,7 +382,7 @@ const creerSeries = M => {
   }
 
   // ---------- données ----------
-  function cacher() { try { localStorage.setItem(CACHE, JSON.stringify({ liste: D.liste, robot: D.robot, etat: D.etat, cat: D.cat, catMaj: D.catMaj })); } catch { try { localStorage.removeItem(CACHE); } catch {} } }
+  function cacher() { return Coffre.ecrire(CACHE, { liste: D.liste, robot: D.robot, etat: D.etat, cat: D.cat, catMaj: D.catMaj }); }
   async function catalogue() {
     if (!D.robot || D.robot.mode === undefined || D.catMaj === D.robot.maj) return;
     try { const p = await D.m.lirePaquet(M.cle + "_catalogue"); if (p) { D.cat = p.donnees; D.catMaj = p.maj; cacher(); rendre(); } } catch (e) { toast("Catalogue indisponible : " + (e.message || e)); }
@@ -387,9 +400,9 @@ const creerSeries = M => {
       rendre();
     });
   }
-  function fermer() { if (D.suivi) D.suivi(); Gouts.oublier(M.cle); Object.assign(D, { suivi: null, liste: [], robot: null, etat: {}, cat: [], catMaj: 0, index: null, pret: false }); try { localStorage.removeItem(CACHE); } catch {} rendre(); }
+  function fermer() { if (D.suivi) D.suivi(); Gouts.oublier(M.cle); Object.assign(D, { suivi: null, liste: [], robot: null, etat: {}, cat: [], catMaj: 0, index: null, pret: false }); Coffre.effacer(CACHE); rendre(); }
   function init() {
-    try { const c = JSON.parse(localStorage.getItem(CACHE)); if (c) Object.assign(D, c, { pret: true }); } catch {}
+    Coffre.lire(CACHE).then(c => { if (c && !D.suivi) { Object.assign(D, c, { pret: true }); rendre(); } });
     document.addEventListener("click", e => { const b = e.target.closest(`[${A}]`); if (b) action(b); else if (e.target.id === "ficheDlg" || e.target.id === "rechDlg") e.target.close(); });
     document.addEventListener("change", e => {
       if (e.target.id === "masquerL" && e.target.value) langues([...masquees(), e.target.value]);
@@ -398,7 +411,7 @@ const creerSeries = M => {
     $("#rechTxt").addEventListener("input", e => { if ($("#rechDlg").dataset.m === M.media) chercher(e.target.value); });
     rendre();
   }
-  return { M, init, ouvrir, fermer, fusion, suite, rangVu, restantes, selection, passe, score, Gouts, D, rendre, ouvrirRecherche, outils: { Gouts, LOUPE, dec, ent, dateFr, jour, plat, GENRES, LANGUES, INDE, masquees, masquee, langues } };
+  return { M, init, ouvrir, fermer, fusion, suite, rangVu, restantes, selection, passe, score, Gouts, D, rendre, ouvrirRecherche, outils: { Coffre, Gouts, LOUPE, dec, ent, dateFr, jour, plat, GENRES, LANGUES, INDE, masquees, masquee, langues } };
 };
 const Series = creerSeries({ cle: "serie", media: "series", cache: "pioche.serie2", act: "sact", id: "sid", corps: "#seriesCorps", accueil: "#accueilSeries", nb: "#nbSuites", r: "",
   un: "une série", mot: "série", mots: "séries", e: "e", le: "la", poids: 5000, garde: k => !(k.g || []).includes("Animation"), officiel: ["https://www.imdb.com/chart/tvmeter/", "classement officiel d'IMDb"] });

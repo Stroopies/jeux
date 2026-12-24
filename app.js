@@ -5,8 +5,12 @@ const LS = "pioche.v1", LS_ANCIEN = "jeux.played.v1";
 const PAS = 60;
 const STATUTS = { envie: "Envie", encours: "En cours", pause: "En pause", fini: "Fini", non: "Pas pour moi" };
 
-const norm = t => (t || "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
-  .replace(/\(steam\)|™|®|©/g, "").replace(/[^a-z0-9]+/g, "");
+const normes = new Map();   // des centaines de milliers d'appels au démarrage, toujours sur les mêmes titres
+const norm = t => {
+  let n = normes.get(t);
+  if (n === undefined) normes.set(t, n = (t || "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\(steam\)|™|®|©/g, "").replace(/[^a-z0-9]+/g, ""));
+  return n;
+};
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const fmt = (n, d = 0) => (n == null || isNaN(n)) ? "–" : Number(n).toFixed(d).replace(".", ",");
 const fmtInt = n => n == null ? "–" : Number(n).toLocaleString("fr-FR");
@@ -37,6 +41,7 @@ function majNuage(nu) {
   if (nu.err && nu.etat !== "ok") toast("Synchro : " + nu.err);
   if (nu.user) import("./nuage.js").then(m => m.NU.user && (Series.ouvrir(m), Animes.ouvrir(m), Films.ouvrir(m))); else if (nu.etat === "hors" && !nu.err) { Series.fermer(); Animes.fermer(); Films.fermer(); }
 }
+const dejaConnecte = () => { try { return !!localStorage.getItem("pioche.nuage"); } catch { return false; } };
 async function chargerNuage() {
   if (S.nuage) return S.nuage;
   const m = await import("./nuage.js");
@@ -194,8 +199,7 @@ async function init() {
     .sort().map(t => `<option value="${esc(t)}">`).join("");
   rendre(); majEtatNotes();
   S.pret = true; chargerDescriptions();
-  let connecte = null; try { connecte = localStorage.getItem("pioche.nuage"); } catch {}
-  if (connecte) chargerNuage().catch(e => console.warn("Synchro indisponible", e));
+  if (dejaConnecte()) chargerNuage().catch(e => { console.warn("Synchro indisponible", e); majNuage({ etat: "hors", err: "pas de réseau" }); });
 }
 
 function trouver(title) {
@@ -617,6 +621,7 @@ $("#sources").addEventListener("click", e => { const b = e.target.closest("[data
 $("#exclus").addEventListener("change", e => { S.etat.reglages.exclus = e.target.value; S.etat.reglages.maj = Date.now(); sauver(); rendre(); });
 $("#cloudBtn").addEventListener("click", async () => {
   try {
+    if (!S.pret && dejaConnecte()) return;   // la connexion enregistrée est en train de revenir toute seule
     const m = await chargerNuage();
     if (m.NU.user) { if (confirm("Te déconnecter ? Tes statuts restent sur cet appareil.")) m.deconnecter(); }
     else m.connecter();
@@ -729,6 +734,7 @@ $("#importBtn").addEventListener("click", () => $("#importFichier").click());
 $("#importFichier").addEventListener("change", async e => { const f = e.target.files[0]; e.target.value = ""; if (f) importer(await f.text()); });
 
 let media0 = "accueil"; try { media0 = sessionStorage.getItem("pioche.media") || media0; } catch {}
+if (dejaConnecte()) { $("#cloudBtn").textContent = "Connexion…"; import("./nuage.js").then(m => m.prechauffer()).catch(() => {}); }   // sans attendre les données des jeux
 choisirMedia(media0); Series.init(); Animes.init(); Films.init();
 $("#rechBtn").addEventListener("click", () => ({ films: Films, animes: Animes }[document.body.dataset.media] || Series).ouvrirRecherche());
 init();
