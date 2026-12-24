@@ -184,7 +184,7 @@ const creerSeries = M => {
   const masquee = k => { const l = masquees(); return (l.includes("inde") && estIndienne(k)) || l.includes(k.l); };
   function passe(k, f) {
     if (f.genres.length && !f.genres.some(g => (k.g || []).includes(g))) return false;
-    if (f.sortie && !(f.sortie === "2020" ? k.a >= 2020 : f.sortie === "2010" ? k.a >= 2010 && k.a < 2020 : k.a < 2010)) return false;
+    if (f.sortie && !(f.sortie === "an" ? (k.d || "") >= new Date(Date.now() - 365 * 864e5).toISOString().slice(0, 10) && k.d <= jour() : f.sortie === "2020" ? k.a >= 2020 : f.sortie === "2010" ? k.a >= 2010 && k.a < 2020 : k.a < 2010)) return false;
     if (f.longueur && !(f.longueur === "film" ? k.fi : f.longueur === "serie" ? !k.fi : f.longueur === "mini" ? k.m : f.longueur === "1" ? !k.m && (k.sa || 1) <= 3 : (k.sa || 1) >= 4)) return false;
     return true;
   }
@@ -237,7 +237,7 @@ const creerSeries = M => {
     const connues = [...new Set(D.xs.map(x => x.k && x.k.l).filter(y => y && !INDE.includes(y) && !l.includes(y)))].sort((a, b) => (LANGUES[a] || a).localeCompare(LANGUES[b] || b));
     return `<button class="btn small ghost ouvreF" ${A}="panneau">Filtres${nb ? ` · ${nb}` : ""}</button><div class="panneau${D.ouvert ? " on" : ""}">
       <h4>Genre</h4><div class="chips">${Object.entries(GENRES).map(([g, t]) => puce("genre", g, t, f.genres.includes(g))).join("")}</div>
-      <h4>Sortie</h4><div class="chips">${[["", "Toutes"], ["2020", "Depuis 2020"], ["2010", "2010-2019"], ["avant", "Avant 2010"]].map(([v, t]) => puce("sortie", v, t, f.sortie === v)).join("")}</div>
+      <h4>Sortie</h4><div class="chips">${[["", "Toutes"], ["an", "Moins d'un an"], ["2020", "Depuis 2020"], ["2010", "2010-2019"], ["avant", "Avant 2010"]].map(([v, t]) => puce("sortie", v, t, f.sortie === v)).join("")}</div>
       <h4>Longueur</h4><div class="chips">${[["", "Toutes"], ...(M.origine ? [["serie", "Sans les films"], ["film", "Films"]] : []), ["mini", "Mini-série"], ["1", "1 à 3 saisons"], ["4", "4 et plus"]].map(([v, t]) => puce("longueur", v, t, f.longueur === v)).join("")}</div>
       ${M.origine ? `<h4>Dessins animés pour enfants</h4><div class="chips">${[["masquer", "Masqués"], ["tous", "Visibles"], ["seuls", "Seulement"]].map(([v, t]) => puce("enfants", v, t, enfants() === v)).join("")}</div>` : ""}
       <h4>Documentaires</h4><div class="chips">${[["tous", "Visibles"], ["masquer", "Masqués"], ["seuls", "Seulement"]].map(([v, t]) => puce("docs", v, t, docs() === v)).join("")}</div>
@@ -247,15 +247,16 @@ const creerSeries = M => {
   }
   function decouvrir() {
     // Demande de Gaylor : ce qu'il a mis « à voir » et ce qu'il a à rattraper est toujours là, même hors période ou sous le seuil ; seuls ses filtres s'appliquent
-    const choisies = selection(D.xs, D.vue, jour(), periode()), dedans = new Set(choisies), siennes = new Set(D.xs.filter(x => x.k && (x.s === "envie" || aRattraper(x))));
+    const vue = D.vue === "meilleures" && D.filtres.sortie === "an" ? "nouvelles" : D.vue;   // « Moins d'un an » : seuil plus souple, une nouveauté a peu de votes
+    const choisies = selection(D.xs, vue, jour(), periode()), dedans = new Set(choisies), siennes = new Set(D.xs.filter(x => x.k && (x.s === "envie" || aRattraper(x))));
     const tout = [...choisies, ...[...siennes].filter(x => !dedans.has(x))].filter(x => (siennes.has(x) || !masquee(x.k) && passeDocs(x.k) && passeEnfants(x.k)) && x.s !== "non" && passe(x.k, D.filtres) && (!origine() || origineDe(x.k) === origine()))
       .sort((a, b) => TRI[D.vue](b) - TRI[D.vue](a) || pour(b) - pour(a));
     if (D.vue === "populaires" && triPop() === "score") tout.sort((a, b) => pour(b) - pour(a));
     const deja = tout.filter(x => (x.s === "fini" || x.s === "encours") && !siennes.has(x)), l = D.vues ? tout : tout.filter(x => !deja.includes(x));
-    const perso = D.gouts ? `, classé${E}s par note prévue d'après tes ${D.gouts.N} notes` : "", officiel = `<a href="${M.officiel[0]}" target="_blank" rel="noopener">${M.officiel[1]}</a>`;
+    const officiel = `<a href="${M.officiel[0]}" target="_blank" rel="noopener">${M.officiel[1]}</a>`;
     const aide = { populaires: (D.robot.mode === "wikipedia" ? `Les plus consulté${E}s sur Wikipédia (en anglais) ces 7 derniers jours.` : /jour/.test(D.robot.mode) ? `Séries qui gagnent le plus de votes sur IMDb depuis ${D.robot.mode}.` : "Séries les plus suivies en ce moment selon TVmaze.") + ` Voir aussi le ${officiel}.`,
-      meilleures: D.gouts ? `Les mieux noté${E}s d'IMDb, classé${E}s par note prévue d'après tes ${D.gouts.N} notes (séries, animés et films).` : `Les mieux noté${E}s d'IMDb, note tirée vers 7 quand il y a peu de votes.`, nouvelles: `Commencé${E}s depuis moins d'un an${perso || ", par score"}.` }[D.vue];
-    return `<div class="decouvrir"><aside>${panneau()}</aside><div>${seg("vueD", [["populaires", "Populaires"], ["meilleures", `Meilleur${E}s`], ["nouvelles", M.e ? "Nouvelles" : "Nouveaux"]], D.vue)}
+      meilleures: D.gouts ? `Les mieux noté${E}s d'IMDb, classé${E}s par note prévue d'après tes ${D.gouts.N} notes (séries, animés et films).` : `Les mieux noté${E}s d'IMDb, note tirée vers 7 quand il y a peu de votes.` }[D.vue];
+    return `<div class="decouvrir"><aside>${panneau()}</aside><div>${seg("vueD", [["populaires", "Populaires"], ["meilleures", `Meilleur${E}s`]], D.vue)}
       ${M.origine ? `<div class="chips periode"><span class="sub">Origine :</span>${Object.entries(ORIGINES).map(([v, t]) => puce("origine", v, t, origine() === v)).join("")}</div>` : ""}
       ${D.vue === "populaires" ? `<div class="chips periode"><span class="sub">Dernier épisode sorti depuis :</span>${PERIODES.map(([v, t]) => puce("periode", String(v), t, periode() === v)).join("")}</div><div class="chips periode"><span class="sub">Trier par :</span>${[["vues", "Popularité"], ["score", "Score"]].map(([v, t]) => puce("triPop", v, t, triPop() === v)).join("")}</div>` : ""}
       <p class="meta">${aide}<br>${l.length} ${M.mots}${deja.length ? ` · ${D.vues ? `${deja.length} déjà vu${E}s affiché${E}s · <button class="lien" ${A}="dejaVues">les masquer</button>` : `${deja.length} déjà vu${E}s masqué${E}s · <button class="lien" ${A}="dejaVues">les afficher</button>`}` : ""}</p>
@@ -402,7 +403,7 @@ const creerSeries = M => {
     docs: v => { S.etat.reglages["docs" + M.r] = v; S.etat.reglages.maj = Date.now(); sauver(); rendre(); }, chercher: () => ouvrirRecherche(),
     effacer: () => { if (docs() !== "tous") NAV.docs("tous"); if (M.origine && enfants() !== "masquer") NAV.enfants("masquer"); D.filtres = { genres: [], sortie: "", longueur: "" }; rendre(); }, demasquer: v => langues(masquees().filter(l => l !== v)),
     masquerDe: v => { langues([...masquees(), v]); $("#ficheDlg").close(); toast(`${LANGUES[v] || v} : masqué partout`, () => langues(masquees().filter(l => l !== v))); },
-    allerD: v => { D.vue = v; aller("decouvrir"); }, allerS: () => aller("suivi"),
+    allerD: v => { D.vue = v === "nouvelles" ? "meilleures" : v; if (v === "nouvelles") D.filtres = { genres: [], sortie: "an", longueur: "" }; aller("decouvrir"); }, allerS: () => aller("suivi"),
   };
   function action(b) {
     const act = b.dataset[M.act], v = b.dataset.v;
