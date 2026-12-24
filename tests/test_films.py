@@ -29,6 +29,8 @@ def test_suite_intrus_ecartes():
     cat = {"d": film("d", "Dune: Part One", annee=2021), "d2": film("d2", "Dune: Part Two", annee=2024), "c": film("c", "Spirited Away", annee=2001), "b": film("b", "Boyhood", annee=2014)}
     assert f.suite_de("d", {"d": {"d2"}}, cat) == "d2"
     assert f.suite_de("c", {"c": {"b"}}, cat) is None
+    cat |= {"s": film("s", "Spider-Man: Into the Spider-Verse", annee=2018), "f": film("f", "Spider-Man: Far from Home", annee=2019), "a": film("a", "Spider-Man: Across the Spider-Verse", annee=2023)}
+    assert f.suite_de("s", {"s": {"f", "a"}}, cat) == "a"
 
 
 def test_themes():

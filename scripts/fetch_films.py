@@ -84,13 +84,17 @@ def paires_suites(appel_wiki, ids):
 
 def meme_saga(a, b):
     """Wikidata range aussi « le film suivant » d'un studio ou d'un prix : une vraie suite partage un mot de son titre."""
+    return bool(mots_communs(a, b)) or fs.norm(a["titre"]) in fs.norm(b["titre"])
+
+
+def mots_communs(a, b):
     m = lambda s: {w for w in re.findall(r"[a-z0-9]{4,}", (s["titre"] + " " + s["original"]).lower()) if w not in VIDES}
-    return bool(m(a) & m(b)) or fs.norm(a["titre"]) in fs.norm(b["titre"])
+    return m(a) & m(b)
 
 
 def suite_de(i, suites, cat):
     c = [n for n in suites.get(i, ()) if n in cat and i in cat and meme_saga(cat[i], cat[n]) and (cat[n]["annee"] or 9999) >= (cat[i]["annee"] or 0)]
-    return min(c, key=lambda n: (cat[n]["annee"] or 9999, n)) if c else None
+    return min(c, key=lambda n: (-len(mots_communs(cat[i], cat[n])), cat[n]["annee"] or 9999, n)) if c else None   # le titre le plus proche d'abord
 
 
 def nettoyer_themes(l):
@@ -224,6 +228,9 @@ def main():
     print(f"Wikipédia : vues connues pour {len(vues)} films sur {len(cand)} {chrono()}")
     recents = {s["id"] for s in cat.values() if (s["annee"] or 0) >= an - 1 and s["votes"] >= 500}
     dates = dates_sortie(appel_wiki, sorted(recents | set(vues) | {i for i in avenir | set(siens) | {n for l in suites.values() for n in l} if i in cat}))
+    for i, (d, france) in list(dates.items()):   # déjà noté par le public : la date à venir n'est qu'une sortie étrangère plus tardive
+        if d and d > aujourdhui.isoformat() and not france and i in cat and cat[i]["votes"] >= 1000:
+            dates[i] = (None, False)
     m, n, p, a = choisir(cat, dates, vues, avenir, aujourdhui)
     print(f"Meilleurs : {len(m)} · nouveaux : {len(n)} · populaires : {len(p)} · à venir : {len(a)} · dates françaises : {sum(f for _, f in dates.values())} sur {len(dates)} {chrono()}")
     if not listes:
