@@ -71,7 +71,8 @@ def test_robot_complet(monkeypatch, capsys):
 
     def wiki(methode, url, data):
         if "sparql" in url:
-            q, ids = data["query"], ["tt1", "tt2", "tt3", "tt4", "tt5"]
+            q = data["query"]
+            ids = [i for i in ("tt1", "tt2", "tt3", "tt4", "tt5") if f'"{i}"' in q]
             v = lambda **k: {c: {"value": x} for c, x in k.items()}
             if "P156" in q:
                 l = [v(i="tt1", t="tt2"), v(i="tt1", t="tt5")]
@@ -87,7 +88,7 @@ def test_robot_complet(monkeypatch, capsys):
         p = {"categories": [{"title": "Category:Films about sand"}], "thumbnail": {"source": "https://x/a.jpg?utm=1"}, "extract": "Un résumé assez long pour être gardé par le robot des films, vraiment.", "pageviews": {hier: 500}}
         return {"query": {"pages": [{"title": t, **p} for t in data["titles"].split("|")]}}
     monkeypatch.setattr(f.fs, "appel_wikimedia", lambda: wiki)
-    docs = {"film_liste": {"titres": [{"cle": "a", "t": "Dune", "imdb": "tt1", "s": "fini"}, {"cle": "b", "t": "Secretville", "s": "repere"}]}, "film_etat": {"series": {"tt3": {"s": "envie"}}}}
+    docs = {"film_liste": {"titres": [{"cle": "a", "t": "Dune", "imdb": "tt1", "s": "fini"}, {"cle": "b", "t": "Secretville", "s": "repere"}]}, "film_etat": {"series": {"tt3": {"s": "envie"}}}, "mal_films": {"ids": ["tt5"]}}
 
     class Doc:
         def __init__(self, nom): self.nom = nom
@@ -105,6 +106,7 @@ def test_robot_complet(monkeypatch, capsys):
     assert f.main() == 0
     k = {x["id"]: x for x in json.loads(gzip.decompress(docs["film_catalogue"]["gz"]))}
     assert k["tt1"]["su"] == "tt2" and k["tt4"]["d"] == demain and k["tt4"]["df"] and k["tt3"]["img"] == "https://x/a.jpg" and {"space opera", "about sand"} <= set(k["tt1"]["th"])
+    assert "tt5" not in k   # présent sur MyAnimeList : il est dans Animés
     assert k["tt1"]["rl"] == "fr" and [x["confiance"] for x in docs["film"]["fiches"]] == ["manuel", "sur"]
     journal = capsys.readouterr().out
     assert "panne" not in journal and "Dune" not in journal and "Secretville" not in journal

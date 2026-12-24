@@ -217,6 +217,10 @@ def main():
     cat = catalogue(fs.lignes(fs.telecharger("title.basics.tsv.gz")), fs.lignes(fs.telecharger("title.ratings.tsv.gz")), avenir | set(siens) | {n for l in suites.values() for n in l})
     print(f"IMDb : {len(cat)} films · {sum(i in cat for i in avenir)} avec une date à venir {chrono()}")
 
+    d = db.collection("robot_dig").document("mal_films").get()   # écrit par le robot des animés : ces films sont dans Animés (choix de Gaylor)
+    if d.exists:
+        animes = set(d.to_dict()["ids"])
+        cat = {i: s for i, s in cat.items() if i not in animes}
     an = aujourdhui.year
     cand = sorted((s for s in cat.values() if s["note"] and ((s["votes"] >= 300 and (s["annee"] or 0) >= an - 2) or s["votes"] >= 150000)), key=lambda s: -s["votes"])[:VUES_CANDIDATS]
     cand = [s["id"] for s in cand] + [i for i in avenir if i in cat]

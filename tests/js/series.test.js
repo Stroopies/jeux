@@ -61,3 +61,19 @@ test("animés : même module, réglages propres ; un dessin animé n'apparaît p
   assert.deepEqual([S.fusion([], {}, {}, cat).map(x => x.id), A.fusion([], {}, {}, cat).map(x => x.id)], [["ttD"], ["ttA"]]);
   assert.ok(Math.abs(A.score(9, 2000) - 8) < 1e-9 && Math.abs(S.score(9, 5000) - 8) < 1e-9);
 });
+
+test("animés : saisons et films sur une fiche, score de ce qu'il reste à voir, étape suivante", () => {
+  const A = S.Animes, e = (id, type, saison, date, note, apart = 0) => [id, "e" + id, type, saison, null, date, note, 1e6, "1/1.jpg", 12, apart];
+  const se = [e(1, "s", 1, "2020-10-03", 8.5), e(2, "f", null, "2021-12-24", 8.4), e(9, "f", null, "2022-02-01", 5, 1), e(3, "s", 2, "2023-07-06", 8.7), e(4, "s", 3, "2026-01-08", 8), e(5, "s", 4, "2099-04", null)];
+  const kk = { id: "ttJ", t: "J", g: ["Animation"], n: 8, v: 9000, c: 7, se }, f = etat => A.fusion([], {}, { ttJ: { titre: "J", ...etat } }, [kk])[0];
+  const proche = (a, b) => assert.ok(Math.abs(a - b) < 0.02, `${a} ${b}`);
+  const neuf = f({}), s1 = f({ s: "fini", vu: 1 });
+  proche(neuf.k.mn, (8.5 + 8.4 / 2 + 8.7 / 4 + 8 / 8) / (1 + 1 / 2 + 1 / 4 + 1 / 8));
+  proche(s1.k.mn, (8.4 + 8.7 / 2 + 8 / 4) / (1 + 1 / 2 + 1 / 4));         // saison 1 vue : film, puis saisons 2 et 3 ; l'histoire à part ne compte pas
+  assert.deepEqual([A.suite(s1).type, A.suite(s1).etape[0], A.suite(s1).reste], ["sortie", 2, 3]);
+  assert.equal(A.suite(f({ s: "fini", vu: 1, vm: 2 })).etape[0], 3);       // film vu : la saison 2 suit
+  const tout = f({ s: "fini", vu: 3 });
+  assert.deepEqual([A.suite(tout).type, A.suite(tout).etape[0]], ["annoncee", 5]);
+  proche(tout.k.c, tout.k.ct);
+  assert.ok(A.rangVu(f({ s: "encours", vu: 0, vm: 0 })) === -1 && A.suite(f({ s: "envie" })) === null);
+});
