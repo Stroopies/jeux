@@ -7,7 +7,7 @@ Lit   utilisateurs/{uid}/dig/anime_liste, anime_etat
 Notes : IMDb (« Information courtesy of IMDb. Used with permission. »), et MyAnimeList (API officielle) si le secret MAL_CLIENT_ID existe.
 Le dépôt et les journaux sont PUBLICS : on n'affiche que des comptes, jamais un titre, une note, un uid ni un extrait de clé.
 """
-import collections, datetime as dt, gzip, json, os, re, sys, time
+import datetime as dt, gzip, heapq, json, os, re, sys, time
 
 import fetch_films as ff
 import fetch_series as fs
@@ -117,24 +117,31 @@ def graines(lignes, sel, wikidata):
     return out
 
 
-def chaines(g, liens):
-    """Range chaque saison et chaque film sous une seule œuvre : {œuvre: ids}, et les films à part (histoires parallèles) : {œuvre: ids}.
-    On suit « suite » et « précédent » en partant de toutes les œuvres à la fois : une saison va à l'œuvre la plus proche."""
-    proprio, file = {}, collections.deque()
-    for o, ids in g.items():
+def chaines(g, liens, siens=(), suivre=None):
+    """Range chaque saison et chaque film sous une seule œuvre : {œuvre: ids}, et les films à part (histoires parallèles, résumés) : {œuvre: ids}.
+    Les siennes d'abord (le temps de lecture est compté), puis l'ordre de `g`. Les « suites » passent avant les « précédents » :
+    la partie 3 d'une saison va à l'œuvre qui la précède, pas à celle qui la suit. `suivre` : œuvres dont on lit les liens (toutes si absent)."""
+    proprio, a_part, tas, n = {}, {}, [], 0
+    for rang, (o, ids) in enumerate(g.items()):
         for i in sorted(ids):
             if i not in proprio:
                 proprio[i] = o
-                file.append(i)
-    a_part = {}
-    while file:
-        i = file.popleft()
+                if suivre is None or o in suivre:
+                    heapq.heappush(tas, (o not in siens, 0, rang, n, i, o, True))
+                    n += 1
+    while tas:
+        autre, _, rang, _, i, o, graine = heapq.heappop(tas)
+        if not graine:
+            if i in proprio:
+                continue
+            proprio[i] = o
         for r, t in liens.de(i):
-            if t in ("sequel", "prequel") and r not in proprio:
-                proprio[r] = proprio[i]
-                file.append(r)
-            elif t in ("side_story", "spin_off", "other", "full_story") and (liens.lignes.get(r) or {}).get("media_type") == "movie":
-                a_part.setdefault(r, proprio[i])
+            if t in ("sequel", "prequel"):
+                if r not in proprio:
+                    heapq.heappush(tas, (autre, int(t == "prequel"), rang, n, r, o, False))
+                    n += 1
+            elif t in ("side_story", "spin_off", "other", "full_story", "summary") and (liens.lignes.get(r) or {}).get("media_type") == "movie":
+                a_part.setdefault(r, o)
     par, films = {}, {}
     for i, o in proprio.items():
         par.setdefault(o, []).append(i)
@@ -151,10 +158,13 @@ def numeros(titre):
     s = int(next(x for x in m.groups() if x)) if m else None
     if not s and (m := re.search(r"\s(II|III|IV|V|VI)(?=\s|:|$)", t)):
         s = {"II": 2, "III": 3, "IV": 4, "V": 5, "VI": 6}[m.group(1)]
-    if not s and (m := re.search(r"\s([2-9])(?=:|$)", t)):
+    if not s and (m := re.search(r"(?<!part)(?<!cour)\s([2-9])(?=:|$)", t, re.I)):
         s = int(m.group(1))
-    m = re.search(r"(?:part|cour) (\d+)|(\d)(?:nd|rd|th) (?:cour|part)", t, re.I)
+    m = re.search(r"(?:part|cour) (\d+)(?!\s*:|\d)|(\d)(?:nd|rd|th) (?:cour|part)", t, re.I)
     return s, int(next(x for x in m.groups() if x)) if m else None
+
+
+RESUME = re.compile(r"\brecaps?\b|\bcompilation\b|\bsoushuuhen\b", re.I)
 
 
 def etapes(ids, films, lignes):
@@ -165,14 +175,19 @@ def etapes(ids, films, lignes):
         en = (l.get("alternative_titles") or {}).get("en") or l["title"]
         img = ((l.get("main_picture") or {}).get("medium") or "").replace("https://cdn.myanimelist.net/images/anime/", "")
         return [i, en, "f" if l.get("media_type") == "movie" else "s", None, None, l.get("start_date"), l.get("mean"), l.get("num_scoring_users") or 0, img, l.get("num_episodes") or 0, 1 if part else 0]
-    out = [ligne(i, False) for i in ids if (lignes.get(i) or {}).get("media_type") in FORMATS] + [ligne(i, True) for i in films if i in lignes]
+    out = [ligne(i, False) for i in ids if (lignes.get(i) or {}).get("media_type") in FORMATS and not RESUME.search(lignes[i]["title"])] + [ligne(i, True) for i in films if i in lignes]
     out.sort(key=lambda e: (e[5] or "9999", e[0]))
-    n = 0
+    n, finale = 0, 0
     for e in out:
         if e[2] == "s" and not e[10]:
             l = lignes[e[0]]
             lus = [numeros(t) for t in (e[1], l["title"])]
             s, p = next((a for a, _ in lus if a), None), next((b for _, b in lus if b), None)
+            if "final season" in e[1].lower() or "final season" in l["title"].lower():   # la « saison finale » en plusieurs morceaux reste une saison
+                finale += 1
+                if finale > 1:
+                    e[3], e[4] = n, finale
+                    continue
             n = s if s and n <= s <= n + 2 else max(n, 1) if p and p > 1 else n + 1
             e[3], e[4] = n, p
     return out
@@ -247,7 +262,10 @@ def lire_oeuvres(cle, appel_wiki, cat, cat_films, siens, robot):
         # Séries : les siennes d'abord, puis les plus connues, tant qu'il reste du temps
         g = graines(lignes, cat, par_imdb)
         g = {i: g[i] for i in sorted(g, key=lambda i: (i not in siens, -cat[i]["votes"]))}
-        par, a_part = chaines(g, liens)
+        an = dt.date.today().year   # inutile de lire les liens d'œuvres que Dig ne montrera pas
+        suivre = {i for i, ids in g.items() if i in siens or (cat[i]["annee"] or 0) >= an - 1 or any((lignes[m].get("mean") or 0) >= 7.4 for m in ids)}
+        par, a_part = chaines(g, liens, siens, suivre)
+        proprio = {i: o for d in (par, a_part) for o, l in d.items() for i in l}
         pris = {i for l in [*par.values(), *a_part.values()] for i in l}
         # Films sans série, du plus ancien au plus récent : le premier garde ses suites
         titres = {}
@@ -268,11 +286,17 @@ def lire_oeuvres(cle, appel_wiki, cat, cat_films, siens, robot):
             s = fiche_imdb[l["id"]]
             if l["id"] in pris or not ((l.get("mean") or 0) >= FILM_NOTE and (l.get("num_scoring_users") or 0) >= FILM_VOTES or s and s["id"] in siens):
                 continue
+            hote = next((proprio[i] for i, t in liens.de(l["id"]) if t in ("full_story", "parent_story") and i in proprio), None)
+            if hote:   # film résumé ou histoire parallèle d'une œuvre déjà là
+                a_part.setdefault(hote, []).append(l["id"])
+                pris.add(l["id"])
+                continue
             o = oeuvre_film(l, s)
             p, q = chaines({o["id"]: {l["id"]}}, liens)
             ids = [i for i in p[o["id"]] if i not in pris]
             films[o["id"]], par[o["id"]], a_part[o["id"]] = o, ids, [i for i in q.get(o["id"], []) if i not in pris]
             pris |= {*ids, *a_part[o["id"]]}
+            proprio.update({i: o["id"] for i in ids})
     finally:   # même interrompu, ce qui a été lu sert demain
         robot.document("mal_liens").set({"gz": fs.paquet(liens.memo)})
     GENRES_MAL.update({i: [x["name"].lower() for x in l.get("genres") or []] for i, l in lignes.items()})

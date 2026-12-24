@@ -214,7 +214,13 @@ def appel_wikimedia():
 
     def appel_wiki(methode, url, **k):
         for essai in range(4):
-            r = ses.request(methode, url, timeout=70, **k)
+            try:
+                r = ses.request(methode, url, timeout=70, **k)
+            except requests.RequestException:   # serveur lent : on réessaie
+                if essai == 3:
+                    raise
+                time.sleep(10 * (essai + 1))
+                continue
             if r.status_code == 200:
                 return r.json()
             time.sleep(min(60, int(r.headers.get("Retry-After") or 0) or 5 * (essai + 1)))

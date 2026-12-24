@@ -41,11 +41,21 @@ def test_saisons_et_films_sur_une_fiche(monkeypatch):
     li = liens_faux(SAGA)
     par, films = f.chaines({"tt1": {1}}, li)
     et = f.etapes(par["tt1"], films["tt1"], li.lignes)
-    assert [(e[0], e[2], e[3], e[4], e[10]) for e in et] == [(1, "s", 1, None, 0), (2, "f", None, None, 0), (9, "f", None, None, 1), (3, "s", 2, None, 0), (4, "s", 3, 2, 0), (5, "s", 4, None, 0)]
+    assert [(e[0], e[2], e[3], e[4], e[10]) for e in et] == [(1, "s", 1, None, 0), (8, "f", None, None, 1), (2, "f", None, None, 0), (9, "f", None, None, 1), (3, "s", 2, None, 0), (4, "s", 3, 2, 0), (5, "s", 4, None, 0)]
     assert et[0][8] == "1/1.jpg"
     # chaque étape compte moitié moins que la précédente ; la parallèle et la non sortie ne comptent pas
     n = (8.5 + 8.4 / 2 + 8.7 / 4 + 8.6 / 8) / (1 + 1 / 2 + 1 / 4 + 1 / 8)
     assert f.note_restante(et, None) == (round(n, 2), 2000000) and f.note_restante([], None) is None
+
+
+def test_resumes_et_parties(monkeypatch):
+    a = [l(1, "Titans", 8, 9, "2013-01-01", liens=[(2, "sequel")]), l(2, "Titans Part 3: Poussière", 8, 9, "2014-01-01", liens=[(1, "prequel"), (3, "sequel")]), l(3, "Titans: Final Season", 8, 9, "2020-01-01", liens=[(4, "sequel")]),
+         l(4, "Titans: Final Season Part 2", 8, 9, "2022-01-01", liens=[(5, "sequel"), (6, "summary")]), l(5, "Titans: Final Season - Fin", 8, 9, "2023-01-01", liens=[(7, "sequel")]), l(6, "Titans le résumé", 8, 9, "2024-01-01", typ="movie"), l(7, "Titans Recaps", 8, 9, "2025-01-01", liens=[(8, "sequel")]), l(8, "Autre course", 9, 9, "2026-01-01", liens=[(7, "prequel")])]
+    brancher(monkeypatch, a)
+    li = liens_faux(a)
+    par, films = f.chaines({"B": {8}, "A": {1}}, li, siens={"A"})
+    assert sorted(par["A"]) == [1, 2, 3, 4, 5, 7] and par["B"] == [8] and films == {"A": [6]}   # 7 va à l'œuvre qui la précède
+    assert [(e[0], e[3], e[4]) for e in f.etapes(par["A"], films["A"], li.lignes)] == [(1, 1, None), (2, 2, None), (3, 3, None), (4, 3, 2), (5, 3, 3), (6, None, None)]
 
 
 def test_deux_oeuvres_reliees_restent_separees(monkeypatch):
