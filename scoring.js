@@ -183,7 +183,7 @@
     const rangS = centiles(res.filter(x => x.score != null).map(x => x.score));
     for (const x of res) {
       x.centile = x.score == null ? null : rangS(x.score);
-      x.verdict = x.centile == null ? "Sans note" : x.centile >= 0.95 ? "Pour toi" : x.inconnu ? "À découvrir" : x.centile >= 0.4 ? "À considérer" : "Probablement pas";
+      x.verdict = x.centile == null ? "Sans note" : x.centile >= 0.95 ? "Pour toi" : x.centile < 0.4 ? "Probablement pas" : x.inconnu ? "À découvrir" : "À considérer";
     }
     // Tags partagés avec un jeu noté, du plus important au moins important
     res.communs = (g, i) => communs(g, i, m).slice(0, 4);
@@ -235,7 +235,8 @@
       out.push(x);
       if (out.length === tete) { out.push(...reportes); reportes.length = 0; }
     }
-    return out.concat(reportes).filter((x, i, a) => a.indexOf(x) === i);
+    const variee = Math.min(tete, out.length), res = out.concat(reportes);
+    return Object.defineProperty(res, "variee", { value: variee });   // nombre de places de la sélection variée ; la suite est par note
   }
 
   // Tirage du test d'envie : un tiers de « Pour toi », un tiers de terrain inconnu (là où une réponse apprend le plus),

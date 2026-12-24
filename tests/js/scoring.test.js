@@ -165,3 +165,10 @@ test("18+ : le public départage à peine, mais un jeu vraiment mauvais descend 
   const p = o => Object.fromEntries(S.classer(l, n, [], o).map(x => [x.g.title, x.prevu])), a = p({ ecart: S.ECART_ADULTE }), b = p();
   assert.ok(a.top - a.bof < 0.8 && b.top - b.bof > 1 && a.nul < a.bof - 2);
 });
+
+test("sélection variée : 20 places, puis le reste strictement par note", () => {
+  const l = Array.from({ length: 60 }, (_, i) => ({ score: 1 - i / 100, genre: i < 30 ? "A" : "g" + i })), v = S.ordonner(l, x => x.genre);
+  assert.deepEqual([v.length, v.variee, v.slice(0, 20).filter(x => x.genre === "A").length], [60, 20, 3]);
+  assert.ok(v.slice(20).every((x, i, r) => !i || r[i - 1].score >= x.score));
+  assert.equal(S.ordonner(l.slice(0, 30), x => x.genre).variee, 3);   // un seul genre : pas de vraie sélection
+});

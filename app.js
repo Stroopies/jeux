@@ -297,7 +297,7 @@ function expliquer(x) {
 const resume = g => S.desc.get(g.appid) || g.resume || "";
 const sur100 = v => Math.round(v * 100);
 function pourquoi(x) {
-  if (x.inconnu) return `Terrain inconnu <span class="muted">· ${x.qualite != null ? "top " + Math.max(1, Math.round((1 - x.qualite) * 100)) + " % des jeux de sa taille" : "pas encore de note"}</span>`;
+  if (x.inconnu) return `Terrain inconnu <span class="muted">· ${x.qualite != null ? (x.qualite >= 0.5 ? `mieux noté que ${Math.min(99, sur100(x.qualite))} % des jeux de sa taille` : `moins bien noté que ${Math.min(99, 100 - sur100(x.qualite))} % des jeux de sa taille`) : "pas encore de note"}</span>`;
   // Le jeu noté le PLUS RESSEMBLANT (demande de Gaylor), puis celui qui tire le plus la note dans l'autre sens
   const p = x.a.proche, c = (p.apport >= 0 ? x.a.moins : x.a.plus).find(v => Math.abs(v.apport) >= 0.1), nom = v => `${esc(v.title)} (${fmt(v.note)})`;
   const t = `Comme ${nom(p)}`, seul = Scoring.pilier(x.a);
@@ -372,13 +372,21 @@ function rendre() {
   const notes = S.res.filter(x => x.score != null), sansNote = S.res.filter(x => x.score == null);
   // Tri par note : note SteamDB (Metacritic pour les jeux console), utile là où ses notes en disent peu sur ses goûts (jeux adultes…)
   const fTri = $("#fTri").value, date = g => g.releaseDate || g.date || (g.year ? String(g.year) : ""), noteDe = g => g.steamdb || (g.metacritic || {}).critic || 0;
-  const liste = fTri === "note" ? filtrer(notes, { avecFiltres: true }).sort((x, y) => noteDe(y.g) - noteDe(x.g))
+  let liste = fTri === "note" ? filtrer(notes, { avecFiltres: true }).sort((x, y) => noteDe(y.g) - noteDe(x.g))
     : fTri === "inconnu" ? Scoring.ordonner(filtrer(notes, { avecFiltres: true }).filter(x => x.inconnu).map(x => ({ x, score: x.qualite })), y => genreDe(y.x)).map(y => y.x)
     : fTri === "date" ? filtrer(notes, { avecFiltres: true }).sort((x, y) => date(y.g).localeCompare(date(x.g)))
-    : [...Scoring.ordonner(filtrer(notes, { avecFiltres: true }), genreDe), ...filtrer(sansNote, { avecFiltres: true })];
-  $("#exploList").innerHTML = liste.slice(0, S.limite).map((x, k) => carte(x, k + 1)).join("") || `<li class="empty">Aucun jeu ne correspond.</li>`;
+    : null;
+  // Tri par défaut, en deux parties (choix de Gaylor) : 20 jeux variés, puis tous les autres par note. Un seul genre filtré : par note, sans sélection
+  let parts = null;
+  if (!liste) {
+    const l = filtrer(notes, { avecFiltres: true }), v = Scoring.ordonner(l, genreDe);
+    parts = v.variee >= 20 && v.length > 20;
+    liste = [...(parts ? v : l.sort((x, y) => y.score - x.score)), ...filtrer(sansNote, { avecFiltres: true })];
+  }
+  const titrePart = k => !parts ? "" : k === 0 ? `<li class="jour">Sélection variée <span class="hint">20 jeux : 3 par genre, 2 par jeu dont ils s'inspirent</span></li>` : k === 20 ? `<li class="jour">Tous les autres <span class="hint">par note prévue</span></li>` : "";
+  $("#exploList").innerHTML = liste.slice(0, S.limite).map((x, k) => titrePart(k) + carte(x, k + 1)).join("") || `<li class="empty">Aucun jeu ne correspond.</li>`;
   $("#more").hidden = liste.length <= S.limite;
-  $("#exploInfo").textContent = `${liste.length} jeux · ${fTri ? (fTri === "note" ? "classés par note Steam, sans tenir compte de tes goûts" : fTri === "inconnu" ? "sans équivalent parmi tes jeux notés, les mieux notés du public d'abord" : "du plus récent au plus ancien") : `classés par note prévue, d'après tes ${S.nbNotes[S.monde]} jeux ${S.monde === "adultes" ? "18+ " : ""}notés et ton test · 20 premiers variés : 3 par genre, 2 par jeu dont ils s'inspirent`}`;
+  $("#exploInfo").textContent = `${liste.length} jeux · ${fTri ? (fTri === "note" ? "classés par note Steam, sans tenir compte de tes goûts" : fTri === "inconnu" ? "sans équivalent parmi tes jeux notés, les mieux notés du public d'abord" : "du plus récent au plus ancien") : `classés par note prévue, d'après tes ${S.nbNotes[S.monde]} jeux ${S.monde === "adultes" ? "18+ " : ""}notés et ton test`}`;
 
   // Aujourd'hui
   // Dans l'ordre des sorties (demande de Gaylor), un titre par jour ; le même jour, les mieux prévus d'abord
