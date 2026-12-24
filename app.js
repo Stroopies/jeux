@@ -228,10 +228,10 @@ function notesActuelles() {
   const out = [], ids = new Set([...S.finisBase.keys(), ...Object.keys(S.etat.jeux)]);
   for (const id of ids) {
     const i = infoDe(id);
-    if (!i || !NOTABLES.includes(i.statut) || typeof i.note !== "number") continue;
+    if (!i || !(NOTABLES.includes(i.statut) || i.rejouer) || typeof i.note !== "number") continue;
     const g = S.parId.get(id), b = S.finisBase.get(id);
     const tags = (b && b.tags.length ? b.tags : null) || (g && g.tags) || Scoring.normTags(i.tags);
-    out.push({ id, title: (b && b.title) || (g && g.title) || i.t, note: i.note, statut: i.statut, tags });
+    out.push({ id, title: (b && b.title) || (g && g.title) || i.t, note: i.note, statut: i.statut, rejouer: !!i.rejouer, tags });
   }
   return out;
 }
@@ -260,11 +260,13 @@ const avecQualite = p => { const { steamdb, steamdbN, metacritic, adulte } = S.p
 
 function calculer() {
   const notes = notesActuelles();
-  const finis = new Set(notes.filter(n => n.statut === "fini").map(n => Scoring.sansEdition(n.title)));
-  const pool = S.jeux.filter(g => { const i = infoDe(g.id); return i ? i.statut !== "fini" : !finis.has(Scoring.sansEdition(g.title)); });
+  const finis = new Set(notes.filter(n => n.statut === "fini" || n.rejouer).map(n => Scoring.sansEdition(n.title)));
+  const pool = S.jeux.filter(g => { const i = infoDe(g.id); return i ? i.statut !== "fini" || i.rejouer : !finis.has(Scoring.sansEdition(g.title)); });
+  // « À rejouer » mais absent du catalogue (hors Steam, retiré…) : fiche minimale
+  for (const n of notes) if (n.rejouer && !S.parId.has(n.id)) pool.push({ id: n.id, title: n.title, tags: n.tags, platform: /^s\d/.test(n.id) ? "PC" : "Hors Steam", appid: /^s\d/.test(n.id) ? +n.id.slice(1) : undefined });
   const envies = enviesActuelles();
   // Rien n'a changé dans ses notes (simple filtre, recherche…) : on garde le classement déjà calculé
-  const cle = JSON.stringify([pool.length, notes.map(n => [n.id, n.note]), envies.map(e => [e.id, e.note]), S.etat.reglages.mondes || {}]);
+  const cle = JSON.stringify([pool.length, notes.map(n => [n.id, n.note, n.rejouer]), envies.map(e => [e.id, e.note]), S.etat.reglages.mondes || {}]);
   if (cle === S.cleCalcul) return;
   S.cleCalcul = cle;
   // Chaque monde a ses notes, ses réponses au test et ses rangs : l'un n'influence jamais l'autre
@@ -318,7 +320,7 @@ function carte(x, rang) {
     ${rang ? `<span class="rank">${rang}</span>` : ""}
     <div class="thumb${img ? "" : " vide"}${g.pochette ? " pochette" : ""}">${img ? `<img loading="lazy" src="${esc(img)}" alt="" data-repli="${g.image ? esc(repli) : ""}" onerror="imageKo(this)">` : ""}<div class="ph">${esc(g.title[0] || "?")}</div></div>
     <div class="body">
-      <div class="title">${esc(g.title)}${S.nouveauxIds.has(g.id) ? ' <span class="badge">nouveau</span>' : ""}${estAdulte(g) ? ' <span class="badge gray">18+</span>' : ""}${st && st !== "fini" ? ` <span class="badge st">${STATUTS[st]}</span>` : ""}</div>
+      <div class="title">${esc(g.title)}${S.nouveauxIds.has(g.id) ? ' <span class="badge">nouveau</span>' : ""}${estAdulte(g) ? ' <span class="badge gray">18+</span>' : ""}${st && st !== "fini" ? ` <span class="badge st">${STATUTS[st]}</span>` : ""}${i && i.rejouer ? ` <span class="badge gray">à rejouer · ta note ${fmt(i.note)}/10</span>` : ""}</div>
       <div class="sub">${esc([g.platform + (g.aussiSwitch ? " et Switch" : ""), g.year, dureeTxt(g), note, avis].filter(Boolean).join(" · "))} · <span class="noto">${Scoring.notoriete(g)}</span></div>
       ${(g.editions || []).length ? `<div class="sub">Aussi : ${g.editions.map(e => { const t = esc(e.title) + (e.year ? ` (${e.year})` : "") + (e.steamdb ? `, ${fmt(e.steamdb)} %` : ""); return e.appid ? `<a href="https://store.steampowered.com/app/${e.appid}/" target="_blank" rel="noopener">${t}</a>` : t; }).join(" · ")}</div>` : ""}
       <div class="why">${pourquoi(x)}</div>
@@ -354,7 +356,7 @@ function filtrer(liste, { avecFiltres }) {
     if (!caches && ((i && i.statut === "non") || estExclu(g))) return false;
     if (mondeDe(g) !== S.monde) return false;
     if (!avecFiltres) return true;
-    const so = source(); if (!q && so !== "tout" && (so === "sheet") !== !!g.repere) return false;
+    const so = source(); if (!q && !(i && i.rejouer) && so !== "tout" && (so === "sheet") !== !!g.repere) return false;
     if (S.plat !== "Tous" && !(S.plat === "Switch" ? /^Switch/.test(g.platform) && !g.ailleurs : g.platform === S.plat)) return false;
     if (q && !norm(g.title).includes(nq) && !g.tags.some(t => t.includes(q))) return false;
     const ft = $("#fTaille").value; if (ft && Scoring.notoriete(g) !== ft) return false;
@@ -417,10 +419,15 @@ function renderRobot() {
     + (st.problems && st.problems.length ? ` · <b>${st.problems.map(esc).join(" ; ")}</b>` : "");
 }
 
+const mini = (id, titre) => {   // petite image d'une ligne ; à défaut, la première lettre
+  const g = S.parId.get(id) || {}, appid = g.appid || (/^s\d+$/.test(id) ? id.slice(1) : ""), repli = appid ? `https://cdn.cloudflare.steamstatic.com/steam/apps/${appid}/header.jpg` : "", img = g.image || repli;
+  return `<span class="mini${g.pochette ? " pochette" : ""}"><span>${esc((titre || "?")[0])}</span>${img ? `<img loading="lazy" src="${esc(img)}" alt="" data-repli="${g.image ? esc(repli) : ""}" onerror="imageKo(this)">` : ""}</span>`;
+};
+const prevuDe = id => { const x = S.parRes && S.parRes.get(id); if (x && x.score != null) return x; const e = x && S.estimer[S.monde] && S.estimer[S.monde](x.g); return e ? { ...e, partiel: true } : null; };
 function ligne(id, extra = "") {
-  const i = infoDe(id), g = S.parId.get(id), b = S.finisBase.get(id);
+  const i = infoDe(id), g = S.parId.get(id), b = S.finisBase.get(id), x = prevuDe(id);
   const titre = (g && g.title) || (b && b.title) || (i && i.t);
-  return `<li class="lrow" data-id="${esc(id)}"><span>${esc(titre)}</span><span class="lacts">${extra}</span></li>`;
+  return `<li class="lrow" data-id="${esc(id)}"><span class="jeuL">${mini(id, titre)}<span>${esc(titre)}${i && i.rejouer ? ` <span class="muted">ta note ${fmt(i.note)}</span>` : ""}</span></span><span class="lacts">${x ? `<b class="noteP" title="Note prévue${x.partiel ? ", sans avis du public" : ""}">${x.partiel ? "~" : ""}${fmt(x.prevu, 1)}</b>` : ""}${extra}</span></li>`;
 }
 
 // ---------- Mes goûts ----------
@@ -447,17 +454,20 @@ function renderPile() {
   const de = st => ids.filter(id => { const i = infoDe(id); return i && i.statut === st; });
   const bloc = (titre, liste, extra, ouvert = true) => liste.length ? `<details class="bloc" ${ouvert ? "open" : ""}><summary>${titre} <span class="hint">${liste.length}</span></summary><ul class="plain">${liste.map(id => ligne(id, extra(id))).join("")}</ul></details>` : "";
   const b = (act, l) => `<button class="btn small ghost" data-act="${act}">${l}</button>`;
-  const encours = de("encours"), pause = de("pause"), envie = de("envie"), non = de("non");
-  $("#nbPile").textContent = encours.length + pause.length + envie.length || "";
+  const encours = de("encours"), pause = de("pause");
+  const parScore = l => l.sort((x, y) => (prevuDe(y)?.score ?? -1) - (prevuDe(x)?.score ?? -1));   // demande de Gaylor
+  const envie = parScore(de("envie")), non = parScore(de("non")), rejouer = parScore(ids.filter(id => { const i = infoDe(id); return i && i.rejouer && i.statut === "fini"; }));
+  $("#nbPile").textContent = encours.length + pause.length + envie.length + rejouer.length || "";
   $("#pileBlocs").innerHTML =
     bloc("En cours", encours, () => b("pause", "⏸ Pause") + b("fini", "✓ Fini"))
     + bloc("En pause", pause, id => `<label class="toggle"><input type="checkbox" data-reprendre ${infoDe(id).reprendre ? "checked" : ""}> à reprendre</label>` + b("noter", typeof infoDe(id).note === "number" ? `★ ${fmt(infoDe(id).note)}/10` : "☆ Noter") + b("encours", "▶ Reprendre") + b("fini", "✓ Fini"))
     + bloc("Envie", envie, () => b("encours", "▶ Commencer") + b("envie", "Retirer"))
+    + bloc("À rejouer", rejouer, () => b("encours", "▶ Reprendre") + b("rejouer", "Retirer"))
     + bloc("Pas pour moi", non, () => b("non", "Remettre"), false)
     || `<p class="meta">Ta pile est vide. Dans Explorer ou Aujourd'hui : ♡ envie, ▶ en cours, ✓ fini et noté, ✕ pas pour moi.</p>`;
 
   const q = norm($("#searchFinis").value);
-  const tous = notesActuelles().filter(p => p.statut === "fini" && mondeId(p.id) === S.monde)
+  const tous = notesActuelles().filter(p => (p.statut === "fini" || p.rejouer && p.statut === "envie") && mondeId(p.id) === S.monde)
     .map(p => ({ ...p, est: S.estimer[S.monde] ? S.estimer[S.monde]({ ...(S.parId.get(p.id) || {}), id: p.id, tags: p.tags }) : null }));
   const rn = Scoring.centiles(tous.map(p => p.note)), re = Scoring.centiles(tous.map(p => (p.est ? p.est.score : 0)));
   for (const p of tous) p.ecart = p.est ? rn(p.note) - re(p.est.score) : 0;   // + : mieux noté que ce que le système prévoyait
@@ -466,7 +476,7 @@ function renderPile() {
   $("#finisInfo").textContent = `${finis.length} jeux${S.monde === "adultes" ? " 18+" : ""} · moyenne ${fmt(finis.reduce((s, p) => s + p.note, 0) / (finis.length || 1), 1)}`;
   $("#finisBody").innerHTML = finis.map(p => { const e = p.est, v = e && fmt(e.prevu, 1);
     const pourquoi = e ? `${sur100(e.part)} % goûts ${fmt(e.gouts, 1)}, ${100 - sur100(e.part)} % public ${fmt(e.public, 1)}. ` + [...e.a.plus.slice(0, 2), ...e.a.moins.slice(0, 2)].map(y => `${signe2(y.apport)} ${y.title} (${fmt(y.note)})`).join(", ") : "";
-    return `<tr data-id="${esc(p.id)}"><td>${esc(p.title)}</td><td><button class="btn small ghost" data-act="fini">${fmt(p.note)}</button></td><td class="est" title="${esc(pourquoi)}">${e ? `<b>${e.partiel ? "~" : ""}${v}</b>${Math.abs(p.ecart) >= 0.5 ? ` <span class="${p.ecart > 0 ? "plus" : "moins"}">${p.ecart > 0 ? "sous-estimé" : "surestimé"}</span>` : ""}` : "–"}</td><td class="lacts"><button class="btn small ghost" data-act="supprimer" title="Retirer de mes jeux">✕</button></td></tr>`; }).join("");
+    return `<tr data-id="${esc(p.id)}"><td><span class="jeuL">${mini(p.id, p.title)}<span>${esc(p.title)}</span></span></td><td><button class="btn small ghost" data-act="fini">${fmt(p.note)}</button></td><td class="est" title="${esc(pourquoi)}">${e ? `<b>${e.partiel ? "~" : ""}${v}</b>${Math.abs(p.ecart) >= 0.5 ? ` <span class="${p.ecart > 0 ? "plus" : "moins"}">${p.ecart > 0 ? "sous-estimé" : "surestimé"}</span>` : ""}` : "–"}</td><td><span class="lacts"><button class="btn small ${p.rejouer ? "" : "ghost"}" data-act="rejouer" aria-pressed="${p.rejouer}" title="Continuer ou recommencer : le jeu revient dans Explorer, ta note reste">↻ ${p.rejouer ? "À rejouer" : "Rejouer"}</button><button class="btn small ghost" data-act="supprimer" title="Retirer de mes jeux">✕</button></span></td></tr>`; }).join("");
 }
 
 // ---------- actions ----------
@@ -520,6 +530,10 @@ function action(id, act) {
   }
   if (act === "fini") return demanderNote(id);
   if (act === "noter") return demanderNote(id, true);   // note sans changer le statut
+  if (act === "rejouer") {   // jeu fini à continuer ou recommencer : de retour dans Explorer, sa note reste dans ses goûts
+    const on = !i.rejouer; return changer(id, { statut: "fini", rejouer: on }, on ? `${titreDe(id)} est de retour dans Explorer, ta note ${fmt(i.note)}/10 est gardée` : `${titreDe(id)} : plus à rejouer`);
+  }
+  if (i && i.rejouer && (act === "non" || i.statut === act)) return changer(id, { statut: "fini", rejouer: act !== "non" }, `${titreDe(id)} : ${act === "non" ? "plus à rejouer" : "statut retiré, toujours à rejouer"}`);   // sa note n'est jamais perdue
   if (act === "supprimer") {
     const avant = S.etat.jeux[id] ? { ...S.etat.jeux[id] } : undefined;
     S.etat.jeux[id] = { t: titreDe(id), supprime: true, maj: Date.now() }; sauver(); rendre();
@@ -578,7 +592,7 @@ function demanderNote(id, garderStatut = false, autre = null) {   // autre : not
   choisir(i && typeof i.note === "number" ? Math.round(i.note) : null);
   dlg.returnValue = "";
   dlg.onclose = () => {
-    if (dlg.returnValue === "ok" && choix != null) autre ? autre.ok(choix) : changer(id, garderStatut ? { note: choix } : { statut: "fini", note: choix, reprendre: false }, `${titreDe(id)} noté ${choix}/10${garderStatut ? ", toujours en pause" : ""}`);
+    if (dlg.returnValue === "ok" && choix != null) autre ? autre.ok(choix) : changer(id, garderStatut ? { note: choix } : { statut: "fini", note: choix, reprendre: false, rejouer: false }, `${titreDe(id)} noté ${choix}/10${garderStatut ? ", toujours en pause" : ""}`);
   };
   dlg.showModal();
 }
