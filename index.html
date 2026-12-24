@@ -19,6 +19,7 @@
     <button data-media="accueil"><i>⌂</i>Accueil</button>
     <button data-media="series"><i>▤</i>Séries<span id="nbSuites"></span></button>
     <button data-media="films"><i>◉</i>Films<span id="nbSagas"></span></button>
+    <button data-media="animes"><i>✦</i>Animés<span id="nbAnimes"></span></button>
     <button data-media="jeux"><i>✚</i>Jeux</button>
   </nav>
   <button id="rechBtn" class="cloud" aria-label="Rechercher une série"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg><span> Rechercher une série</span></button>
@@ -29,10 +30,12 @@
   <section id="accueil">
     <div id="accueilSeries"></div>
     <div id="accueilFilms"></div>
+    <div id="accueilAnimes"></div>
     <h2 class="gap">Nouveaux jeux <button class="lien" data-media="jeux">Tout voir</button></h2>
     <div class="rail" id="railJeux"></div>
   </section>
   <section id="series"><div id="seriesCorps"></div></section>
+  <section id="animes"><div id="animesCorps"></div></section>
   <section id="films"><div id="filmsCorps"></div></section>
   <div id="jeux">
   <div class="chips" id="mondes" role="group" aria-label="Type de jeux"><button class="chip on" data-monde="jeux">Jeux</button><button class="chip" data-monde="adultes">18+</button></div>

@@ -50,3 +50,12 @@ test("populaires : période du dernier épisode", () => {
   const ids = j => S.selection(xs, "populaires", "2026-12-22", j).map(y => y.id);
   assert.deepEqual(ids(31), ["a"]); assert.deepEqual(ids(92), ["b", "a"]); assert.deepEqual(ids(0), ["c", "b", "a"]);
 });
+
+test("animés : même module, réglages propres ; un dessin animé n'apparaît plus dans les séries", () => {
+  const A = S.Animes, k = (id, g, o = {}) => ({ id, t: id, a: 2020, g, n: 8, v: 9000, c: 7.8, w: 10, de: "2026-12-20", ...o });
+  const cat = [k("ttA", ["Animation"]), k("ttD", ["Drama"])];
+  assert.deepEqual([S.fusion([], {}, {}, cat).map(x => x.id), A.fusion([], {}, {}, cat).map(x => x.id)], [["ttD"], ["ttA"]]);
+  assert.ok(Math.abs(A.score(9, 2000) - 8) < 1e-9 && Math.abs(S.score(9, 5000) - 8) < 1e-9);
+  const xs = Array.from({ length: 30 }, (_, i) => ({ id: "n" + i, titre: "n" + i, s: "fini", n: 8, k: k("n" + i, ["Animation"], { th: ["ninja"] }) }));
+  assert.equal(A.apprendre(xs, require("../../scoring.js")), null);   // pas de note prévue avant un test réussi
+});
