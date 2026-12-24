@@ -62,13 +62,20 @@ const Gouts = (() => {
     for (const x of l) { if (!pv.has(x.id) || pv.get(x.id).c !== (x.k || {}).c) pv.set(x.id, { c: (x.k || {}).c, p: prevoir(x, G, media) }); x.pv = pv.get(x.id).p; }
     return G;
   }
+  // Pourquoi l'avis du public n'est pas la note affichée par IMDb ou MyAnimeList (question de Gaylor)
+  function publicTxt(k, p) {
+    const mal = !!(k.se && k.mn), brute = mal ? k.mn : k.nr || k.n, votes = mal ? k.mv : k.v, suite = mal ? k.ct && Math.abs(k.ct - k.c) > 0.001 : !!k.nr;
+    if (!brute) return "";
+    return `Avis du public : ${mal ? "MyAnimeList" : "IMDb"} ${dec(brute, 2)}${suite ? " pour ce qu'il te reste à voir" : ""} → ${dec(k.c, 2)} en tenant compte du nombre de votes (${Number(votes || 0).toLocaleString("fr-FR")}) → ${dec(p.public)} sur ton échelle de notes.`;
+  }
   function expliquer(x) {
     const p = x.pv; if (!p) return "";
     const pc = Math.round(p.part * 100), sg = v => (v >= 0 ? "+" : "−") + dec(Math.abs(v), 2), { a } = p, base = G.m.base, g = { tags: etiquettes(x.k) }, quoi = v => ` <span class="muted">(${NOM[G.media.get(G.m.tous[v.i].id)]})</span>`;
     const cites = [...a.plus, ...a.moins].filter(v => Math.abs(v.apport) >= 0.03).sort((v, w) => w.s - v.s), seul = G.Sc.pilier(a), autres = a.jeux - cites.reduce((s, v) => s + v.apport, 0);
     const malus = p.malus < -0.03 ? `<li><b class="moins">${sg(p.malus)}</b> très mauvaises notes du public</li>` : "";
     const li = (v, t) => `<li><b class="${v >= 0 ? "plus" : "moins"}">${sg(v)}</b> ${t}</li>`, tags = i => G.Sc.communs(g, i, G.m).filter(t => t[0] !== "·").slice(0, 4).map(t => `<span class="tag">${esc(t.replace("@", "de "))}</span>`).join(" ");
-    return `<details class="explS"><summary>Pourquoi ${dec(p.prevu)} ?</summary><div class="expl"><p><b>${pc} %</b> tes goûts (<b>${dec(p.gouts)}</b>) + <b>${100 - pc} %</b> avis du public (<b>${dec(p.public)}</b>, d'après IMDb${x.k.mn ? " et MyAnimeList" : ""})</p><div class="partBarre"><i style="width:${pc}%"></i></div>
+    return `<details class="explS"><summary>Pourquoi ${dec(p.prevu)} ?</summary><div class="expl"><p><b>${pc} %</b> tes goûts (<b>${dec(p.gouts)}</b>) + <b>${100 - pc} %</b> avis du public (<b>${dec(p.public)}</b>)</p><div class="partBarre"><i style="width:${pc}%"></i></div>
+      <p class="sub">${publicTxt(x.k, p)}</p>
       <p>${a.proche ? `Le titre noté le plus proche est ${esc(a.proche.title)}${quoi(a.proche)}, qui lui ressemble à ${Math.round(a.connu * 100)} %.` : "Rien de ce que tu as noté ne lui ressemble : seul le public compte."}</p>
       ${seul ? `<p>Cette note repose surtout sur <b>${esc(seul.title)}</b> : à prendre avec prudence.</p>` : ""}
       ${cites.length || malus ? `<p>Tes goûts : ${dec(base)} (ta moyenne), puis</p><ul>${malus}${cites.map(v => li(v.apport, `${esc(v.title)}${quoi(v)} : <b>${fmt(v.note)}/10</b>, ressemble à ${Math.round(v.s * 100)} %${v.garde < 0.9 ? ` <span class="muted">(compte à ${Math.round(v.garde * 100)} % : public ${v.apport > 0 ? "nettement meilleur" : "nettement moins bon"})</span>` : ""} ${tags(v.i)}`)).join("")}${Math.abs(autres) >= 0.03 ? li(autres, "tes autres notes") : ""}</ul>` : ""}</div></details>`;
