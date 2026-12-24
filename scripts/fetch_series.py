@@ -157,7 +157,7 @@ def resumer(d, aujourdhui):
 
 
 def fin_saison(d, aujourdhui):
-    """Fin de la dernière saison commencée : [saison, date du dernier épisode, 0 connue | 1 estimée | 2 inconnue, épisodes sortis, épisodes prévus]"""
+    """Fin de la dernière saison commencée : [saison, date du dernier épisode, 0 connue | 1 estimée | 2 inconnue | 3 au moins, épisodes sortis, épisodes prévus]"""
     e = d.get("_embedded") or {}
     s = max((s for s in e.get("seasons") or [] if s.get("number") and s.get("premiereDate") and s["premiereDate"] <= aujourdhui), key=lambda s: s["number"], default=None)
     dates = sorted(x["airdate"] for x in e.get("episodes") or [] if s and x.get("season") == s["number"] and x.get("airdate"))
@@ -170,7 +170,10 @@ def fin_saison(d, aujourdhui):
         ecarts = sorted((jour(b) - jour(a)).days for a, b in zip(uniques, uniques[1:]))
         pas, par_jour = ecarts[len(ecarts) // 2] if ecarts else 7, max(1, round(len(dates) / len(uniques)))
         fin = (jour(fin) + dt.timedelta(days=pas * -(-manque // par_jour))).isoformat()
-        etat = 1 if fin > aujourdhui else 2
+        etat = 1 if fin > aujourdhui else 2 if (jour(aujourdhui) - jour(dates[-1])).days <= 60 else 0   # arrêtée depuis longtemps : c'est fini
+        fin = fin if etat else dates[-1]
+    elif not total and fin > aujourdhui:   # nombre d'épisodes inconnu : la dernière date connue n'est peut-être pas la fin
+        etat = 3
     elif not total and fin <= aujourdhui and d.get("status") == "Running" and (jour(aujourdhui) - jour(fin)).days <= 21:
         etat = 2
     return [s["number"], fin, etat, sum(x <= aujourdhui for x in dates), max(total, len(dates))]

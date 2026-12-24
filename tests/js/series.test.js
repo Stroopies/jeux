@@ -102,5 +102,6 @@ test("séries : fin de la saison en cours", () => {
   assert.match(f([2, "2027-01-15", 1, 3, 8]).txt, /vers le 15 janvier \(estimation\)/);
   assert.deepEqual([f([4, "2026-12-20", 0, 8, 8]).complet, f([1, "2026-12-20", 2, 3, 3]).complet, f(null, { et: "Ended" }).complet], [true, false, true]);
   assert.match(f([4, "2026-12-20", 0, 8, 8]).txt, /Saison 4 complète depuis le 20 décembre/);
+  assert.match(f([2, "2027-04-01", 3, 12, 13]).txt, /au moins jusqu'au 1er avril/);
   assert.equal(f(null), null);
 });

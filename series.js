@@ -2,7 +2,7 @@
    dig/serie_liste = import du sheet ; dig/serie, serie_catalogue, serie_index = robot (IMDb + TVmaze) ;
    dig/serie_etat = actions, une entrée par série. `vu` = dernière saison entièrement vue.
    Fiche courte k : {id,t titre,a année,g genres,n note,v votes,c score,m mini,sa saisons,ep épisodes,img,l langue,p pays,ch chaîne,d début,et état,r résumé,u lien,w popularité,th thèmes,
-   fs fin de saison = [saison, date du dernier épisode, 0 connue | 1 estimée | 2 inconnue, épisodes sortis, prévus]}
+   fs fin de saison = [saison, date du dernier épisode, 0 connue | 1 estimée | 2 inconnue | 3 au moins, épisodes sortis, prévus]}
    Animés, en plus : fi 1 = film, tf titre français, mn/mv note MyAnimeList des étapes à voir, se = étapes dans l'ordre de sortie
    [id MyAnimeList, titre, 's' saison ou 'f' film, saison, partie, date, note, votes, image, épisodes, 1 = histoire à part]. `vm` = dernière étape vue. */
 // ---------- goûts communs aux séries, animés et films ----------
@@ -211,11 +211,12 @@ const creerSeries = M => {
   const infos = k => [k.a, saisonsTxt(k), (k.g || []).filter(g => g !== "Animation").map(g => GENRES[g] || g).join(", ")].filter(Boolean).join(" · ");
   // Il attend que tous les épisodes soient sortis : fin de la saison en cours. null = rien à dire (inconnu, film)
   function finSaison(x, j = jour()) {
-    const k = x.k || {}, f = (x.dates || {}).fs || k.fs, court = d => new Date(d + "T12:00:00").toLocaleDateString("fr-FR", { day: "numeric", month: "long", ...(Math.abs(new Date(d) - new Date(j)) > 250 * 864e5 ? { year: "numeric" } : {}) });
+    const k = x.k || {}, f = (x.dates || {}).fs || k.fs, court = d => new Date(d + "T12:00:00").toLocaleDateString("fr-FR", { day: "numeric", month: "long", ...(Math.abs(new Date(d) - new Date(j)) > 250 * 864e5 ? { year: "numeric" } : {}) }).replace(/^1 /, "1er ");
     if (k.fi) return null;
     if (!f) return k.et === "Ended" ? { complet: true, txt: "✓ Série terminée, tout est sorti" } : null;
     const nom = k.se ? "Saison en cours" : `Saison ${f[0]}`, ou = f[1] > j && f[3] < f[4] ? ` · ${f[3]} épisode${f[3] > 1 ? "s" : ""} sur ${f[4]}` : "";
     if (f[2] === 2) return { complet: false, txt: `⏳ ${nom} : date de fin inconnue` };
+    if (f[1] > j && f[2] === 3) return { complet: false, txt: `⏳ ${nom} : épisodes au moins jusqu'au ${court(f[1])}` };
     if (f[1] > j) return { complet: false, fin: f[1], txt: `⏳ ${nom} : dernier épisode ${f[2] ? "vers le" : "le"} ${court(f[1])}${f[2] ? " (estimation)" : ""}${ou}` };
     return { complet: true, txt: `✓ ${k.et === "Ended" ? "Série terminée, tout est sorti" : k.se ? "Tout est sorti" : `Saison ${f[0]} complète`} depuis le ${court(f[1])}` };
   }
