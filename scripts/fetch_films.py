@@ -241,7 +241,7 @@ def main():
             comptes[t.get("s")][conf] += 1
             sorties.append({"cle": t.get("cle") or fs.norm(t.get("t")), "confiance": conf, "serie": s, "autres": autres})
         connus = {f["serie"]["id"] for f in sorties if f["serie"] and f["confiance"] != "doute"} | {i for i, e in etat.items() if i in cat and e.get("s")}
-        su = {i: n for i in connus if (n := suite_de(i, suites, cat))}
+        su = {i: x for i in connus if (x := suite_de(i, suites, cat))}
         sel = {s["id"]: s for s in m + n + p + a + [cat[i] for i in connus | set(su.values())]}
         f = {}
         try:
