@@ -4,7 +4,7 @@ const k = (id, o = {}) => ({ id, t: id, a: 2020, g: ["Drama"], n: 8, v: 100000, 
 const J = "2026-12-24";
 
 test("fusion : lien, note du sheet, puis action de l'appli prioritaire", () => {
-  const liste = [{ cle: "a", t: "A", s: "fini", n: 9 }, { cle: "b", t: "B", s: "repere" }, { cle: "z", t: "Zut", s: "repere" }];
+  const liste = [{ cle: "a", t: "A", s: "fini", n: 9 }, { cle: "b", t: "B", s: "repere" }, { cle: "z", t: "Zut", s: "fini" }];
   const robot = { fiches: [{ cle: "a", confiance: "manuel", serie: { id: "tt1", titre: "A", annee: 2020, note: 8, votes: 9 } }, { cle: "b", confiance: "sur", serie: { id: "tt2", titre: "B" } }, { cle: "z", confiance: "doute", serie: { id: "tt3", titre: "Zut", note: 5, votes: 10 } }] };
   const m = new Map(F.fusion(liste, robot, { tt2: { s: "envie", titre: "B" }, tt9: { s: "envie", titre: "Neuf", fiche: k("tt9") } }, [k("tt1"), k("tt4")]).map(x => [x.id, x]));
   assert.ok(m.get("tt1").n === 9 && m.get("tt2").s === "envie" && m.get("c:z").doute.length === 1 && m.get("tt4").s === null && m.get("tt9").k);

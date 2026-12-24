@@ -9,7 +9,7 @@ const Films = (() => {
   const GENRES = { ...O.GENRES, Animation: "Animation", Documentary: "Documentaire", Music: "Musique", Musical: "Comédie musicale", Western: "Western", Sport: "Sport" };
   const D = { liste: [], robot: null, etat: {}, cat: [], catMaj: 0, index: null, m: null, pret: false, xs: [], parId: new Map(),
     ecran: "decouvrir", vue: "populaires", mes: "avoir", limite: PAS, filtres: { genres: [], sortie: "", duree: "" }, vus: false, ouvert: false };
-  const LIB = { envie: "À voir", fini: "Vu", non: "Pas pour moi", repere: "Repéré" };
+  const LIB = { envie: "À voir", fini: "Vu", non: "Pas pour moi" };
   const PERIODES = [[92, "3 mois"], [365, "1 an"], [1826, "5 ans"], [0, "Tous"]];
 
   // ---------- modèle ----------
@@ -20,7 +20,9 @@ const Films = (() => {
     const net = e => Object.fromEntries(Object.entries(e || {}).filter(([, v]) => v !== undefined));
     for (const t of liste) {
       const f = parCle.get(t.cle) || {}, lie = f.serie && f.confiance !== "doute", id = lie ? f.serie.id : "c:" + t.cle, k = lie ? fiches.get(id) || court(f.serie) : null;
-      out.set(id, { id, cle: t.cle, titre: k ? k.t : t.t, k, s: t.s, n: t.n, doute: lie ? null : f.serie ? [f.serie, ...(f.autres || [])].map(court) : [], ...net(etat[id]) });
+      const st = t.s === "envie" || t.s === "repere" ? null : t.s;   // « à voir » et repérages du sheet : une simple liste, pas une envie (Gaylor)
+      if (!lie && !st && !(etat[id] || {}).s) continue;
+      out.set(id, { id, cle: t.cle, titre: k ? k.t : t.t, k, s: st, n: t.n, doute: lie ? null : f.serie ? [f.serie, ...(f.autres || [])].map(court) : [], ...net(etat[id]) });
     }
     for (const k of fiches.values()) if (!out.has(k.id)) out.set(k.id, { id: k.id, titre: k.t, k, s: null, ...net(etat[k.id]) });
     for (const [id, e] of Object.entries(etat)) if (!out.has(id) && e.titre && e.s) out.set(id, { id, k: court(e.fiche) || null, ...e });
@@ -106,14 +108,14 @@ const Films = (() => {
   const ligne = (x, sous, droite, acts = "") => `<li class="ligneS" data-fid="${esc(x.id)}"><button class="ouvrir" data-fact="fiche" aria-label="Fiche de ${esc(x.titre)}">${affiche(x)}</button><div><button class="titreS" data-fact="fiche">${esc(x.titre)}</button><div class="sub">${sous}</div>${acts ? `<div class="actsS">${acts}</div>` : ""}</div><span class="meta">${droite}</span></li>`;
   function suivi() {
     const j = jour(), q = suites(D.xs), de = new Map(q.map(o => [o.x.id, `suite de ${esc(o.de.titre)}`]));
-    const attendus = [...new Set([...q.map(o => o.x), ...D.xs.filter(x => (x.s === "envie" || x.s === "repere") && x.k)])].filter(x => !sorti(x.k, j));
+    const attendus = [...new Set([...q.map(o => o.x), ...D.xs.filter(x => x.s === "envie" && x.k)])].filter(x => !sorti(x.k, j));
     const sec = (titre, hint, l) => l.length ? `<h2>${titre} <span class="hint">${hint}</span></h2><ul class="plain">${l.join("")}</ul>` : "";
     return (sec("Suites à voir", "tu as vu le film d'avant", q.filter(o => sorti(o.x.k, j)).map(o => ligne(o.x, [de.get(o.x.id), infos(o.x.k), o.x.k.n && `IMDb ${dec(o.x.k.n)}`].filter(Boolean).join(" · "), "", boutons(o.x) + bt("non", "Pas pour moi")))) +
       sec("Bientôt", "", attendus.filter(x => x.k.d).sort((a, b) => a.k.d.localeCompare(b.k.d)).map(x => ligne(x, de.get(x.id) || LIB[x.s] || "", dateFr(x.k.d) + (x.k.df ? "" : "<br>hors de France")))) +
       sec("Annoncés", "sans date précise", attendus.filter(x => !x.k.d).map(x => ligne(x, de.get(x.id) || LIB[x.s] || "", x.k.a || "")))) || vide("Aucune suite ni sortie attendue pour l'instant.");
   }
   function mes() {
-    const l = { avoir: D.xs.filter(x => x.s === "envie" || x.s === "repere").sort((a, b) => (b.s === "envie") - (a.s === "envie") || pour(b) - pour(a)),
+    const l = { avoir: D.xs.filter(x => x.s === "envie").sort((a, b) => (b.s === "envie") - (a.s === "envie") || pour(b) - pour(a)),
       vus: D.xs.filter(x => x.s === "fini").sort((a, b) => (b.n ?? -1) - (a.n ?? -1) || pour(b) - pour(a)), ecartes: D.xs.filter(x => x.s === "non") }, doutes = D.xs.filter(x => x.doute && x.s !== "non");
     return seg("vueM", [["avoir", `À voir ${l.avoir.length}`], ["vus", `Vus ${l.vus.length}`], ["ecartes", `Écartés ${l.ecartes.length}`]], D.mes) +
       (doutes.length ? `<details class="bloc"><summary>${doutes.length} titre(s) à vérifier</summary><ul class="plain">${doutes.map(x => `<li data-fid="${esc(x.id)}"><strong>${esc(x.titre)}</strong><span class="lacts">${x.doute.map(c => bt("choix", `${esc(c.t)} (${c.a || "?"}${c.n ? ", " + dec(c.n) : ""})`, false, `data-v="${esc(c.id)}"`)).join("")}${bt("lien", "Coller un lien IMDb")}${bt("non", "Retirer")}</span></li>`).join("")}</ul></details>` : "") +
@@ -139,7 +141,7 @@ const Films = (() => {
     const x = D.parId.get(id); if (!x) return;
     const k = x.k || {}, dlg = $("#ficheDlg"), su = k.su && D.parId.get(k.su), av = D.xs.find(y => y.k && y.k.su === id);
     const lie = (t, y) => y ? `<br>${t} : <button class="lien" data-fact="fiche" data-fid="${esc(y.id)}">${esc(y.titre)}</button>${y.s ? ` (${LIB[y.s].toLowerCase()})` : ""}` : "";
-    const futur = x.k && !sorti(k, jour()), autres = [x.s !== "envie" && x.s !== "fini" ? bt("envie", "+ À voir") : "", x.s === "envie" || x.s === "repere" ? bt("retablir", "Retirer de ma liste") : "", x.s === "fini" ? bt("noter", x.n != null ? `★ ${fmt(x.n)}/10` : "☆ Noter") + bt("retablir", "Pas vu") : futur ? "" : bt("vu", "Déjà vu"), x.s !== "non" ? bt("non", "Pas pour moi") : bt("retablir", "Rétablir"),
+    const futur = x.k && !sorti(k, jour()), autres = [x.s !== "envie" && x.s !== "fini" ? bt("envie", "+ À voir") : "", x.s === "envie" ? bt("retablir", "Retirer de ma liste") : "", x.s === "fini" ? bt("noter", x.n != null ? `★ ${fmt(x.n)}/10` : "☆ Noter") + bt("retablir", "Pas vu") : futur ? "" : bt("vu", "Déjà vu"), x.s !== "non" ? bt("non", "Pas pour moi") : bt("retablir", "Rétablir"),
       k.l && k.l !== "English" && k.l !== "French" && !O.masquee(k) ? bt("masquerDe", `Masquer : ${INDE.includes(k.l) || k.p === "IN" ? "langues indiennes" : (LANGUES[k.l] || k.l).toLowerCase()}`, false, `data-v="${INDE.includes(k.l) || k.p === "IN" ? "inde" : esc(k.l)}"`) : ""].join("");
     $("#ficheCorps").innerHTML = `<div class="ficheS" data-fid="${esc(id)}" data-sid=""><div class="haut">${affiche(x)}<div><div class="tete"><h3>${esc(x.titre)}</h3>${blocScore(x)}</div>
         ${k.tf ? `<div class="sub">${esc(k.tf)}</div>` : ""}<div class="sub">${esc([infos(k), k.l && (LANGUES[k.l] || k.l)].filter(Boolean).join(" · "))}</div>${real(k) ? `<div class="sub">De ${esc(real(k))}</div>` : ""}${k.n ? `<div class="sub">IMDb ${dec(k.n)} · ${ent(k.v)} votes</div>` : ""}${x.s ? `<span class="badge st">${LIB[x.s]}</span>` : ""}</div></div>

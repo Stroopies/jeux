@@ -83,7 +83,7 @@ const creerSeries = M => {
   const CACHE = M.cache, PAS = 24, E = M.e, A = "data-" + M.act, I = "data-" + M.id;
   const D = { liste: [], robot: null, etat: {}, cat: [], catMaj: 0, index: null, m: null, pret: false, enfants: new Set(), xs: [], parId: new Map(),
     ecran: "decouvrir", vue: "populaires", mes: "avoir", limite: PAS, filtres: { genres: [], sortie: "", longueur: "", complet: "" }, vues: false, ouvert: false };
-  const LIB = { envie: "À voir", encours: "En cours", fini: "Vu" + E, non: "Pas pour moi", repere: "Repéré" + E };
+  const LIB = { envie: "À voir", encours: "En cours", fini: "Vu" + E, non: "Pas pour moi" };
   const INDE = ["Hindi", "Tamil", "Telugu", "Malayalam", "Bengali", "Kannada", "Marathi", "Punjabi", "Panjabi", "Gujarati", "Urdu"];
   const GENRES = { Action: "Action", Adventure: "Aventure", Biography: "Biographie", Comedy: "Comédie", Crime: "Policier", Drama: "Drame", Family: "Famille", Fantasy: "Fantastique", History: "Histoire", Horror: "Horreur", Mystery: "Mystère", Romance: "Romance", "Sci-Fi": "Science-fiction", Thriller: "Thriller", War: "Guerre" };
   const LANGUES = { inde: "Langues indiennes", English: "Anglais", French: "Français", Spanish: "Espagnol", German: "Allemand", Italian: "Italien", Portuguese: "Portugais", Turkish: "Turc", Korean: "Coréen", Japanese: "Japonais", Chinese: "Chinois", Russian: "Russe", Polish: "Polonais", Danish: "Danois", Swedish: "Suédois", Norwegian: "Norvégien", Dutch: "Néerlandais", Arabic: "Arabe", Hebrew: "Hébreu", Thai: "Thaï", Ukrainian: "Ukrainien", Greek: "Grec", Persian: "Persan", Finnish: "Finnois", Czech: "Tchèque" };
@@ -96,10 +96,11 @@ const creerSeries = M => {
     const parCle = new Map(((robot || {}).fiches || []).map(f => [f.cle, f])), fiches = new Map((cat || []).map(k => [k.id, k])), out = new Map();
     for (const t of liste) {
       const f = parCle.get(t.cle) || {}, lie = f.serie && f.confiance !== "doute", id = lie ? f.serie.id : "c:" + t.cle, e = etat[id] || {};
-      const saisons = (f.dates || {}).saisons || 0;
+      const saisons = (f.dates || {}).saisons || 0, st = t.s === "envie" || t.s === "repere" ? null : t.s;   // « à voir » et repérages du sheet : une simple liste, pas une envie (Gaylor)
+      if (!lie && !st && !e.s) continue;
       const vu = t.sa ? t.sa - 1 : /1st season/i.test(t.o || "") ? 1 : t.s === "fini" ? saisons || null : null;
       const k = lie ? fiches.get(id) || court(f.serie) : null;
-      out.set(id, { id, cle: t.cle, titre: k ? k.t : t.t, k, dates: f.dates || null, s: t.s, n: t.n2 != null ? t.n2 : t.n, vu, attendue: t.sa, dateTexte: t.d,
+      out.set(id, { id, cle: t.cle, titre: k ? k.t : t.t, k, dates: f.dates || null, s: st, n: t.n2 != null ? t.n2 : t.n, vu, attendue: t.sa, dateTexte: t.d,
         doute: lie ? null : f.serie ? [f.serie, ...(f.autres || [])].map(court) : [], ...net(e) });
     }
     for (const k of fiches.values()) if (!out.has(k.id)) out.set(k.id, { id: k.id, titre: k.t, k, dates: ((robot || {}).dates || {})[k.id] || null, s: null, ...net(etat[k.id] || {}) });
@@ -233,7 +234,7 @@ const creerSeries = M => {
     if (aRattraper(x)) { const q = suite(x); return (q.etape ? bt("etape", q.etape[2] === "f" ? "Film vu" : `${nomEtape(q.etape)} vue`, true, `data-v="${q.etape[0]}"`) : bt("saison", `Saison ${q.saison} vue`, true)) + bt("commence", "En cours"); }
     if (x.s === "fini") return bt("noter", x.n != null ? `★ ${fmt(x.n)}/10` : "☆ Noter");
     if (x.s === "non") return bt("retablir", "Rétablir");
-    const avoir = x.s === "envie" || x.s === "repere";
+    const avoir = x.s === "envie";
     return (D.ecran === "mes" && avoir ? bt("commence", "Je commence") : bt("envie", x.s === "envie" ? "✓ À voir" : "+ À voir", x.s === "envie")) + bt("vue", `Déjà vu${E}`);
   }
   const carte = (x, rang) => { const k = x.k || {}; return `<li class="card cs" ${I}="${esc(x.id)}">
@@ -288,7 +289,7 @@ const creerSeries = M => {
       sec("Annoncées", "sans date précise", sans.map(({ x, q }) => ligne(x, q.etape ? `${nomEtape(q.etape)} : ${esc(q.etape[1])}` : `saison ${q.saison}`, q.texte && q.texte !== "?" ? esc(q.texte) : "")))) || vide("Aucune suite en vue pour l'instant.");
   }
   function mes() {
-    const n0 = pour, envie = x => x.s === "envie" || aRattraper(x), l = { avoir: D.xs.filter(x => envie(x) || x.s === "repere").sort((a, b) => envie(b) - envie(a) || n0(b) - n0(a)),
+    const n0 = pour, envie = x => x.s === "envie" || aRattraper(x), l = { avoir: D.xs.filter(x => envie(x)).sort((a, b) => envie(b) - envie(a) || n0(b) - n0(a)),
       vues: D.xs.filter(x => x.s === "fini").sort((a, b) => (b.n ?? -1) - (a.n ?? -1) || n0(b) - n0(a)), ecartees: D.xs.filter(x => x.s === "non") };
     const doutes = D.xs.filter(x => x.doute && x.s !== "non");
     return seg("vueM", [["avoir", `À voir ${l.avoir.length}`], ["vues", `Vu${E}s ${l.vues.length}`], ["ecartees", `Écarté${E}s ${l.ecartees.length}`]], D.mes) +
@@ -344,7 +345,7 @@ const creerSeries = M => {
     const x = D.parId.get(id); if (!x) return;
     const k = x.k || {}, d = x.dates || {}, q = suite(x), n = Math.max(d.saisons || 0, k.sa || 0, x.vu || 0), dlg = $("#ficheDlg"), avant = D.ecran;
     const dl = k.se ? [] : [d.suite && `Saison ${d.suite.saison} : ${d.suite.date ? dateFr(d.suite.date) : "annoncée, sans date"}`, d.episode && d.episode.date && `Prochain épisode : ${dateFr(d.episode.date)} (saison ${d.episode.saison}, épisode ${d.episode.numero})`, { Ended: "Terminée", Running: "Toujours en production", "To Be Determined": "Suite incertaine" }[k.et || d.etat]].filter(Boolean);
-    const autres = [x.s !== "envie" && x.s !== "fini" ? bt("envie", "+ À voir") : "", x.s === "envie" || x.s === "repere" ? bt("retablir", "Retirer de ma liste") : "", x.s !== "encours" ? bt("commence", x.s === "fini" ? `Je ${M.le} reprends` : `Je l'ai commencé${E}`) : "", x.s !== "fini" ? bt("vue", `Déjà vu${E}`) : bt("noter", x.n != null ? `★ ${fmt(x.n)}/10` : "☆ Noter"), x.s !== "non" ? bt("non", "Pas pour moi") : bt("retablir", "Rétablir"),
+    const autres = [x.s !== "envie" && x.s !== "fini" ? bt("envie", "+ À voir") : "", x.s === "envie" ? bt("retablir", "Retirer de ma liste") : "", x.s !== "encours" ? bt("commence", x.s === "fini" ? `Je ${M.le} reprends` : `Je l'ai commencé${E}`) : "", x.s !== "fini" ? bt("vue", `Déjà vu${E}`) : bt("noter", x.n != null ? `★ ${fmt(x.n)}/10` : "☆ Noter"), x.s !== "non" ? bt("non", "Pas pour moi") : bt("retablir", "Rétablir"),
       M.origine && k.id && k.l !== "Japanese" && !k.se ? bt("enfant", estEnfant(k) ? "Pas pour enfants" : "Pour enfants") : "",
       k.l && k.l !== "English" && !masquee(k) ? bt("masquerDe", `Masquer : ${estIndienne(k) ? "langues indiennes" : (LANGUES[k.l] || k.l).toLowerCase()}`, false, `data-v="${estIndienne(k) ? "inde" : esc(k.l)}"`) : ""].join("");
     $("#ficheCorps").innerHTML = `<div class="ficheS" ${I}="${esc(id)}"><div class="haut">${affiche(x)}<div><div class="tete"><h3>${esc(x.titre)}</h3>${blocScore(x)}</div>

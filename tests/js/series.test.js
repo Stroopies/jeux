@@ -10,9 +10,14 @@ const liste = [{ cle: "a", t: "A", s: "fini", n: 9, sa: 3 }, { cle: "b", t: "B",
 
 test("fusion : import, robot et actions", () => {
   const xs = S.fusion(liste, robot, { t9: { s: "envie", titre: "Neuve" } }, cat), p = id => xs.find(x => x.id === id);
-  assert.equal(xs.length, 5);
+  assert.equal(xs.length, 4);   // « repéré » du sheet, non relié : oublié
   assert.equal(p("t1").vu, 2);
-  assert.equal(p("c:b").doute.length, 2);
+  assert.equal(p("c:b"), undefined);
+  assert.equal(S.fusion([{ cle: "b", t: "B", s: "fini" }], robot, {}, [])[0].doute.length, 2);
+  for (const s of ["envie", "repere"]) {   // le sheet ne met rien « à voir », seul un clic dans l'appli le fait
+    const f = etat => S.fusion([{ cle: "a", t: "A", s }], robot, etat, cat).find(x => x.id === "t1").s;
+    assert.deepEqual([f({}), f({ t1: { s: "envie", titre: "A" } })], [null, "envie"]);
+  }
   assert.equal(p("t4").vu, 2);
   assert.equal(p("t9").s, "envie");
 });
