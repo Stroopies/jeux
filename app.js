@@ -18,7 +18,7 @@ const idDe = (title, appid) => appid ? "s" + appid : "t:" + norm(title);
 
 const S = {
   jeux: [], parId: new Map(), finisBase: new Map(), alias: new Map(), upcoming: [], status: null, taxo: { genres: {}, adulte: { tags: [], rang_max: 8 } },
-  plat: "Tous", limite: PAS, nouveauxIds: new Set(), monde: "jeux", limiteTags: 30, limiteRecents: 40, estimer: {}, communs: {}, nbNotes: {}, desc: new Map(), res: [], etat: null,
+  plat: "Tous", limite: PAS, nouveauxIds: new Set(), monde: "jeux", limiteTags: 30, familles: new Map(), tagOuvert: "", famOuverte: "", limiteRecents: 40, estimer: {}, communs: {}, nbNotes: {}, desc: new Map(), res: [], etat: null,
 };
 
 // ---------- état local (statuts, notes, réglages) ----------
@@ -113,6 +113,7 @@ async function init() {
     charger("data/adultes_games.json", { games: [] }),
   ]);
   if (taxo) S.taxo = taxo;
+  for (const f of S.taxo.familles || []) for (const t of f.tags) S.familles.set(t, f.cle);
   S.status = status; S.upcoming = up.upcoming || [];
   const sur = l => l && l.appid && (l.confidence === "sur" || l.confidence === "manuel");
 
@@ -431,22 +432,56 @@ function ligne(id, extra = "") {
 }
 
 // ---------- Mes goûts ----------
+const signe1 = v => (v >= 0.05 ? "+" : v <= -0.05 ? "−" : "") + fmt(Math.abs(v), 1);
+const teinte = (v, max) => `color-mix(in oklab, var(${v < 0 ? "--acc" : "--gem"}) ${Math.round(100 * Math.min(1, Math.abs(v) / (0.75 * max)))}%, #7d736b)`;   // gris au milieu : ni aimé ni évité
+const familleDe = t => S.familles.get(t) || "divers";
+// Jeux et réponses au test derrière un tag
+function detailTag(x) {
+  const jeux = [...x.jeux].sort((a, b) => b.note - a.note);
+  return `<p>${jeux.map(j => `<span class="puce">${esc(j.title)} <b>${fmt(j.note)}</b></span>`).join("") || "Aucun jeu noté avec ce tag."}</p>
+      ${x.envies.length ? `<p class="sub">Test : ${x.envies.length} réponse${x.envies.length > 1 ? "s" : ""}, envie moyenne ${fmt(x.envies.reduce((s, e) => s + e.note, 0) / x.envies.length, 1)}/10</p>` : ""}
+      <button class="btn small ghost" data-voirtag="${esc(x.tag)}">Voir les jeux avec ce tag</button>`;
+}
+const nbTag = x => x.jeux.length ? `${x.jeux.length} jeu${x.jeux.length > 1 ? "x" : ""}, moy. ${fmt(x.moyenne, 1)}${x.envies.length ? ` · test ${x.envies.length}` : ""}` : `test ${x.envies.length}`;
+const ligneTag = (x, max) => `<li><details><summary><span class="gTag">${esc(x.tag)}</span><span class="gBarre"><i class="${x.gout < 0 ? "moins" : "plus"}" style="width:${Math.round(50 * Math.abs(x.gout) / max)}%"></i></span><b class="gVal ${x.gout < 0 ? "moins" : "plus"}">${signe1(x.gout)}</b><span class="gNb">${nbTag(x)}</span></summary>${detailTag(x)}</details></li>`;
+// Une bulle par tag : position = goût, taille = nombre de jeux ; écartées à la verticale pour ne pas se recouvrir
+function essaim(l, max) {
+  const L = 480, m = 18, X = v => L / 2 + (L / 2 - m) * v / max, poses = [];
+  for (const x of [...l].sort((a, b) => b.jeux.length + b.envies.length / 2 - a.jeux.length - a.envies.length / 2)) {
+    const r = Math.min(15, 3.5 + 1.35 * Math.sqrt(x.jeux.length + x.envies.length / 2)), cx = X(x.gout);
+    let y = 0;
+    for (let k = 0; k < 800; k++) { y = (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 1.5; if (poses.every(p => (p.cx - cx) ** 2 + (p.y - y) ** 2 >= (p.r + r + 1.5) ** 2)) break; }
+    poses.push({ x, cx, y, r });
+  }
+  const h = Math.max(26, ...poses.map(p => Math.abs(p.y) + p.r + 3));
+  return `<svg class="essaim" viewBox="0 ${-h} ${L} ${2 * h}" role="img" aria-label="Tes goûts, du moins aimé à gauche au préféré à droite"><line x1="${L / 2}" x2="${L / 2}" y1="${-h}" y2="${h}"/>${poses.map(p => `<circle cx="${p.cx.toFixed(1)}" cy="${p.y}" r="${p.r.toFixed(1)}" style="fill:${teinte(p.x.gout, max)}" class="${S.tagOuvert === p.x.tag ? "on" : ""}" data-gtag="${esc(p.x.tag)}" data-lu="${esc(`${p.x.tag} : ${signe1(p.x.gout)} · ${nbTag(p.x)}`)}"/>`).join("")}</svg>`;
+}
 function renderGouts() {
   if (!$("#gouts").classList.contains("on")) return;   // calculé seulement quand l'onglet est ouvert
   const notes = notesActuelles().filter(n => mondeId(n.id) === S.monde), envies = enviesActuelles().filter(e => mondeId(e.id) === S.monde);
-  const q = $("#searchTags").value.trim().toLowerCase(), tri = $("#triTags").value, min = q ? 1 : 3;
+  const q = $("#searchTags").value.trim().toLowerCase(), tri = $("#triTags").value, min = q ? 1 : 3, familles = tri === "familles" && !q;
   const l = Scoring.goutsParTag(notes, envies).filter(x => x.jeux.length + x.envies.length >= min && (!q || x.tag.includes(q)))
     .sort(tri === "moins" ? (x, y) => x.gout - y.gout : tri === "nombre" ? (x, y) => y.jeux.length - x.jeux.length || y.gout - x.gout : (x, y) => y.gout - x.gout);
-  const max = Math.max(0.5, ...l.map(x => Math.abs(x.gout))), signe = v => (v >= 0.05 ? "+" : v <= -0.05 ? "−" : "") + fmt(Math.abs(v), 1);
+  const max = Math.max(0.5, ...l.map(x => Math.abs(x.gout)));
   $("#goutsInfo").textContent = notes.length + envies.length ? `${l.length} tags · d'après ${notes.length} jeux${S.monde === "adultes" ? " 18+" : ""} notés${envies.length ? ` et ${envies.length} réponse${envies.length > 1 ? "s" : ""} au test` : ""}` : "";
-  $("#goutsList").innerHTML = l.slice(0, S.limiteTags).map(x => {
-    const jeux = [...x.jeux].sort((a, b) => b.note - a.note), pc = Math.round(50 * Math.abs(x.gout) / max);
-    return `<li><details><summary><span class="gTag">${esc(x.tag)}</span><span class="gBarre"><i class="${x.gout < 0 ? "moins" : "plus"}" style="width:${pc}%"></i></span><b class="gVal ${x.gout < 0 ? "moins" : "plus"}">${signe(x.gout)}</b><span class="gNb">${x.jeux.length ? `${x.jeux.length} jeu${x.jeux.length > 1 ? "x" : ""}, moy. ${fmt(x.moyenne, 1)}${x.envies.length ? ` · test ${x.envies.length}` : ""}` : `test ${x.envies.length}`}</span></summary>
-      <p>${jeux.map(j => `<span class="puce">${esc(j.title)} <b>${fmt(j.note)}</b></span>`).join("") || "Aucun jeu noté avec ce tag."}</p>
-      ${x.envies.length ? `<p class="sub">Test : ${x.envies.length} réponse${x.envies.length > 1 ? "s" : ""}, envie moyenne ${fmt(x.envies.reduce((s, e) => s + e.note, 0) / x.envies.length, 1)}/10</p>` : ""}
-      <button class="btn small ghost" data-voirtag="${esc(x.tag)}">Voir les jeux avec ce tag</button></details></li>`;
-  }).join("") || `<li class="empty">${notes.length + envies.length ? "Aucun tag ne correspond." : "Note d'abord quelques jeux (✓)."}</li>`;
-  $("#moreTags").hidden = l.length <= S.limiteTags;
+  $("#goutsFam").innerHTML = familles && l.length ? parFamille(l, max) : "";
+  const vide = `<li class="empty">${notes.length + envies.length ? "Aucun tag ne correspond." : "Note d'abord quelques jeux (✓)."}</li>`;
+  $("#goutsList").innerHTML = familles && l.length ? "" : l.slice(0, S.limiteTags).map(x => ligneTag(x, max)).join("") || vide;
+  $("#moreTags").hidden = familles || l.length <= S.limiteTags;
+}
+function parFamille(l, max) {
+  const fam = (S.taxo.familles || []).map(f => ({ ...f, l: l.filter(x => familleDe(x.tag) === f.cle) })).filter(f => f.l.length);
+  // Portrait : le tag préféré et le moins aimé de chaque famille qui décrit le jeu lui-même
+  const parle = fam.filter(f => !["divers", "adulte", "social"].includes(f.cle)), pic = s => parle.map(f => { const s5 = f.l.filter(x => x.jeux.length + x.envies.length / 2 >= 5); return { f, x: s > 0 ? s5[0] : s5[s5.length - 1] }; }).filter(o => o.x && o.x.gout * s >= 0.1);   // 5 jeux au moins
+  const bande = (titre, li) => li.length ? `<div class="portrait"><h3>${titre}</h3><div class="tuiles">${li.map(({ f, x }) => `<button class="tuile" data-gtag="${esc(x.tag)}" style="--t:${teinte(x.gout, max)}"><small>${f.icone} ${esc(f.nom)}</small><b>${esc(x.tag)}</b><span>${signe1(x.gout)}</span></button>`).join("")}</div></div>` : "";
+  const puce = x => `<button class="gPuce${S.tagOuvert === x.tag ? " on" : ""}" data-gtag="${esc(x.tag)}"><i style="background:${teinte(x.gout, max)}"></i>${esc(x.tag)} <b>${signe1(x.gout)}</b></button>`;
+  return bande("Ton jeu idéal", pic(1)) + bande("Ce qui te plaît le moins", pic(-1)) + `<div class="familles">${fam.map(f => {
+    const plus = f.l.filter(x => x.gout >= 0.05).slice(0, 5), moins = f.l.filter(x => x.gout <= -0.05).slice(-3).reverse(), ouvert = f.l.find(x => x.tag === S.tagOuvert), tout = S.famOuverte === f.cle;
+    return `<section class="famille" data-fam="${f.cle}"><h3>${f.icone} ${esc(f.nom)} <span class="hint">${f.l.length} tags</span></h3>${essaim(f.l, max)}
+      <div class="axeG"><span>moins aimé</span><span class="lu"></span><span>préféré</span></div>
+      ${plus.length ? `<div class="gPuces">${plus.map(puce).join("")}</div>` : ""}${moins.length ? `<div class="gPuces">${moins.map(puce).join("")}</div>` : ""}
+      ${ouvert ? `<div class="gDetail"><h4>${esc(ouvert.tag)} <span class="hint">${signe1(ouvert.gout)} · ${nbTag(ouvert)}</span></h4>${detailTag(ouvert)}</div>` : ""}
+      <button class="lien" data-famtout="${f.cle}">${tout ? "Réduire" : `Voir les ${f.l.length} tags`}</button>${tout ? `<ul class="gouts">${f.l.map(x => ligneTag(x, max)).join("")}</ul>` : ""}</section>`; }).join("")}</div>`;
 }
 
 function renderPile() {
@@ -622,6 +657,14 @@ function choisirMedia(m) {
 document.addEventListener("click", e => { const b = e.target.closest("[data-media]"); if (b && b !== document.body) choisirMedia(b.dataset.media); });
 $("#searchTags").addEventListener("input", () => { S.limiteTags = 30; renderGouts(); });
 $("#triTags").addEventListener("change", () => { S.limiteTags = 30; renderGouts(); });
+$("#goutsFam").addEventListener("click", e => {
+  const t = e.target.closest("[data-gtag]"), f = e.target.closest("[data-famtout]"); if (!t && !f) return;
+  if (f) S.famOuverte = S.famOuverte === f.dataset.famtout ? "" : f.dataset.famtout;
+  else S.tagOuvert = S.tagOuvert === t.dataset.gtag ? "" : t.dataset.gtag;
+  renderGouts();
+  if (t && t.closest(".portrait") && S.tagOuvert) $(`#goutsFam [data-fam="${familleDe(S.tagOuvert)}"]`).scrollIntoView({ block: "center", behavior: "smooth" });
+});
+$("#goutsFam").addEventListener("pointerover", e => { const c = e.target.closest("circle"), s = e.target.closest(".famille"); if (s) s.querySelector(".lu").textContent = c ? c.dataset.lu : ""; });
 $("#moreTags").addEventListener("click", () => { S.limiteTags += 60; renderGouts(); });
 $("#goutsList").addEventListener("click", e => {
   const b = e.target.closest("[data-voirtag]"); if (!b) return;

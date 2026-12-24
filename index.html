@@ -80,10 +80,11 @@
   <section id="gouts" class="tab">
     <div class="toolbar">
       <input id="searchTags" type="search" placeholder="Chercher un tag…">
-      <label class="triT">Trier par <select id="triTags"><option value="plus">Préférés</option><option value="moins">Moins aimés</option><option value="nombre">Les plus joués</option></select></label>
+      <label class="triT">Affichage <select id="triTags"><option value="familles">Par famille</option><option value="plus">Préférés</option><option value="moins">Moins aimés</option><option value="nombre">Les plus joués</option></select></label>
     </div>
     <p class="meta" id="goutsInfo"></p>
-    <p class="meta">+1 = tu notes ces jeux environ un point au-dessus de ta moyenne. Un tag vu sur peu de jeux reste près de 0. Touche un tag pour voir les jeux qui comptent.</p>
+    <p class="meta">+1 = tu notes ces jeux environ un point au-dessus de ta moyenne. Un tag vu sur peu de jeux reste près de 0. Touche un tag pour voir les jeux qui comptent. Bulles : plus c'est gros, plus tu as noté de jeux avec ce tag.</p>
+    <div id="goutsFam"></div>
     <ul class="gouts" id="goutsList"></ul>
     <button class="btn ghost more" id="moreTags">Afficher plus</button>
   </section>

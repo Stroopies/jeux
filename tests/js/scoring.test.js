@@ -172,3 +172,11 @@ test("sélection variée : 20 places, puis le reste strictement par note", () =>
   assert.ok(v.slice(20).every((x, i, r) => !i || r[i - 1].score >= x.score));
   assert.equal(S.ordonner(l.slice(0, 30), x => x.genre).variee, 3);   // un seul genre : pas de vraie sélection
 });
+
+test("familles de tags : chaque tag du catalogue est rangé une seule fois", () => {
+  const lire = f => JSON.parse(require("node:fs").readFileSync(require("node:path").join(__dirname, "../../data", f)));
+  const tous = lire("taxo.json").familles.flatMap(f => f.tags), rangees = new Set(tous);
+  assert.equal(rangees.size, tous.length);
+  const oublies = Object.values(lire("catalogue_games.json").tags).filter(t => !rangees.has(t));
+  assert.ok(oublies.length < 15, oublies.join(", "));   // un nouveau tag Steam va dans « Divers » en attendant
+});
