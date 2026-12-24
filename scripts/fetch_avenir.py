@@ -94,7 +94,7 @@ def lister_wiki(aujourdhui):
     ids |= {q for pg in fw.wiki(titres, 50, prop="pageprops", ppprop="wikibase_item").values() if (q := (pg.get("pageprops") or {}).get("wikibase_item"))}
     lignes, l = [], sorted(ids)
     for k in range(0, len(l), 100):
-        lignes += fw.sparql("SELECT ?t ?steam ?d ?pr ?pl WHERE { VALUES ?s { " + " ".join("wd:" + q for q in l[k:k + 100]) + """ } ?a schema:about ?s ; schema:isPartOf <https://en.wikipedia.org/> ; schema:name ?t .
+        lignes += fw.sparql("SELECT ?t ?steam ?d ?pr ?pl WHERE { VALUES ?s { " + " ".join("wd:" + q for q in l[k:k + 100]) + """ } FILTER EXISTS { ?s wdt:P31/wdt:P279* wd:Q7889 } ?a schema:about ?s ; schema:isPartOf <https://en.wikipedia.org/> ; schema:name ?t .
             OPTIONAL { ?s wdt:P1733 ?steam } OPTIONAL { ?s p:P577 [ psv:P577 [ wikibase:timeValue ?d ; wikibase:timePrecision ?pr ] ] }
             OPTIONAL { ?s wdt:P400 ?po . ?po rdfs:label ?pl FILTER(LANG(?pl) IN ("en", "mul")) } }""")
     out, dates = {}, {}
@@ -112,7 +112,9 @@ def lister_wiki(aujourdhui):
         fut = sorted(((f, p, -pr) for d, pr in s for f, p in [fin_periode(d, pr)] if f and f >= aujourdhui), key=lambda x: (x[2], x[0]))   # la plus précise, puis la première
         if fut:
             out[t]["date"], out[t]["p"] = fut[0][:2]
-    return out
+        elif all(pr >= 9 and fin_periode(d, pr)[0] < aujourdhui for d, pr in s):
+            out[t]["sorti"] = True
+    return {t: o for t, o in out.items() if not re.match(r"List of |.*\((series|franchise|video game series)\)$", t)}
 
 
 def rang_estime(vues, reperes):
