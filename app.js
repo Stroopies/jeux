@@ -35,7 +35,7 @@ function majNuage(nu) {
   b.classList.toggle("on", nu.etat === "ok");
   b.classList.toggle("bad", nu.etat === "erreur");
   if (nu.err && nu.etat !== "ok") toast("Synchro : " + nu.err);
-  if (nu.user) import("./nuage.js").then(m => m.NU.user && Series.ouvrir(m)); else if (nu.etat === "hors" && !nu.err) Series.fermer();
+  if (nu.user) import("./nuage.js").then(m => m.NU.user && (Series.ouvrir(m), Films.ouvrir(m))); else if (nu.etat === "hors" && !nu.err) { Series.fermer(); Films.fermer(); }
 }
 async function chargerNuage() {
   if (S.nuage) return S.nuage;
@@ -585,6 +585,7 @@ function choisirMedia(m) {
   document.body.dataset.media = m;
   $$("#medias button").forEach(b => b.classList.toggle("on", b.dataset.media === m));
   try { sessionStorage.setItem("pioche.media", m); } catch {}
+  $("#rechBtn span").textContent = m === "films" ? " Rechercher un film" : " Rechercher une série";
   chargerDescriptions();
   scrollTo(0, 0);
 }
@@ -728,5 +729,6 @@ $("#importBtn").addEventListener("click", () => $("#importFichier").click());
 $("#importFichier").addEventListener("change", async e => { const f = e.target.files[0]; e.target.value = ""; if (f) importer(await f.text()); });
 
 let media0 = "accueil"; try { media0 = sessionStorage.getItem("pioche.media") || media0; } catch {}
-choisirMedia(media0); Series.init();
+choisirMedia(media0); Series.init(); Films.init();
+$("#rechBtn").addEventListener("click", () => (document.body.dataset.media === "films" ? Films : Series).ouvrirRecherche());
 init();

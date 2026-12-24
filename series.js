@@ -218,7 +218,7 @@ const Series = (() => {
   }
   async function ouvrirRecherche() {
     if (!D.pret) return $("#cloudBtn").click();
-    $("#rechDlg").showModal(); $("#rechTxt").focus();
+    $("#rechDlg").dataset.m = "series"; $("#rechTxt").placeholder = "Titre ou lien IMDb…"; $("#rechRes").innerHTML = ""; $("#rechDlg").showModal(); $("#rechTxt").focus();
     if (!D.index) try { D.index = (await D.m.lirePaquet("serie_index")).donnees; chercher($("#rechTxt").value); } catch { toast("Index de recherche indisponible pour l'instant"); }
   }
 
@@ -247,7 +247,7 @@ const Series = (() => {
     if (c) { const f = D.robot.fiches.find(f => f.cle === x.cle); if (f) { f.serie = c; f.confiance = "manuel"; } }
     rendre(); cacher(); toast(c ? `${x.titre} relié à ${c.t} (${c.a})` : "Lien enregistré : la fiche sera complétée au prochain passage du robot");
   }
-  function langues(l) { S.etat.reglages.langues = l; S.etat.reglages.maj = Date.now(); sauver(); rendre(); }
+  function langues(l) { S.etat.reglages.langues = l; S.etat.reglages.maj = Date.now(); sauver(); rendre(); if (typeof Films !== "undefined") Films.rendre(); }
   function noter(x, chgt) {
     const autres = D.xs.filter(y => y.id !== x.id && y.s === "fini" && y.n != null).map(y => ({ id: y.id, title: y.titre, note: y.n })).sort((p, q) => q.note - p.note);
     demanderNote(x.id, false, { titre: x.titre, note: x.n, notes: autres, ok: n => maj(x, { ...chgt, s: "fini", n }, `${x.titre} : ${n}/10`) });
@@ -311,10 +311,9 @@ const Series = (() => {
       if (e.target.id === "masquerL" && e.target.value) langues([...masquees(), e.target.value]);
       if (e.target.dataset.schg === "vu") { const x = D.parId.get(e.target.closest("[data-sid]").dataset.sid); maj(x, { s: x.s, vu: +e.target.value }, `${x.titre} : dernière saison vue ${e.target.value}`); }
     });
-    $("#rechBtn").addEventListener("click", ouvrirRecherche);
-    $("#rechTxt").addEventListener("input", e => chercher(e.target.value));
+    $("#rechTxt").addEventListener("input", e => { if ($("#rechDlg").dataset.m !== "films") chercher(e.target.value); });
     rendre();
   }
-  return { init, ouvrir, fermer, fusion, suite, selection, passe, score, apprendre, prevoir, etiquettes, D, rendre };
+  return { init, ouvrir, fermer, fusion, suite, selection, passe, score, apprendre, prevoir, etiquettes, D, rendre, ouvrirRecherche, outils: { LOUPE, dec, ent, dateFr, jour, plat, GENRES, LANGUES, INDE, masquees, masquee, langues } };
 })();
 if (typeof module !== "undefined") module.exports = Series;

@@ -102,8 +102,8 @@ header{position:relative}
 #etatNotes.ok{color:var(--gem)}
 
 /* Dig : médias, rails et séries */
-#accueil,#series,#jeux{display:none}
-[data-media=accueil] #accueil,[data-media=series] #series,[data-media=jeux] #jeux{display:block}
+#accueil,#series,#films,#jeux{display:none}
+[data-media=accueil] #accueil,[data-media=series] #series,[data-media=films] #films,[data-media=jeux] #jeux{display:block}
 #tabs{margin-bottom:.8rem}#nbSuites:empty{display:none}
 .rail{display:flex;gap:.7rem;overflow-x:auto;padding-bottom:.6rem;scroll-snap-type:x proximity}
 .rail .empty{width:100%;margin:0}
