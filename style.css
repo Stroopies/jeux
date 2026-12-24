@@ -186,3 +186,8 @@ header{position:relative}
 .gDetail{border-top:1px solid var(--line);margin:.6rem 0;padding-top:.6rem}.gDetail h4{margin:0 0 .4rem}.gDetail p{margin:.2rem 0 .6rem}.famille .gouts summary{grid-template-columns:minmax(0,1fr) 30% 2.6rem;gap:.5rem}.famille .gNb{grid-column:1/-1;text-align:left;margin-top:-.35rem}
 .more[hidden]{display:none}.famille>.lien{padding-left:0}.gDetail .puce{display:inline-block;margin:0 .15rem .25rem 0}
 .finS{color:var(--txt)}.finS.ok{color:var(--gem)}
+#avVues{margin:.4rem 0 .8rem}.avG{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr));gap:.8rem}
+.av{display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:.8rem;overflow:hidden}.av.on{border-color:var(--acc)}.av .thumb{border-radius:0;display:block;color:inherit;text-decoration:none}.av .ph{position:absolute;inset:0;display:grid;place-items:center;color:var(--mut);font-size:1.6rem;font-weight:700}.av .thumb.pochette img{background:var(--panel2)}
+.avT{padding:.6rem .7rem .3rem;flex:1}.avT b{overflow-wrap:anywhere}.dateA{color:var(--gem);font-weight:600;font-size:.9rem}.av .btn{margin:.3rem .7rem .7rem;align-self:flex-start}
+@media (max-width:520px){.avG{grid-template-columns:1fr 1fr;gap:.6rem}.av .desc{display:none}.avT{padding:.5rem .55rem .2rem}.av .btn{margin:.3rem .55rem .6rem}}
+#tabs button{flex:none}@media (max-width:700px){#tabs button{padding:.45rem .6rem;font-size:.9rem}}#avVues{max-width:480px}

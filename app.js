@@ -3,7 +3,7 @@ const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const LS = "pioche.v1", LS_ANCIEN = "jeux.played.v1";
 const PAS = 60;
-const STATUTS = { envie: "Envie", encours: "En cours", pause: "En pause", fini: "Fini", non: "Pas pour moi" };
+const STATUTS = { attendu: "J'attends", envie: "Envie", encours: "En cours", pause: "En pause", fini: "Fini", non: "Pas pour moi" };
 
 const normes = new Map();   // des centaines de milliers d'appels au démarrage, toujours sur les mêmes titres
 const norm = t => {
@@ -17,7 +17,7 @@ const fmtInt = n => n == null ? "–" : Number(n).toLocaleString("fr-FR");
 const idDe = (title, appid) => appid ? "s" + appid : "t:" + norm(title);
 
 const S = {
-  jeux: [], parId: new Map(), finisBase: new Map(), alias: new Map(), upcoming: [], status: null, taxo: { genres: {}, adulte: { tags: [], rang_max: 8 } },
+  jeux: [], parId: new Map(), finisBase: new Map(), alias: new Map(), avenir: new Map(), av: { vue: "attendus", plat: "", tout: false, limite: 48, q: "" }, status: null, taxo: { genres: {}, adulte: { tags: [], rang_max: 8 } },
   plat: "Tous", limite: PAS, nouveauxIds: new Set(), monde: "jeux", limiteTags: 30, familles: new Map(), tagOuvert: "", famOuverte: "", limiteRecents: 40, estimer: {}, communs: {}, nbNotes: {}, desc: new Map(), res: [], etat: null,
 };
 
@@ -105,16 +105,16 @@ function majEtatNotes() {
 // ---------- données ----------
 async function init() {
   S.etat = chargerEtat();
-  const [sheet, links, steam, up, status, taxo, cat, manuels, consoles, adultes] = await Promise.all([
+  const [sheet, links, steam, status, taxo, cat, manuels, consoles, adultes] = await Promise.all([
     charger("data/sheet_games.json", { games: [] }), charger("data/sheet_steam.json", {}),
-    charger("data/steam_games.json", { games: [] }), charger("data/upcoming.json", { upcoming: [] }),
+    charger("data/steam_games.json", { games: [] }),
     charger("data/robot_status.json", null), charger("data/taxo.json", null),
     charger("data/catalogue_games.json", { games: [] }), charger("data/appid_overrides.json", {}), charger("data/console_games.json", { games: [] }),
     charger("data/adultes_games.json", { games: [] }),
   ]);
   if (taxo) S.taxo = taxo;
   for (const f of S.taxo.familles || []) for (const t of f.tags) S.familles.set(t, f.cle);
-  S.status = status; S.upcoming = up.upcoming || [];
+  S.status = status;
   const sur = l => l && l.appid && (l.confidence === "sur" || l.confidence === "manuel");
 
   // Corrections manuelles : valables tout de suite, sans attendre le prochain passage du robot
@@ -199,7 +199,7 @@ async function init() {
   $("#allTitles").innerHTML = [...new Set([...S.jeux.map(g => g.title), ...[...S.finisBase.values()].map(p => p.title)])]
     .sort().map(t => `<option value="${esc(t)}">`).join("");
   rendre(); majEtatNotes();
-  S.pret = true; chargerDescriptions();
+  S.pret = true; chargerDescriptions(); chargerAvenir();
   if (dejaConnecte()) chargerNuage().catch(e => { console.warn("Synchro indisponible", e); majNuage({ etat: "hors", err: "pas de réseau" }); });
 }
 
@@ -242,7 +242,7 @@ const tete = g => g.tags.slice(0, 8);
 // Deux mondes séparés : « jeux » et « adultes ». Un classement à la main (bouton dans Détail) l'emporte.
 const estAdulte = g => { const m = (S.etat.reglages.mondes || {})[g.id]; return m ? m === "adultes" : !!g.adulte || tete(g).some(t => S.taxo.adulte.tags.includes(t)); };
 const mondeDe = g => (estAdulte(g) ? "adultes" : "jeux");
-const mondeId = id => mondeDe(S.parId.get(id) || { id, tags: (S.finisBase.get(id) || {}).tags || Scoring.normTags((S.etat.jeux[id] || {}).tags) });
+const mondeId = id => mondeDe(S.parId.get(id) || S.avenir.get(id) || { id, tags: (S.finisBase.get(id) || {}).tags || Scoring.normTags((S.etat.jeux[id] || {}).tags) });
 const estCoop = g => g.coop || g.tags.some(t => /co-op|coop/.test(t));
 const genreDe = x => { for (const t of x.g.tags) if (S.taxo.genres[t]) return S.taxo.genres[t]; return null; };
 const exclus = () => Scoring.normTags(S.etat.reglages.exclus || "");
@@ -404,7 +404,7 @@ function rendre() {
   const enCours = S.res.filter(x => mondeDe(x.g) === S.monde).filter(x => { const i = infoDe(x.g.id); return i && (i.statut === "encours" || (i.statut === "pause" && i.reprendre)); });
   $("#blocReprendre").innerHTML = enCours.length ? `<h2>En cours et à reprendre</h2><ol class="list">${enCours.map(x => carte(x)).join("")}</ol>` : "";
   renderRobot(); renderTest();
-  $("#upcoming").innerHTML = S.upcoming.map(u => `<li><span>${esc(u.title)}</span><span class="meta">${esc(u.date)}</span></li>`).join("");
+  renderAttendus(); renderAvenir();
 
   renderPile(); renderGouts();
   const accueil = S.res.filter(x => x.g.recent && x.score != null && !estAdulte(x.g) && !((infoDe(x.g.id) || {}).statut === "non") && !estExclu(x.g)).sort((x, y) => S.nouveauxIds.has(y.g.id) - S.nouveauxIds.has(x.g.id) || y.score - x.score);
@@ -421,7 +421,7 @@ function renderRobot() {
 }
 
 const mini = (id, titre) => {   // petite image d'une ligne ; à défaut, la première lettre
-  const g = S.parId.get(id) || {}, appid = g.appid || (/^s\d+$/.test(id) ? id.slice(1) : ""), repli = appid ? `https://cdn.cloudflare.steamstatic.com/steam/apps/${appid}/header.jpg` : "", img = g.image || repli;
+  const g = S.parId.get(id) || S.avenir.get(id) || { image: (S.etat.jeux[id] || {}).img }, appid = g.appid || (/^s\d+$/.test(id) ? id.slice(1) : ""), repli = appid ? `https://cdn.cloudflare.steamstatic.com/steam/apps/${appid}/header.jpg` : "", img = g.image || repli;
   return `<span class="mini${g.pochette ? " pochette" : ""}"><span>${esc((titre || "?")[0])}</span>${img ? `<img loading="lazy" src="${esc(img)}" alt="" data-repli="${g.image ? esc(repli) : ""}" onerror="imageKo(this)">` : ""}</span>`;
 };
 const prevuDe = id => { const x = S.parRes && S.parRes.get(id); if (x && x.score != null) return x; const e = x && S.estimer[S.monde] && S.estimer[S.monde](x.g); return e ? { ...e, partiel: true } : null; };
@@ -429,6 +429,65 @@ function ligne(id, extra = "") {
   const i = infoDe(id), g = S.parId.get(id), b = S.finisBase.get(id), x = prevuDe(id);
   const titre = (g && g.title) || (b && b.title) || (i && i.t);
   return `<li class="lrow" data-id="${esc(id)}"><span class="jeuL">${mini(id, titre)}<span>${esc(titre)}${i && i.rejouer ? ` <span class="muted">ta note ${fmt(i.note)}</span>` : ""}</span></span><span class="lacts">${x ? `<b class="noteP" title="Note prévue${x.partiel ? ", sans avis du public" : ""}">${x.partiel ? "~" : ""}${fmt(x.prevu, 1)}</b>` : ""}${extra}</span></li>`;
+}
+
+// ---------- Jeux à venir ----------
+const JOUR = 864e5, isoJour = (n = 0) => new Date(Date.now() + n * JOUR).toLocaleDateString("sv-SE");
+async function chargerAvenir() {
+  const d = await charger("data/avenir_games.json", null); if (!d) return;
+  for (const c of d.games) {
+    const g = { ...c, id: idDe(c.title, c.appid), platform: "PC", tags: Scoring.normTags(c.tags.map(t => d.tags[t]).filter(Boolean)), image: c.img && (c.appid ? "https://shared.akamai.steamstatic.com/store_item_assets/" + c.img : c.img), pochette: !c.appid };
+    if (!S.avenir.has(g.id)) S.avenir.set(g.id, g);
+  }
+  let change = false;   // date annoncée ou repoussée depuis la dernière visite : retenue, car un jeu sorti quitte ce fichier
+  for (const [id, e] of Object.entries(S.etat.jeux)) { const g = e.statut === "attendu" && S.avenir.get(id); if (g && ((g.date || null) !== (e.d || null) || (g.p || null) !== (e.p || null))) { S.etat.jeux[id] = { ...e, d: g.date || null, p: g.p || null, maj: Date.now() }; change = true; } }
+  if (change) sauver();
+  rendre();
+}
+const infosAttendu = id => { const g = S.avenir.get(id), e = S.etat.jeux[id] || {}; return g || { id, title: titreDe(id), date: e.d, p: e.p, image: e.img }; };
+const estSorti = g => !!g.date && g.date <= isoJour() || !S.avenir.has(g.id) && !!(S.parId.get(g.id) || {}).recent;
+const cleDate = g => g.date ? g.date + ({ j: 0, m: 1, t: 2, a: 3 }[g.p] || 0) : "9999";   // « le 31 » avant « en mars », avant « 1er trimestre »
+const attendus = () => Object.keys(S.etat.jeux).filter(id => S.etat.jeux[id].statut === "attendu" && mondeId(id) === S.monde).map(id => ({ ...infosAttendu(id), id })).sort((x, y) => cleDate(x).localeCompare(cleDate(y)));
+function dateAvenir(g) {
+  if (estSorti(g)) return "sorti";
+  if (!g.date) return "date inconnue";
+  const d = new Date(g.date + "T12:00"), an = d.getFullYear();
+  if (g.p === "a") return `en ${an}`;
+  if (g.p === "t") return `${["1er", "2e", "3e", "4e"][Math.floor(d.getMonth() / 3)]} trimestre ${an}`;
+  if (g.p === "m") return d.toLocaleDateString("fr-FR", { month: "long", year: "numeric" });
+  const n = Math.round((d - new Date(isoJour() + "T12:00")) / JOUR);
+  return `${d.toLocaleDateString("fr-FR", { day: "numeric", month: "long", ...(n > 300 ? { year: "numeric" } : {}) }).replace(/^1 /, "1er ")} · ${n === 1 ? "demain" : `dans ${n} jours`}`;
+}
+function carteAvenir(g) {
+  const i = infoDe(g.id), on = i && i.statut === "attendu", e = g.tags && g.tags.length && S.estimer[S.monde] ? S.estimer[S.monde](g) : null, lien = g.appid ? `https://store.steampowered.com/app/${g.appid}/` : g.article;
+  return `<li class="av${on ? " on" : ""}" data-id="${esc(g.id)}"><a class="thumb${g.pochette ? " pochette" : ""}" ${lien ? `href="${esc(lien)}" target="_blank" rel="noopener"` : ""}>${g.image ? `<img loading="lazy" src="${esc(g.image)}" alt="" onerror="imageKo(this)">` : ""}<span class="ph">${esc(g.title[0] || "?")}</span></a>
+    <div class="avT"><b>${esc(g.title)}</b><div class="dateA">${dateAvenir(g)}</div>
+      <div class="sub">${[(g.plat || []).join(", "), g.rang <= 100 ? `n° ${g.rang} des plus attendus` : "", e ? `<span title="D'après tes goûts seulement : personne ne l'a encore noté">~${fmt(e.prevu, 1)} prévu</span>` : ""].filter(Boolean).join(" · ")}</div>
+      ${g.r ? `<div class="desc">${esc(g.r)}</div>` : ""}</div>
+    <button class="btn small ${on ? "" : "ghost"}" data-act="attendu" aria-pressed="${!!on}">${on ? "★ Je l'attends" : "☆ J'attends"}</button></li>`;
+}
+function renderAvenir() {
+  if (!$("#avenir").classList.contains("on")) return;
+  const a = S.av, j = isoJour(), q = norm(a.q), suivis = attendus(), ids = new Set(suivis.map(g => g.id));
+  const tous = [...S.avenir.values()].filter(g => mondeDe(g) === S.monde && !(g.date && g.date < j)), ok = g => (!a.plat || (g.plat || []).includes(a.plat)) && (!q || norm(g.title).includes(q));
+  $("#avVues").innerHTML = [["attendus", "Les plus attendus"], ["calendrier", "Calendrier"], ["moi", `J'attends${suivis.length ? ` ${suivis.length}` : ""}`]].map(([v, t]) => `<button data-av="${v}" class="${a.vue === v ? "on" : ""}" aria-pressed="${a.vue === v}">${t}</button>`).join("");
+  $("#avPlats").innerHTML = [["", "Toutes"], ["PC", "PC"], ["Switch 2", "Switch 2"], ["PS5", "PS5"], ["Xbox", "Xbox"]].map(([v, t]) => `<button class="chip${a.plat === v ? " on" : ""}" data-avplat="${v}">${t}</button>`).join("");
+  let l = a.vue === "moi" ? suivis.filter(ok) : tous.filter(ok), html = "";
+  const connus = S.monde === "adultes" ? 5150 : 300;   // le calendrier ne montre que les plus attendus, sauf demande
+  if (a.vue === "attendus") l.sort((x, y) => x.rang - y.rang);
+  else { if (a.vue === "calendrier" && !a.tout && !q) l = l.filter(g => g.rang <= connus || ids.has(g.id)); l.sort((x, y) => cleDate(x).localeCompare(cleDate(y)) || (x.rang || 0) - (y.rang || 0)); }
+  const titre = g => { if (estSorti(g)) return "Déjà sortis"; if (!g.date) return "Sans date"; const d = new Date(g.date + "T12:00"); return g.p === "a" ? `Courant ${d.getFullYear()}` : g.p === "t" ? dateAvenir(g).replace(/^./, c => c.toUpperCase()) : d.toLocaleDateString("fr-FR", { month: "long", year: "numeric" }).replace(/^./, c => c.toUpperCase()); };
+  if (a.vue === "attendus") html = `<ol class="avG">${l.slice(0, a.limite).map(carteAvenir).join("")}</ol>`;
+  else { const gr = new Map(); for (const g of l.slice(0, a.limite)) { const t = titre(g); gr.has(t) ? gr.get(t).push(g) : gr.set(t, [g]); } html = [...gr].map(([t, x]) => `<h2 class="jour">${t}</h2><ol class="avG">${x.map(carteAvenir).join("")}</ol>`).join(""); }
+  $("#avListe").innerHTML = l.length ? html : `<p class="empty">${!S.avenir.size ? "Le robot n'a pas encore rempli cette liste." : a.vue === "moi" ? "Tu n'attends encore aucun jeu. Clique sur « ☆ J'attends »." : "Aucun jeu ne correspond."}</p>`;
+  $("#avInfo").innerHTML = a.vue === "attendus" ? "Classés d'après les listes de souhaits de Steam ; les jeux console, d'après les vues de leur page Wikipédia." : a.vue === "calendrier" && !q ? `${a.tout ? "Tous les jeux connus de Dig" : `Les ${S.monde === "adultes" ? 150 : 300} plus attendus`} · <button class="lien" data-avtout>${a.tout ? "seulement les plus attendus" : "voir aussi les moins connus"}</button>` : "";
+  $("#moreAvenir").hidden = l.length <= a.limite;
+}
+// Aujourd'hui : ceux qu'il attend et qui sont sortis, puis les prochains
+function renderAttendus() {
+  const l = attendus(), sortis = l.filter(estSorti), suite = l.filter(g => !estSorti(g)), b = (act, t, id) => `<button class="btn small ghost" data-act="${act}">${t}</button>`;
+  $("#sortisAttendus").innerHTML = sortis.length ? `<div class="bloc"><h2>Tu les attendais, ils sont sortis</h2><ul class="plain">${sortis.map(g => ligne(g.id, b("encours", "▶ Commencer") + b("envie", "♡ Plus tard") + b("attendu", "Retirer"))).join("")}</ul></div>` : "";
+  $("#upcoming").innerHTML = suite.slice(0, 6).map(g => ligne(g.id, `<span class="meta">${dateAvenir(g)}</span>`)).join("") || `<li class="muted">Choisis les jeux que tu attends dans l'onglet « À venir ».</li>`;
 }
 
 // ---------- Mes goûts ----------
@@ -496,6 +555,7 @@ function renderPile() {
   $("#pileBlocs").innerHTML =
     bloc("En cours", encours, () => b("pause", "⏸ Pause") + b("fini", "✓ Fini"))
     + bloc("En pause", pause, id => `<label class="toggle"><input type="checkbox" data-reprendre ${infoDe(id).reprendre ? "checked" : ""}> à reprendre</label>` + b("noter", typeof infoDe(id).note === "number" ? `★ ${fmt(infoDe(id).note)}/10` : "☆ Noter") + b("encours", "▶ Reprendre") + b("fini", "✓ Fini"))
+    + bloc("J'attends", attendus().map(o => o.id), id => `<span class="meta">${dateAvenir(infosAttendu(id))}</span>` + (estSorti(infosAttendu(id)) ? b("encours", "▶ Commencer") + b("fini", "✓ Fini") : "") + b("attendu", "Ne plus attendre"))
     + bloc("Envie", envie, () => b("encours", "▶ Commencer") + b("envie", "Retirer"))
     + bloc("À rejouer", rejouer, () => b("encours", "▶ Reprendre") + b("rejouer", "Retirer"))
     + bloc("Pas pour moi", non, () => b("non", "Remettre"), false)
@@ -527,7 +587,7 @@ $("#toast").addEventListener("click", e => {
   if (e.target.id === "undo" && annuler) { annuler(); annuler = null; $("#toast").classList.remove("on"); }
 });
 
-function titreDe(id) { const g = S.parId.get(id), i = infoDe(id), b = S.finisBase.get(id); return (g && g.title) || (b && b.title) || (i && i.t) || id; }
+function titreDe(id) { const g = S.parId.get(id) || S.avenir.get(id), i = infoDe(id), b = S.finisBase.get(id); return (g && g.title) || (b && b.title) || (i && i.t) || id; }
 
 function changer(id, maj, msg) {
   const avant = S.etat.jeux[id] ? { ...S.etat.jeux[id] } : undefined;
@@ -577,6 +637,7 @@ function action(id, act) {
       sauver(); rendre();
     });
   }
+  if (act === "attendu" && !(i && i.statut === act)) { const g = S.avenir.get(id) || {}; return changer(id, { statut: act, d: g.date || null, p: g.p || null, img: g.image || null }, `${titreDe(id)} : tu l'attends`); }
   if (i && i.statut === act) return changer(id, { statut: null }, `${titreDe(id)} : statut retiré`);
   changer(id, { statut: act }, `${titreDe(id)} → ${STATUTS[act]}`);
 }
@@ -665,6 +726,12 @@ $("#goutsFam").addEventListener("click", e => {
   if (t && t.closest(".portrait") && S.tagOuvert) $(`#goutsFam [data-fam="${familleDe(S.tagOuvert)}"]`).scrollIntoView({ block: "center", behavior: "smooth" });
 });
 $("#goutsFam").addEventListener("pointerover", e => { const c = e.target.closest("circle"), s = e.target.closest(".famille"); if (s) s.querySelector(".lu").textContent = c ? c.dataset.lu : ""; });
+$("#avenir").addEventListener("click", e => {
+  const v = e.target.closest("[data-av]"), p = e.target.closest("[data-avplat]"), t = e.target.closest("[data-avtout]"); if (!v && !p && !t && e.target.id !== "moreAvenir") return;
+  if (e.target.id === "moreAvenir") S.av.limite += 48; else { S.av.limite = 48; if (v) S.av.vue = v.dataset.av; if (p) S.av.plat = p.dataset.avplat; if (t) S.av.tout = !S.av.tout; }
+  renderAvenir();
+});
+$("#avCherche").addEventListener("input", e => { S.av.q = e.target.value; S.av.limite = 48; renderAvenir(); });
 $("#moreTags").addEventListener("click", () => { S.limiteTags += 60; renderGouts(); });
 $("#goutsList").addEventListener("click", e => {
   const b = e.target.closest("[data-voirtag]"); if (!b) return;
@@ -678,7 +745,7 @@ $("#tabs").addEventListener("click", e => {
   const b = e.target.closest("button"); if (!b) return;
   $$("#tabs button").forEach(x => x.classList.toggle("on", x === b));
   $$(".tab").forEach(t => t.classList.toggle("on", t.id === b.dataset.tab));
-  renderGouts();
+  renderGouts(); renderAvenir();
 });
 $("#platforms").addEventListener("click", e => {
   const b = e.target.closest("button"); if (!b) return;

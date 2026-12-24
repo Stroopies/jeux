@@ -84,18 +84,19 @@ def fin_periode(iso, precision):
 
 def lister_wiki(aujourdhui):
     """{article: {q, steam, plat, date, p}} des jeux à venir ayant un article en anglais."""
-    champs = """OPTIONAL { ?s wdt:P1733 ?steam } OPTIONAL { ?s p:P577/psv:P577 [wikibase:timeValue ?d ; wikibase:timePrecision ?pr] }
-        OPTIONAL { ?s wdt:P400 ?po . ?po rdfs:label ?pl FILTER(LANG(?pl) IN ("en", "mul")) }"""
-    lignes = fw.sparql(f"""SELECT ?t ?steam ?d ?pr ?pl WHERE {{ {{ SELECT DISTINCT ?s WHERE {{ ?s wdt:P31 wd:Q7889 ; wdt:P577 ?x . FILTER(?x > "{aujourdhui}T00:00:00Z"^^xsd:dateTime) }} }}
-        ?a schema:about ?s ; schema:isPartOf <https://en.wikipedia.org/> ; schema:name ?t . {champs} }}""")
+    # Deux temps : les identifiants d'abord (rapide), puis les fiches par paquets. Tout demander d'un coup dépasse le temps permis par Wikidata.
+    ids = {l["s"].rsplit("/", 1)[-1] for l in fw.sparql(f"""SELECT DISTINCT ?s WHERE {{ ?s wdt:P577 ?x . hint:Prior hint:rangeSafe true . FILTER(?x > "{aujourdhui}T00:00:00Z"^^xsd:dateTime) ?s wdt:P31 wd:Q7889 . }}""")}
     titres, suite = [], {}
     while suite is not None:
         d = fw.appel(fw.WIKI, {"action": "query", "format": "json", "list": "categorymembers", "cmtitle": "Category:Upcoming video games", "cmlimit": 500, "cmtype": "page", **suite})
         titres += [x["title"] for x in d["query"]["categorymembers"]]
         suite = d.get("continue")
-    for k in range(0, len(titres), 80):
-        val = " ".join(json.dumps(t, ensure_ascii=False) + "@en" for t in titres[k:k + 80])
-        lignes += fw.sparql(f"""SELECT ?t ?steam ?d ?pr ?pl WHERE {{ VALUES ?t {{ {val} }} ?a schema:name ?t ; schema:isPartOf <https://en.wikipedia.org/> ; schema:about ?s . {champs} }}""")
+    ids |= {q for pg in fw.wiki(titres, 50, prop="pageprops", ppprop="wikibase_item").values() if (q := (pg.get("pageprops") or {}).get("wikibase_item"))}
+    lignes, l = [], sorted(ids)
+    for k in range(0, len(l), 100):
+        lignes += fw.sparql("SELECT ?t ?steam ?d ?pr ?pl WHERE { VALUES ?s { " + " ".join("wd:" + q for q in l[k:k + 100]) + """ } ?a schema:about ?s ; schema:isPartOf <https://en.wikipedia.org/> ; schema:name ?t .
+            OPTIONAL { ?s wdt:P1733 ?steam } OPTIONAL { ?s p:P577 [ psv:P577 [ wikibase:timeValue ?d ; wikibase:timePrecision ?pr ] ] }
+            OPTIONAL { ?s wdt:P400 ?po . ?po rdfs:label ?pl FILTER(LANG(?pl) IN ("en", "mul")) } }""")
     out, dates = {}, {}
     for l in lignes:
         o = out.setdefault(l["t"], {"steam": None, "plat": []})
@@ -123,6 +124,7 @@ def rang_estime(vues, reperes):
 
 def consoles(jeux, aujourdhui):
     w = {t: o for t, o in lister_wiki(aujourdhui).items() if not o.get("sorti")}
+    print(f"Wikipédia : {len(w)} jeux à venir avec un article")
     pages = fw.wiki(sorted(w), 20, prop="pageviews|pageimages|extracts", pvipdays=8, piprop="thumbnail", pithumbsize=460, pilicense="any", exintro=1, explaintext=1, exsentences=2, exlimit="max")
     vues = {t: sum(v or 0 for v in ((pages.get(t) or {}).get("pageviews") or {}).values()) / 7 for t in w}
     par_id = {g["appid"]: g for g in jeux}

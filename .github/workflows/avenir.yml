@@ -10,6 +10,7 @@ permissions:
   contents: write
 concurrency:
   group: robot-avenir
+  cancel-in-progress: true
 jobs:
   avenir:
     runs-on: ubuntu-latest

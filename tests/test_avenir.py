@@ -34,10 +34,11 @@ def test_robot(monkeypatch, tmp_path):
     monkeypatch.setattr(f.fs, "get", get)
     monkeypatch.setattr(f.fs, "DATA", tmp_path)
     monkeypatch.setattr(f, "MINIMUM", 2)
-    monkeypatch.setattr(f.fw, "sparql", lambda q: [{"t": "Fable (2027 video game)", "steam": "1", "pl": "Xbox Series X and Series S", "d": "2099-02-23T00:00:00Z", "pr": "11"}, {"t": "Duskbloods", "pl": "Nintendo Switch 2", "d": "2099-01-01T00:00:00Z", "pr": "9"},
-                                                    {"t": "Duskbloods", "pl": "Nintendo Switch 2", "d": "2099-03-18T00:00:00Z", "pr": "11"}, {"t": "Vieux", "d": "2020-01-01T00:00:00Z", "pr": "11"}] if "VALUES" not in q else [{"t": "Sans date", "pl": "PlayStation 5"}])
+    fiches = [{"t": "Fable (2027 video game)", "steam": "1", "pl": "Xbox Series X and Series S", "d": "2099-02-23T00:00:00Z", "pr": "11"}, {"t": "Duskbloods", "pl": "Nintendo Switch 2", "d": "2099-01-01T00:00:00Z", "pr": "9"},
+              {"t": "Duskbloods", "pl": "Nintendo Switch 2", "d": "2099-03-18T00:00:00Z", "pr": "11"}, {"t": "Vieux", "d": "2020-01-01T00:00:00Z", "pr": "11"}, {"t": "Sans date", "pl": "PlayStation 5"}]
+    monkeypatch.setattr(f.fw, "sparql", lambda q: fiches if "VALUES" in q else [{"s": "http://www.wikidata.org/entity/Q1"}])
     monkeypatch.setattr(f.fw, "appel", lambda u, d: {"query": {"categorymembers": [{"title": "Sans date"}]}})
-    monkeypatch.setattr(f.fw, "wiki", lambda titres, taille, **p: {t: {"pageviews": {"a": 700, "b": None}, "thumbnail": {"source": "https://x/a.jpg?utm=1"}, "extract": "Un\n jeu."} for t in titres})
+    monkeypatch.setattr(f.fw, "wiki", lambda titres, taille, **p: {t: {"pageprops": {"wikibase_item": "Q2"}, "pageviews": {"a": 700, "b": None}, "thumbnail": {"source": "https://x/a.jpg?utm=1"}, "extract": "Un\n jeu."} for t in titres})
     assert f.main() == 0
     d = json.loads((tmp_path / "avenir_games.json").read_text())
     g = {x["title"]: x for x in d["games"]}

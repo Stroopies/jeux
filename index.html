@@ -42,6 +42,7 @@
   <nav id="tabs">
     <button data-tab="aujourdhui" class="on">Aujourd'hui</button>
     <button data-tab="explorer">Explorer</button>
+    <button data-tab="avenir">À venir</button>
     <button data-tab="pile">Ma pile <span class="nb" id="nbPile"></span></button>
     <button data-tab="gouts">Mes goûts</button>
   </nav>
@@ -49,12 +50,13 @@
   <section id="aujourdhui" class="tab on">
     <p class="meta" id="robotInfo"></p>
     <div id="testInfo" class="bandeau"></div>
+    <div id="sortisAttendus"></div>
     <div id="blocReprendre"></div>
-    <h2>Sorties récentes <span class="hint" id="nouvHint"></span></h2>
+    <h2>Les jeux que tu attends</h2>
+    <ul class="plain" id="upcoming"></ul>
+    <h2 class="gap">Sorties récentes <span class="hint" id="nouvHint"></span></h2>
     <ol class="list" id="nouvList"></ol>
     <button class="btn ghost more" id="moreRecents" hidden>Afficher plus</button>
-    <h2 class="gap">À venir</h2>
-    <ul class="plain" id="upcoming"></ul>
   </section>
 
   <!-- Explorer -->
@@ -88,6 +90,14 @@
     <ul class="gouts" id="goutsList"></ul>
     <button class="btn ghost more" id="moreTags">Afficher plus</button>
   </section>
+  <section id="avenir" class="tab">
+    <div class="seg" id="avVues" role="group"></div>
+    <div class="toolbar"><input id="avCherche" type="search" placeholder="Chercher un jeu à venir…"><div class="chips" id="avPlats"></div></div>
+    <p class="meta" id="avInfo"></p>
+    <div id="avListe"></div>
+    <button class="btn ghost more" id="moreAvenir" hidden>Afficher plus</button>
+  </section>
+
   <section id="pile" class="tab">
     <div id="pileBlocs"></div>
     <h2 class="gap">Mes jeux finis <span class="hint" id="finisInfo"></span></h2>
