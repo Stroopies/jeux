@@ -1,0 +1,39 @@
+name: Robot jeux à venir
+on:
+  schedule:
+    - cron: "11 18 * * *"
+  push:
+    branches: [main]
+    paths: ["scripts/fetch_avenir.py"]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: robot-avenir
+jobs:
+  avenir:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      PYTHONUNBUFFERED: "1"
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: main
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: pip install -q -r requirements.txt
+      - run: python scripts/fetch_avenir.py
+      - name: Enregistrer
+        run: |
+          git config user.name "robot-jeux"
+          git config user.email "robot-jeux@users.noreply.github.com"
+          git add data/avenir_games.json
+          if git diff --cached --quiet; then echo "Rien de nouveau"; exit 0; fi
+          git commit -m "Jeux à venir du $(date +%F)"
+          for i in 1 2 3; do
+            git pull --rebase --autostash && git push && exit 0
+            sleep $((i * 10))
+          done
+          exit 1
