@@ -220,6 +220,7 @@ def compact(s, f, ep, moment, dernier, themes, mal, et=(), info=None):
         k["mn"], k["mv"] = mal
     if et:
         k["se"] = [list(e) for e in et]
+        k.pop("sn", None)
         if not k.get("img") and et[0][8]:
             k["img"] = "https://cdn.myanimelist.net/images/anime/" + et[0][8]
         k.setdefault("l", "Japanese")
@@ -295,7 +296,7 @@ def main():
     toutes = fs.catalogue(fs.lignes(basics), fs.lignes(ratings))
     cat = {i: s for i, s in toutes.items() if fs.est_anime(s)}
     cat_films = {i: s for i, s in ff.catalogue(fs.lignes(basics), fs.lignes(ratings), votes_min=50).items() if "Animation" in s["genres"]}
-    ep = fs.compter_episodes(fs.lignes(fs.telecharger("title.episode.tsv.gz")), cat)
+    ep = fs.compter_episodes(fs.lignes(fs.telecharger("title.episode.tsv.gz")), cat, fs.lignes(ratings))
     fiches = fs.index_tvmaze(toutes)   # toutes les séries : l'index du jour, gardé en cache, sert aussi au robot des séries
     print(f"IMDb : {len(cat)} animés à 100 votes ou plus · TVmaze : {sum(i in fiches for i in cat)} fiches {chrono()}")
     fs.est_anime = lambda s: False     # à partir d'ici, les outils des séries ne doivent plus écarter les dessins animés

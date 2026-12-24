@@ -85,3 +85,13 @@ test("dessins animés pour enfants : cachés sans perdre ceux que les adultes re
     k("Planète", [], 8.5, 60000, ["Family", "Documentary"]), k("Arcane", ["adult animated"], 9, 400000), k("Tom and Jerry", [], 8.6, 90000, ["Family"]), k("Thomas: le train", ["preschool education"], 6, 900)];
   assert.deepEqual([...S.Animes.pourEnfants(l)].sort(), ["Bluey", "SpongeBob", "The Loud House", "Thomas: le train", "Tom and Jerry"]);
 });
+
+test("séries : la note vient des saisons qui restent à voir", () => {
+  const kk = { id: "ttS", t: "S", g: ["Drama"], n: 8, v: 1e9, c: 8, sn: [[1, 10, 9, 1e9], [2, 10, 8, 1e9], [3, 10, 7, 1e9]] };
+  const f = e => S.fusion([], {}, { ttS: { titre: "S", ...e } }, [kk])[0].k, proche = (a, b) => assert.ok(Math.abs(a - b) < 0.01, `${a} ${b}`);
+  proche(f({ s: "envie" }).c, (9 + 8 / 2 + 7 / 4) / 1.75);     // rien vu : le début compte plus
+  proche(f({ s: "fini", vu: 1 }).c, (8 + 7 / 2) / 1.5);        // saison 1 vue
+  proche(f({ s: "fini", vu: 2 }).c, 7);
+  proche(f({ s: "fini", vu: 3 }).c, 8);                         // tout vu : la note de la série
+  proche(f({ s: "fini", vu: 2 }).ct, 8);                        // ses goûts s'apprennent sur la note de la série
+});

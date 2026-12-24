@@ -80,3 +80,10 @@ def test_derniers_episodes(tmp_path, monkeypatch):
 def test_nettoyer_themes():
     l = ["crime", "@Taylor Sheridan", "2010s American crime drama television series", "2008 American television series debuts", "Emmy Award–winning programs", "Television shows shot in New Mexico", "Works about cooking", "Crime"]
     assert s.nettoyer_themes(l) == ["crime", "@Taylor Sheridan", "american crime drama", "works about cooking"]
+
+
+def test_notes_par_saison():
+    e = lambda i, n: {"tconst": i, "parentTconst": "tt1", "seasonNumber": n}
+    note = lambda i, n, v: {"tconst": i, "averageRating": n, "numVotes": v}
+    r = s.compter_episodes([e("a", "1"), e("b", "1"), e("c", "2"), e("d", "0"), e("x", "3"), e("y", "\\N")], {"tt1"}, [note("a", "8.0", "100"), note("b", "9.0", "50"), note("c", "7.5", "20"), note("d", "9.9", "5"), note("zz", "1.0", "9")])
+    assert r == {"tt1": [3, 5, [[1, 2, 8.5, 150], [2, 1, 7.5, 20]]]}

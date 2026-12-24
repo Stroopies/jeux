@@ -155,14 +155,24 @@ def resumer(d, aujourdhui):
             "episode": {"saison": ep.get("season"), "numero": ep.get("number"), "date": ep.get("airdate")} if ep else None}
 
 
-def compter_episodes(lignes_ep, ids):
-    """{id: [saisons, épisodes]} d'après IMDb."""
-    out = {}
+def compter_episodes(lignes_ep, ids, notes=()):
+    """{id: [saisons, épisodes, [[saison, épisodes, moyenne des épisodes, votes], …]]} d'après IMDb. `notes` : fichier des notes, épisodes compris."""
+    out, de = {}, {}
     for l in lignes_ep:
         p = l["parentTconst"]
         if p in ids and l["seasonNumber"].isdigit():
-            c = out.setdefault(p, [0, 0])
-            c[0] = max(c[0], int(l["seasonNumber"])); c[1] += 1
+            n = int(l["seasonNumber"])
+            c = out.setdefault(p, [0, 0, {}])
+            c[0] = max(c[0], n); c[1] += 1
+            if n:
+                c[2].setdefault(n, [0, 0, 0, 0])[0] += 1
+                de[l["tconst"]] = (p, n)
+    for l in notes:
+        if (o := de.get(l["tconst"])):
+            t, v = out[o[0]][2][o[1]], int(l["numVotes"])
+            t[1] += 1; t[2] += float(l["averageRating"]); t[3] += v
+    for c in out.values():   # numérotées par année (émissions) : pas de détail
+        c[2] = [[n, t[0], round(t[2] / t[1], 2), t[3]] for n, t in sorted(c[2].items()) if t[1]] if c[0] <= 60 else []
     return out
 
 
@@ -334,9 +344,9 @@ def derniers_episodes(moment, cat, fiches, aujourdhui, limite=RECENTS_EXAMINES):
 
 
 def compact(s, f, ep, moment, dernier=None, themes=None):
-    f, ep = f or {}, ep or [0, 0]
+    f, ep = f or {}, ep or [0, 0, []]
     d = {"id": s["id"], "t": s["titre"], "a": s["annee"], "g": s["genres"], "n": s["note"], "v": s["votes"], "c": score(s["note"], s["votes"]),
-         "m": s["mini"], "sa": ep[0], "ep": ep[1], "img": f.get("image"), "l": f.get("langue"), "p": f.get("pays"), "ch": f.get("chaine"),
+         "m": s["mini"], "sa": ep[0], "ep": ep[1], "sn": ep[2] if len(ep) > 2 and len(ep[2]) > 1 else None, "img": f.get("image"), "l": f.get("langue"), "p": f.get("pays"), "ch": f.get("chaine"),
          "d": f.get("debut"), "et": f.get("etat"), "r": f.get("resume"), "u": f.get("lien"), "w": moment, "de": dernier, "th": themes}
     return {k: v for k, v in d.items() if v not in (None, "", [], False, 0)}
 
@@ -380,7 +390,7 @@ def main():
             listes.append((c, d.to_dict().get("titres") or [], (e.to_dict() or {}).get("series") or {} if e.exists else {}))
     print(f"Connexion à Firestore réussie, {len(listes)} liste(s) de séries")
     cat = catalogue(lignes(telecharger("title.basics.tsv.gz")), lignes(telecharger("title.ratings.tsv.gz")))
-    ep = compter_episodes(lignes(telecharger("title.episode.tsv.gz")), cat)
+    ep = compter_episodes(lignes(telecharger("title.episode.tsv.gz")), cat, lignes(telecharger("title.ratings.tsv.gz")))
     print(f"IMDb : {len(cat)} séries à 100 votes ou plus ({(time.time() - debut) / 60:.1f} min)")
     fiches = index_tvmaze(cat)
     print(f"TVmaze : {len(fiches)} fiches reliées ({(time.time() - debut) / 60:.1f} min)")
