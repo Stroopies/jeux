@@ -105,3 +105,12 @@ test("séries : fin de la saison en cours", () => {
   assert.match(f([2, "2027-04-01", 3, 12, 13]).txt, /au moins jusqu'au 1er avril/);
   assert.equal(f(null), null);
 });
+
+test("série du catalogue marquée vue jusqu'à la saison 1 : à rattraper tout de suite, sans attendre le robot", () => {
+  const kk = { id: "ttB", t: "Bad", g: ["Crime"], n: 7.4, v: 32937, c: 7.3, sa: 3, sn: [[1, 10, 7.5, 9000], [2, 8, 7.7, 900]], fs: [2, "2027-02-03", 0, 4, 10] };
+  const x = S.fusion([], {}, { ttB: { titre: "Bad", s: "fini", vu: 1 } }, [kk])[0];
+  assert.equal(x.dates, null);
+  assert.ok(S.aRattraper(x));
+  assert.deepEqual([S.suite(x).saison, S.suite(x).derniere], [2, 2]);   // pas la 3, seulement annoncée
+  assert.ok(!S.aRattraper(S.fusion([], {}, { ttB: { titre: "Bad", s: "fini", vu: 2 } }, [kk])[0]));
+});

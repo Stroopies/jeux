@@ -141,6 +141,9 @@ const creerSeries = M => {
   }
   const nomEtape = e => e[10] ? "Film à part" : e[2] === "f" ? "Film" : `Saison ${e[3]}${e[4] ? `, partie ${e[4]}` : ""}`;
 
+  // Dernière saison commencée. Une série tout juste marquée vue n'a pas encore ses dates du robot : on les déduit de sa fiche (IMDb compte aussi les saisons annoncées)
+  const saisonsSorties = x => { const k = x.k || {}, l = k.sn || []; return Math.max((x.dates || {}).saisons || 0, (k.fs || [0])[0], l.length ? l[l.length - 1][0] : 0) || k.sa || 0; };
+
   // Suite d'une série vue ou en cours : 'sortie', 'datee', 'annoncee' ou null
   function suite(x) {
     if (x.s !== "fini" && x.s !== "encours") return null;
@@ -150,7 +153,7 @@ const creerSeries = M => {
       return e[5] && e[5].length === 10 ? { type: "datee", etape: e, date: e[5] } : { type: "annoncee", etape: e, texte: e[5] ? (e[5].length === 7 ? new Date(e[5] + "-15").toLocaleDateString("fr-FR", { month: "long", year: "numeric" }) : e[5]) : "" };
     }
     const d = x.dates || {}, vu = x.vu || 0, ep = d.episode;
-    if ((vu || x.s === "encours") && (d.saisons || 0) > vu) return { type: "sortie", saison: vu + 1, derniere: d.saisons, diffusion: ep && ep.saison === vu + 1 && ep.numero > 1 ? ep.date : null };
+    if ((vu || x.s === "encours") && saisonsSorties(x) > vu) return { type: "sortie", saison: vu + 1, derniere: saisonsSorties(x), diffusion: ep && ep.saison === vu + 1 && ep.numero > 1 ? ep.date : null };
     if (d.suite && d.suite.saison > vu) return { type: d.suite.date ? "datee" : "annoncee", saison: d.suite.saison, date: d.suite.date };
     if (x.attendue && x.attendue > vu) return { type: "annoncee", saison: x.attendue, texte: x.dateTexte };
     return null;
@@ -280,7 +283,7 @@ const creerSeries = M => {
     const cours = D.xs.filter(x => x.s === "encours"), t = suites(), sorties = t.filter(o => o.q.type === "sortie"), dates = t.filter(o => o.q.type === "datee").sort((a, b) => a.q.date.localeCompare(b.q.date)), sans = t.filter(o => o.q.type === "annoncee");
     const sec = (titre, hint, l) => l.length ? `<h2>${titre} <span class="hint">${hint}</span></h2><ul class="plain">${l.join("")}</ul>` : "";
     return (sec("En cours", "", cours.map(x => ligne(x, x.k && x.k.se && restantes(x)[0] ? `prochaine étape : ${nomEtape(restantes(x)[0]).toLowerCase()}` : `saison ${(x.vu || 0) + 1}${(x.dates || {}).saisons ? ` sur ${x.dates.saisons}` : ""}`, "", boutons(x)))) +
-      sec("À rattraper", "une suite est sortie", sorties.map(({ x, q }) => q.etape ? ligne(x, `${nomEtape(q.etape)} : ${esc(q.etape[1])}${q.etape[6] ? ` · <b class="noto">${dec(q.etape[6], 2)}</b>` : ""}${q.reste > 1 ? ` · ${q.reste} étapes à voir` : ""}`, "", bt("etape", q.etape[2] === "f" ? "Film vu" : `${nomEtape(q.etape)} vue`, true, `data-v="${q.etape[0]}"`) + bt("fiche", "Voir la liste") + bt("stop", "J'arrête")) : ligne(x, `Saison ${q.saison} sortie${(o => o ? ` · <b class="noto">${dec(o.n, 1)}</b>` : "")(saisonsNotees(x.k || {}).find(o => o.s === q.saison))}${q.derniere > q.saison ? ` (jusqu'à la ${q.derniere})` : ""} · ${(f => f && !f.complet && x.dates && x.dates.fs && x.dates.fs[0] === q.saison ? f.txt.replace(/^⏳ Saison \d+ : /, "") : q.diffusion ? "encore en diffusion" : "complète")(finSaison(x))} · tu as vu la ${x.vu}`, "", bt("saison", `Saison ${q.saison} vue`, true) + bt("commence", "En cours") + bt("stop", "J'arrête")))) +
+      sec("À rattraper", "une suite est sortie", sorties.map(({ x, q }) => q.etape ? ligne(x, `${nomEtape(q.etape)} : ${esc(q.etape[1])}${q.etape[6] ? ` · <b class="noto">${dec(q.etape[6], 2)}</b>` : ""}${q.reste > 1 ? ` · ${q.reste} étapes à voir` : ""}`, "", bt("etape", q.etape[2] === "f" ? "Film vu" : `${nomEtape(q.etape)} vue`, true, `data-v="${q.etape[0]}"`) + bt("fiche", "Voir la liste") + bt("stop", "J'arrête")) : ligne(x, `Saison ${q.saison} sortie${(o => o ? ` · <b class="noto">${dec(o.n, 1)}</b>` : "")(saisonsNotees(x.k || {}).find(o => o.s === q.saison))}${q.derniere > q.saison ? ` (jusqu'à la ${q.derniere})` : ""} · ${(f => f && !f.complet && ((x.dates || {}).fs || (x.k || {}).fs || [])[0] === q.saison ? f.txt.replace(/^⏳ Saison \d+ : /, "") : q.diffusion ? "encore en diffusion" : "complète")(finSaison(x))} · tu as vu la ${x.vu}`, "", bt("saison", `Saison ${q.saison} vue`, true) + bt("commence", "En cours") + bt("stop", "J'arrête")))) +
       sec("Bientôt", "", dates.map(({ x, q }) => ligne(x, q.etape ? `${nomEtape(q.etape)} : ${esc(q.etape[1])}` : `saison ${q.saison}`, dateFr(q.date)))) +
       sec("Annoncées", "sans date précise", sans.map(({ x, q }) => ligne(x, q.etape ? `${nomEtape(q.etape)} : ${esc(q.etape[1])}` : `saison ${q.saison}`, q.texte && q.texte !== "?" ? esc(q.texte) : "")))) || vide("Aucune suite en vue pour l'instant.");
   }
@@ -321,7 +324,7 @@ const creerSeries = M => {
   }
   // Même liste pour les séries : images et dates demandées à TVmaze à l'ouverture de la fiche
   function saisonsHtml(x) {
-    const l = saisonsNotees(x.k || {}), d = x.dates || {}, fait = x.s === "fini" || x.s === "encours", vu = fait ? x.vu ?? (x.s === "fini" ? d.saisons || (x.k || {}).sa : 0) : 0; if (!l.length) return "";
+    const l = saisonsNotees(x.k || {}), d = x.dates || {}, fait = x.s === "fini" || x.s === "encours", vu = fait ? x.vu ?? (x.s === "fini" ? saisonsSorties(x) : 0) : 0; if (!l.length) return "";
     const suite1 = l.find(o => o.s > vu);
     return `<h4 class="etT">Saisons <span class="hint">d'après les notes IMDb des épisodes</span></h4><ol class="etapes" id="saisonsL">${l.map(o => `<li data-saison="${o.s}" class="${o.s <= vu ? "vu" : o === suite1 ? "pro" : ""}"><i></i>
         <div><a href="https://www.imdb.com/title/${esc(x.id)}/episodes/?season=${o.s}" target="_blank" rel="noopener">Saison ${o.s}</a><div class="sub"><span class="anS"></span>${o.e} ép.${o.s <= vu ? " · ✓ vue" : o === suite1 && vu ? " · <b>la suite</b>" : ""}</div></div>
@@ -426,7 +429,7 @@ const creerSeries = M => {
     const porteur = b.closest(`[${I}]`), x = porteur && D.parId.get(porteur.dataset[M.id]); if (!x) return;
     if (act === "fiche") return fiche(x.id);
     const derniere = x.k && x.k.se && x.k.se.filter(e => !e[10] && sortie(e, jour())).pop(), fin = derniere ? { vm: derniere[0] } : {};
-    const sorties = (x.dates || {}).saisons || (x.k || {}).sa || 1, dlg = $("#ficheDlg"), ouverte = dlg.open; if (dlg.open) dlg.close();
+    const sorties = saisonsSorties(x) || 1, dlg = $("#ficheDlg"), ouverte = dlg.open; if (dlg.open) dlg.close();
     if ($("#rechDlg").open) $("#rechDlg").close();
     if (act === "envie") { const off = x.s === "envie"; return maj(x, { s: off ? null : "envie" }, `${x.titre} : ${off ? "retiré" + E : "à voir"}`); }
     if (act === "non") return maj(x, { s: "non" }, `${x.titre} : pas pour moi`);
