@@ -470,9 +470,9 @@ function renderGouts() {
   $("#moreTags").hidden = familles || l.length <= S.limiteTags;
 }
 function parFamille(l, max) {
-  const fam = (S.taxo.familles || []).map(f => ({ ...f, l: l.filter(x => familleDe(x.tag) === f.cle) })).filter(f => f.l.length);
+  const fam = (S.taxo.familles || []).filter(f => !["divers", "adulte"].includes(f.cle)).map(f => ({ ...f, l: l.filter(x => familleDe(x.tag) === f.cle) })).filter(f => f.l.length);
   // Portrait : le tag préféré et le moins aimé de chaque famille qui décrit le jeu lui-même
-  const parle = fam.filter(f => !["divers", "adulte", "social"].includes(f.cle)), pic = s => parle.map(f => { const s5 = f.l.filter(x => x.jeux.length + x.envies.length / 2 >= 5); return { f, x: s > 0 ? s5[0] : s5[s5.length - 1] }; }).filter(o => o.x && o.x.gout * s >= 0.1);   // 5 jeux au moins
+  const parle = fam.filter(f => f.cle !== "social"), pic = s => parle.map(f => { const s5 = f.l.filter(x => x.jeux.length + x.envies.length / 2 >= 5); return { f, x: s > 0 ? s5[0] : s5[s5.length - 1] }; }).filter(o => o.x && o.x.gout * s >= 0.1);   // 5 jeux au moins
   const bande = (titre, li) => li.length ? `<div class="portrait"><h3>${titre}</h3><div class="tuiles">${li.map(({ f, x }) => `<button class="tuile" data-gtag="${esc(x.tag)}" style="--t:${teinte(x.gout, max)}"><small>${f.icone} ${esc(f.nom)}</small><b>${esc(x.tag)}</b><span>${signe1(x.gout)}</span></button>`).join("")}</div></div>` : "";
   const puce = x => `<button class="gPuce${S.tagOuvert === x.tag ? " on" : ""}" data-gtag="${esc(x.tag)}"><i style="background:${teinte(x.gout, max)}"></i>${esc(x.tag)} <b>${signe1(x.gout)}</b></button>`;
   return bande("Ton jeu idéal", pic(1)) + bande("Ce qui te plaît le moins", pic(-1)) + `<div class="familles">${fam.map(f => {
