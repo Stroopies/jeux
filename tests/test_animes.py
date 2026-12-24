@@ -115,7 +115,7 @@ def test_robot_complet(monkeypatch, capsys, tmp_path):
     def appel(url, params=None, pause=0):
         if url == "/shows":
             return [show(1, "tt1"), show(2, "tt2"), show(3, "tt3")] if params["page"] == 0 else None
-        return {**show(1, "tt1"), "_embedded": {"previousepisode": {"airdate": hier}, "seasons": [{"number": 1, "premiereDate": "2020-01-01"}]}}
+        return {**show(1, "tt1"), "_embedded": {"episodes": [{"season": 1, "airdate": hier}], "seasons": [{"number": 1, "premiereDate": "2020-01-01"}]}}
     monkeypatch.setattr(f.fs, "appel", appel)
     monkeypatch.setattr(f.fs, "vues_wikipedia", lambda ids: {i: 50 for i in ids})
     monkeypatch.setattr(f.fs, "themes_wiki", lambda ids: {i: ["ninja"] for i in ids})

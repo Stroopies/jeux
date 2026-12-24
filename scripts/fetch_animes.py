@@ -242,8 +242,8 @@ def choisir(cat, fiches, moment, aujourdhui, derniers, mal, debuts):
     return m, n, p[:MOMENT_MAX] + [s for s in p[MOMENT_MAX:] if derniers.get(s["id"], "") >= depuis]
 
 
-def compact(s, f, ep, moment, dernier, themes, mal, et=(), info=None):
-    k = fs.compact({**s, "note": s["note"] or 0}, f, ep, moment, dernier, themes)
+def compact(s, f, ep, moment, dernier, themes, mal, et=(), info=None, fin=None):
+    k = fs.compact({**s, "note": s["note"] or 0}, f, ep, moment, dernier, themes, fin)
     info = info or {}
     k["c"] = score(s["note"], s["votes"], mal)
     if mal:
@@ -376,7 +376,7 @@ def main():
     except Exception as e:   # panne non bloquante
         print("Vues Wikipédia en panne :", type(e).__name__)
     moment, mode = (vues, "wikipedia") if len(vues) >= 100 else ({i: f["poids"] for i, f in fiches.items() if i in cat and f["poids"] >= 80}, "tvmaze")
-    derniers = fs.derniers_episodes(moment, cat, fiches, aujourdhui)
+    derniers, fins = fs.derniers_episodes(moment, cat, fiches, aujourdhui, animes=True)
     derniers.update({i: d for i, d in debuts.items() if len(d) == 10 and d <= aujourdhui.isoformat()})   # un film : sa sortie
     m, n, p = choisir(cat, fiches, moment, aujourdhui, derniers, mal, debuts)
     print(f"Vues connues : {len(vues)} sur {len(cand)} · meilleurs : {len(m)} · nouveaux : {len(n)} · du moment : {len(p)} ({mode}) {chrono()}")
@@ -427,7 +427,7 @@ def main():
         for i in sel:   # genres et thèmes MyAnimeList : « isekai », « school »… très parlants pour comparer deux animés
             if i in se:
                 th[i] = list(dict.fromkeys(th.get(i, []) + [g for e in se[i] if not e[10] for g in genres.get(e[0], [])]))
-        l = [compact(s, fiches.get(i), ep.get(i), moment.get(i), derniers.get(i), th.get(i), mal.get(i), se.get(i, ()), info.get(i)) for i, s in sel.items()]
+        l = [compact(s, fiches.get(i), ep.get(i), moment.get(i), derniers.get(i), th.get(i), mal.get(i), se.get(i, ()), info.get(i), fins.get(i)) for i, s in sel.items()]
         if len(fs.paquet(l)) > 1_000_000:   # limite d'un document Firestore : les résumés partent d'abord
             l = [{k: v for k, v in x.items() if k != "r"} for x in l]
         gz, maj = fs.paquet(l), int(time.time() * 1000)

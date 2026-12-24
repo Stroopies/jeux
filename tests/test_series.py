@@ -67,13 +67,13 @@ def test_derniers_episodes(tmp_path, monkeypatch):
     appels = []
     def faux(url, params=None):
         appels.append(url)
-        return {"_embedded": {"previousepisode": {"airdate": "2026-12-20"}}} if url.endswith("1") else {}
+        return {"_embedded": {"seasons": [{"number": 1, "premiereDate": "2026-12-13", "episodeOrder": 4}], "episodes": [{"season": 1, "airdate": d} for d in ("2026-12-13", "2026-12-20", "2026-12-27")]}} if url.endswith("1") else {}
     monkeypatch.setattr(s, "appel", faux)
     c = {i: {"genres": [], "fin": fin} for i, fin in (("a", None), ("b", None), ("vieille", 2013), ("finie", 2026))}
     f = {"a": {"tvmaze": 1}, "b": {"tvmaze": 2}, "vieille": {"tvmaze": 3}, "finie": {"tvmaze": 4, "fini": "2026-11-30"}}
     j = s.dt.date(2026, 12, 22)
     for _ in range(2):   # la seconde fois vient du cache
-        assert s.derniers_episodes({i: 5 for i in c}, c, f, j) == {"a": "2026-12-20", "finie": "2026-11-30"}
+        assert s.derniers_episodes({i: 5 for i in c}, c, f, j) == ({"a": "2026-12-20", "finie": "2026-11-30"}, {"a": [1, "2027-01-03", 1, 2, 4]})
     assert len(appels) == 2
 
 
@@ -87,3 +87,14 @@ def test_notes_par_saison():
     note = lambda i, n, v: {"tconst": i, "averageRating": n, "numVotes": v}
     r = s.compter_episodes([e("a", "1"), e("b", "1"), e("c", "2"), e("d", "0"), e("x", "3"), e("y", "\\N")], {"tt1"}, [note("a", "8.0", "100"), note("b", "9.0", "50"), note("c", "7.5", "20"), note("d", "9.9", "5"), note("zz", "1.0", "9")])
     assert r == {"tt1": [3, 5, [[1, 2, 8.5, 150], [2, 1, 7.5, 20]]]}
+
+
+def test_fin_saison():
+    def f(dates, ordre=None, statut="Running", j="2026-12-24"):
+        return s.fin_saison({"status": statut, "_embedded": {"seasons": [{"number": 1, "premiereDate": "2020-01-01"}, {"number": 2, "premiereDate": dates[0], "episodeOrder": ordre}, {"number": 3, "premiereDate": "2099-01-01"}],
+                                                         "episodes": [{"season": 2, "airdate": d} for d in dates]}}, j)
+    assert f(["2026-12-11", "2026-12-18", "2026-12-25", "2027-01-01"], 4) == [2, "2027-01-01", 0, 2, 4]          # tout est daté
+    assert f(["2026-12-11", "2026-12-11", "2026-12-18", "2026-12-18"], 8) == [2, "2027-01-01", 1, 4, 8]          # deux par semaine
+    assert f(["2026-12-03"] * 6, 6) == [2, "2026-12-03", 0, 6, 6]                                                 # tout d'un coup
+    assert f(["2026-12-20"])[2] == 2 and f(["2026-10-20"])[2] == 0 and f(["2026-12-20"], statut="Ended")[2] == 0
+    assert s.fin_saison({}, "2026-12-24") is None

@@ -95,3 +95,12 @@ test("séries : la note vient des saisons qui restent à voir", () => {
   proche(f({ s: "fini", vu: 3 }).c, 8);                         // tout vu : la note de la série
   proche(f({ s: "fini", vu: 2 }).ct, 8);                        // ses goûts s'apprennent sur la note de la série
 });
+
+test("séries : fin de la saison en cours", () => {
+  const j = "2026-12-24", f = (fs, o = {}) => S.finSaison({ k: { fs, ...o } }, j);
+  assert.match(f([4, "2027-01-22", 0, 5, 10]).txt, /Saison 4 : dernier épisode le 22 janvier · 5 épisodes sur 10/);
+  assert.match(f([2, "2027-01-15", 1, 3, 8]).txt, /vers le 15 janvier \(estimation\)/);
+  assert.deepEqual([f([4, "2026-12-20", 0, 8, 8]).complet, f([1, "2026-12-20", 2, 3, 3]).complet, f(null, { et: "Ended" }).complet], [true, false, true]);
+  assert.match(f([4, "2026-12-20", 0, 8, 8]).txt, /Saison 4 complète depuis le 20 décembre/);
+  assert.equal(f(null), null);
+});

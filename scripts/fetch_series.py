@@ -139,7 +139,7 @@ def index_tvmaze(ids):
 
 
 def dates_tvmaze(tvmaze_id):
-    d = appel(f"/shows/{tvmaze_id}", [("embed[]", "seasons"), ("embed[]", "nextepisode")])
+    d = appel(f"/shows/{tvmaze_id}", [("embed[]", "seasons"), ("embed[]", "nextepisode"), ("embed[]", "episodes")])
     return resumer(d, dt.date.today().isoformat()) if d else None
 
 
@@ -152,7 +152,28 @@ def resumer(d, aujourdhui):
     return {**fiche_tvmaze(d), "saisons": max((s["number"] for s in sorties), default=0),
             "derniere": max((s["premiereDate"] for s in sorties), default=None),
             "suite": {"saison": suite["number"], "date": suite.get("premiereDate")} if suite else None,
-            "episode": {"saison": ep.get("season"), "numero": ep.get("number"), "date": ep.get("airdate")} if ep else None}
+            "episode": {"saison": ep.get("season"), "numero": ep.get("number"), "date": ep.get("airdate")} if ep else None,
+            "fs": fin_saison(d, aujourdhui)}
+
+
+def fin_saison(d, aujourdhui):
+    """Fin de la dernière saison commencée : [saison, date du dernier épisode, 0 connue | 1 estimée | 2 inconnue, épisodes sortis, épisodes prévus]"""
+    e = d.get("_embedded") or {}
+    s = max((s for s in e.get("seasons") or [] if s.get("number") and s.get("premiereDate") and s["premiereDate"] <= aujourdhui), key=lambda s: s["number"], default=None)
+    dates = sorted(x["airdate"] for x in e.get("episodes") or [] if s and x.get("season") == s["number"] and x.get("airdate"))
+    if not dates:
+        return None
+    jour, fin, etat, total = dt.date.fromisoformat, dates[-1], 0, s.get("episodeOrder") or 0
+    manque = total - len(dates)
+    if manque > 0:   # épisodes annoncés mais pas encore datés : on prolonge au même rythme
+        uniques = sorted(set(dates))
+        ecarts = sorted((jour(b) - jour(a)).days for a, b in zip(uniques, uniques[1:]))
+        pas, par_jour = ecarts[len(ecarts) // 2] if ecarts else 7, max(1, round(len(dates) / len(uniques)))
+        fin = (jour(fin) + dt.timedelta(days=pas * -(-manque // par_jour))).isoformat()
+        etat = 1 if fin > aujourdhui else 2
+    elif not total and fin <= aujourdhui and d.get("status") == "Running" and (jour(aujourdhui) - jour(fin)).days <= 21:
+        etat = 2
+    return [s["number"], fin, etat, sum(x <= aujourdhui for x in dates), max(total, len(dates))]
 
 
 def compter_episodes(lignes_ep, ids, notes=()):
@@ -318,42 +339,45 @@ def popularite(cat, releves, aujourdhui, vues, poids):
     return out, f"{jours} jour{'s' if jours > 1 else ''}"
 
 
-def derniers_episodes(moment, cat, fiches, aujourdhui, limite=RECENTS_EXAMINES):
-    """{id: date du dernier épisode sorti} des séries populaires, gardé en cache pour la journée."""
-    chemin = os.path.join(os.path.dirname(CACHE), "derniers.json")
+def derniers_episodes(moment, cat, fiches, aujourdhui, limite=RECENTS_EXAMINES, animes=False):
+    """({id: date du dernier épisode sorti}, {id: fin de saison}) des séries populaires, gardé en cache pour la journée."""
+    chemin = os.path.join(os.path.dirname(CACHE), "derniers2.json")
     try:
         with open(chemin, encoding="utf-8") as f:
             d = json.load(f)
         memo = d["dates"] if d["jour"] == aujourdhui.isoformat() else {}
     except (OSError, ValueError, KeyError):
         memo = {}
-    pannes, out = 0, {}
-    for i in sorted((i for i in moment if i in cat and i in fiches and not est_anime(cat[i])), key=lambda i: -moment[i])[:limite]:
+    pannes, out, fins = 0, {}, {}
+    for i in sorted((i for i in moment if i in cat and i in fiches and (animes or not est_anime(cat[i]))), key=lambda i: -moment[i])[:limite]:
         if i not in memo:
             fin = cat[i]["fin"]
             if fiches[i].get("fini"):
-                memo[i] = fiches[i]["fini"]
+                memo[i] = [fiches[i]["fini"], None]
             elif fin and fin < aujourdhui.year - 1:
                 memo[i] = None
             elif pannes < 3:
                 try:
-                    d = appel(f"/shows/{fiches[i]['tvmaze']}", {"embed": "previousepisode"}) or {}
-                    memo[i] = ((d.get("_embedded") or {}).get("previousepisode") or {}).get("airdate") or None
+                    d = appel(f"/shows/{fiches[i]['tvmaze']}", [("embed[]", "seasons"), ("embed[]", "episodes")]) or {}
+                    j = aujourdhui.isoformat()
+                    memo[i] = [max((x["airdate"] for x in (d.get("_embedded") or {}).get("episodes") or [] if x.get("airdate") and x["airdate"] <= j), default=None), fin_saison(d, j)]
                 except Exception:
                     pannes += 1
-        if memo.get(i):
-            out[i] = memo[i]
+        if memo.get(i) and memo[i][0]:
+            out[i] = memo[i][0]
+        if memo.get(i) and memo[i][1]:
+            fins[i] = memo[i][1]
     os.makedirs(os.path.dirname(chemin), exist_ok=True)
     with open(chemin, "w", encoding="utf-8") as f:
         json.dump({"jour": aujourdhui.isoformat(), "dates": memo}, f)
-    return out
+    return out, fins
 
 
-def compact(s, f, ep, moment, dernier=None, themes=None):
+def compact(s, f, ep, moment, dernier=None, themes=None, fin=None):
     f, ep = f or {}, ep or [0, 0, []]
     d = {"id": s["id"], "t": s["titre"], "a": s["annee"], "g": s["genres"], "n": s["note"], "v": s["votes"], "c": score(s["note"], s["votes"]),
          "m": s["mini"], "sa": ep[0], "ep": ep[1], "sn": ep[2] if len(ep) > 2 and len(ep[2]) > 1 else None, "img": f.get("image"), "l": f.get("langue"), "p": f.get("pays"), "ch": f.get("chaine"),
-         "d": f.get("debut"), "et": f.get("etat"), "r": f.get("resume"), "u": f.get("lien"), "w": moment, "de": dernier, "th": themes}
+         "d": f.get("debut"), "et": f.get("etat"), "r": f.get("resume"), "u": f.get("lien"), "w": moment, "de": dernier, "th": themes, "fs": fin}
     return {k: v for k, v in d.items() if v not in (None, "", [], False, 0)}
 
 
@@ -411,7 +435,7 @@ def main():
         print("Wikipédia en panne :", type(e).__name__)
     print(f"Wikipédia : vues connues pour {len(vues)} séries sur {len(cand)} ({(time.time() - debut) / 60:.1f} min)")
     moment, mode = popularite(cat, releves, aujourdhui, vues, {i: f["poids"] for i, f in fiches.items()})
-    derniers = derniers_episodes(moment, cat, fiches, aujourdhui)
+    derniers, fins = derniers_episodes(moment, cat, fiches, aujourdhui)
     m, n, p = choisir(cat, fiches, moment, aujourdhui, derniers)
     jours = lambda k: (aujourdhui - dt.timedelta(days=k)).isoformat()
     print("Populaires avec un épisode récent :", ", ".join(f"{sum(derniers.get(s['id'], '') >= jours(k) for s in p)} en {k} j" for k in (7, 31, 92, 365)), f"({(time.time() - debut) / 60:.1f} min)")
@@ -461,7 +485,7 @@ def main():
             except Exception:
                 pass
         print(f"Thèmes : {sum(i in th for i in sel)} séries sur {len(sel)}, dont {sum(i in th for i in connus)} de sa liste sur {len(connus)} ({(time.time() - debut) / 60:.1f} min)")
-        fiches_courtes = [compact(s, fiches.get(i), ep.get(i), moment.get(i), derniers.get(i), th.get(i)) for i, s in sel.items()]
+        fiches_courtes = [compact(s, fiches.get(i), ep.get(i), moment.get(i), derniers.get(i), th.get(i), fins.get(i)) for i, s in sel.items()]
         gz = paquet(fiches_courtes)
         if len(gz) > 1_000_000:   # limite d'un document Firestore : 1 Mo. Résumés retirés, l'appli les relit sur TVmaze
             gz = paquet([{k: v for k, v in x.items() if k != "r"} for x in fiches_courtes])
