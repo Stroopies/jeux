@@ -71,3 +71,10 @@ def test_robot_complet(monkeypatch, capsys, tmp_path):
     assert docs["anime"]["mal"] and docs["anime"]["fiches"][0]["dates"]["saisons"] == 1 and "tt2" in docs["anime"]["dates"]
     j = capsys.readouterr().out
     assert "panne" not in j.replace("0 panne(s)", "") and not any(x in j for x in ("Bidule", "Machin", "clé-secrète"))
+
+
+def test_mal_lien_manuel_et_parentheses():
+    s = {"titre": "Titre IMDb", "original": "Titre IMDb", "annee": 2012, "fin": None}
+    r = f.relier_mal([l(14719, "Partie un", 8.0, 1000, 2012), l(20899, "Partie deux", 9.0, 1000, 2014)], {"tt2359704": s}, {})
+    assert r == {"tt2359704": (8.5, 1000)}
+    assert f.base_titre("Bidule (TV)") == f.base_titre("Bidule (2012)") == f.base_titre("Bidule")

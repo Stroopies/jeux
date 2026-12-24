@@ -13,6 +13,8 @@ SCORE_MIN, MEILLEURS_MAX = 7.5, 900
 NOUV_NOTE, NOUV_VOTES, NOUV_JOURS = 7.0, 150, 365
 MOMENT_MAX, VUES_CANDIDATS = 200, 2500
 POIDS_MAL = 0.1                       # MyAnimeList a environ dix fois plus de votes qu'IMDb pour un même animé
+# Liens faits à la main {id IMDb: ids MyAnimeList} : une série IMDb dont les parties ont chacune leur titre sur MyAnimeList
+MAL_MANUEL = {"tt2359704": {"14719", "20899", "26055", "31933", "37991", "48661"}}   # JoJo, parties 1 à 6
 SAISON = re.compile(r"\b(the )?(final season|season \d+|\d+(st|nd|rd|th) season|part \d+|cour \d+|s\d+|[ivx]{2,4}|\d)\b.*$", re.I)
 
 
@@ -25,7 +27,8 @@ def score(note, votes, mal=None):
 
 def base_titre(t):
     """« Jujutsu Kaisen 2nd Season » et « Jujutsu Kaisen » : même œuvre."""
-    return fs.norm(SAISON.sub("", t or "").strip(" :-–")) or fs.norm(t)
+    t = re.sub(r"\s*\((tv|\d{4})\)", "", t or "", flags=re.I)   # « Titre (TV) », « Titre (2012) »
+    return fs.norm(SAISON.sub("", t).strip(" :-–")) or fs.norm(t)
 
 
 def lire_mal(cle, pages=10):
@@ -51,7 +54,7 @@ def relier_mal(lignes, sel, liens):
                 par_titre.setdefault(t, []).append(l)
     out = {}
     for i, s in sel.items():
-        c = {l["id"]: l for m in liens.get(i, ()) if (l := par_id.get(m)) and l.get("mean")}
+        c = {l["id"]: l for m in liens.get(i, set()) | MAL_MANUEL.get(i, set()) if (l := par_id.get(m)) and l.get("mean")}
         for t in {base_titre(s["titre"]), base_titre(s["original"])}:
             for l in par_titre.get(t, []):
                 a = (l.get("start_season") or {}).get("year")
