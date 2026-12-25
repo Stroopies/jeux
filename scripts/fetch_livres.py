@@ -142,7 +142,7 @@ def alleger(b):
     brut = [t["tag"].lower() for c in ("Genre", "Tag") for t in tags.get(c) or [] if t.get("tag")]
     return {"id": b["id"], "t": b["title"], "slug": b.get("slug"), "d": date(b.get("release_date")), "n": float(b.get("rating") or 0), "v": b.get("ratings_count") or 0, "l": b.get("users_count") or 0, "cat": b.get("book_category_id"),
             "essai": b.get("literary_type_id") == 2, "recueil": bool(b.get("compilation")), "img": b["cached_image"] if isinstance(b.get("cached_image"), str) else None, "g": prend("Genre", 9), "m": [t for t in prend("Mood", 5) if t in AMBIANCES],
-            "manga": any(re.search(r"\bmanga\b|manhwa|manhua|webtoon", t) for t in brut), "bulle": part_dessin(tags) >= 0.3, "trait": part_dessin(tags, 3) >= 0.5, "ln": any("light novel" in t for t in brut[:12]), "au": auteurs(b.get("cached_contributors")), "alt": [t for t in b.get("alternative_titles") or [] if isinstance(t, str)],
+            "manga": any(re.search(r"\bmanga\b|manhwa|manhua|webtoon", t) for t in brut), "bulle": part_dessin(tags) >= 0.3, "trait": part_dessin(tags, 3) >= 0.3, "ln": any("light novel" in t for t in brut[:12]), "au": auteurs(b.get("cached_contributors")), "alt": [t for t in b.get("alternative_titles") or [] if isinstance(t, str)],
             "r": r if len(r) <= 260 else r[:260].rsplit(" ", 1)[0] + "…", "fr": titre_fr(((b.get("editions") or [{}])[0]).get("title")),
             "s": s.get("id") if f.get("position") is not None and (s.get("primary_books_count") or 0) >= 2 else None, "sn": s.get("name")}
 
