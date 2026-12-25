@@ -1,0 +1,28 @@
+name: Robot mangas
+on:
+  schedule:
+    - cron: "52 18 * * *"
+  push:
+    branches: [main]
+    paths: ["scripts/fetch_mangas.py"]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: robot-mangas
+jobs:
+  mangas:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      PYTHONUNBUFFERED: "1"
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: pip install -q requests google-cloud-firestore
+      - run: python scripts/fetch_mangas.py
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          MAL_CLIENT_ID: ${{ secrets.MAL_CLIENT_ID }}
