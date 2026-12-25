@@ -706,6 +706,12 @@ document.addEventListener("change", e => {
   }
 });
 
+// Toucher à côté d'une fiche ou de la recherche la ferme, seulement si le geste COMMENCE et finit dehors : un texte surligné jusqu'au dehors ne ferme rien
+let gesteDehors = false;
+const dehors = e => { const d = e.target; if (d.id !== "ficheDlg" && d.id !== "rechDlg") return false; const r = d.getBoundingClientRect(); return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom; };
+document.addEventListener("pointerdown", e => { gesteDehors = dehors(e); });
+document.addEventListener("click", e => { if (gesteDehors && dehors(e)) e.target.close(); gesteDehors = false; });
+
 // ---------- recherches récentes (demande de Gaylor) ----------
 // La fenêtre de recherche, commune aux médias, s'ouvre toujours vide ; dessous, les dernières recherches de cet onglet (18+ à part), sur cet appareil seulement
 const Recherches = (() => {

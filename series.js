@@ -512,7 +512,7 @@ const creerSeries = M => {
   function fermer() { if (D.suivi) D.suivi(); Gouts.oublier(M.cle); Object.assign(D, { suivi: null, liste: [], robot: null, etat: {}, cat: [], catMaj: 0, index: null, pret: false }); Coffre.effacer(CACHE); rendre(); }
   function init() {
     Coffre.lire(CACHE).then(c => { if (c && !D.suivi) { Object.assign(D, c, { pret: true }); rendre(); } });
-    document.addEventListener("click", e => { const b = e.target.closest(`[${A}]`); if (b) action(b); else if (e.target.id === "ficheDlg" || e.target.id === "rechDlg") e.target.close(); });
+    document.addEventListener("click", e => { const b = e.target.closest(`[${A}]`); if (b) action(b); });
     document.addEventListener("change", e => {
       if (e.target.id === "masquerL" && e.target.value) langues([...masquees(), e.target.value]);
       if (e.target.dataset.schg === "vu") { const x = D.parId.get(e.target.closest(`[${I}]`).dataset[M.id]); maj(x, { s: x.s, vu: +e.target.value }, `${x.titre} : dernière saison vue ${e.target.value}`); }
