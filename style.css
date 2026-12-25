@@ -196,3 +196,4 @@ header{position:relative}
 .gLigne{all:unset;box-sizing:border-box;width:100%;display:grid;grid-template-columns:minmax(0,1fr) 30% 2.6rem;gap:.5rem;align-items:center;padding:.55rem .2rem;cursor:pointer}.gLigne:focus-visible{outline:2px solid var(--gem)}.goutsM .gNb{grid-column:1/-1;text-align:left;margin-top:-.35rem}.puce.idee{font:inherit;font-size:.85rem;cursor:pointer;color:var(--txt)}
 
 .tomes li{display:flex;justify-content:space-between;gap:.8rem;padding:.35rem 0}@media (max-width:420px){#medias button{font-size:.68rem;padding:.3rem .1rem}}
+#ficheCorps{outline:0}#ficheCorps .chap{flex-direction:row;align-items:center}#ficheCorps .actsS{align-items:center}

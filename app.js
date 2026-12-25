@@ -711,7 +711,7 @@ function choisirMedia(m) {
   document.body.dataset.media = m;
   $$("#medias button").forEach(b => b.classList.toggle("on", b.dataset.media === m));
   try { sessionStorage.setItem("pioche.media", m); } catch {}
-  $("#rechBtn span").textContent = { films: " Rechercher un film", animes: " Rechercher un animé", mangas: " Rechercher un manga", livres: " Rechercher un livre ou une BD" }[m] || " Rechercher une série";
+  $("#rechBtn span").textContent = { films: " Rechercher un film", animes: " Rechercher un animé", mangas: " Rechercher un manga", livres: " Rechercher un livre" }[m] || " Rechercher une série";
   chargerDescriptions();
   scrollTo(0, 0);
 }
