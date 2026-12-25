@@ -37,7 +37,12 @@ def test_populaires_et_autres_noms(monkeypatch):
     _, _, mu = outils(monkeypatch)
     p = f.populaires(mu)
     assert list(p) == ["m:2", "u:12"] and p["m:2"][0] == 1   # relié par un autre nom ; le roman est écarté
-    assert mu.memo == {"11": 2, "12": 0}
+    assert mu.memo == {"_n": f.TOTAL, "11": 2, "12": 0}
+
+
+def test_saisons_renumerotees(monkeypatch):
+    monkeypatch.setattr(f, "appel_mu", lambda c, corps=None: {"results": [{"record": {"chapter": x}} for x in ("235", "S3 24", "610-612", "598.5", None)]})
+    assert f.dernier_sorti({"series_id": 1, "latest_chapter": 235}, 598) == 612 and f.dernier_sorti({"series_id": 1, "latest_chapter": 700}, 598) == 700
 
 
 def test_relier(monkeypatch):

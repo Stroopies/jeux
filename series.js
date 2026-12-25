@@ -65,7 +65,10 @@ const Gouts = (() => {
     return G;
   }
   // Mangas : leurs notes et celles des autres médias, dans un profil séparé, pour que les séries, animés et films ne changent pas
+  // Désactivé (25/12/2026) : sur ses 29 notes de mangas, lien nul avec ses vraies notes (-0,04 ; mangas seuls -0,12 ; public 0,10). À remesurer vers 60 notes.
+  const MANGAS = false;
   function predireMangas(l) {
+    if (!MANGAS) return null;
     const c = cle + JSON.stringify([l.length, l.filter(vu).map(x => [x.id, x.n ?? null])]);
     if (c !== cleM) { cleM = c; GM = apprendre({ ...xs, manga: l }); gardeM = new Map(); }
     for (const x of l) { const c1 = (x.k || {}).c; if (!gardeM.has(x.id) || gardeM.get(x.id).c !== c1) gardeM.set(x.id, { c: c1, p: x.k && x.k.th ? prevoir(x, GM, "manga") : null }); x.pv = gardeM.get(x.id).p; }

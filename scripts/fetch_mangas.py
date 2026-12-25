@@ -23,7 +23,8 @@ HORS_MU = {"Novel", "Artbook", "Doujinshi", "Drama CD"}
 ADULTE = {"Hentai", "Erotica"}
 POIDS = 5000                          # votes fictifs à 7
 SCORE_MIN, MEILLEURS_MAX = 7.5, 1000
-NOUV_NOTE, NOUV_VOTES, NOUV_JOURS = 7.0, 300, 365
+NOUV_NOTE, NOUV_VOTES, NOUV_JOURS = 7.0, 150, 365
+TOTAL = 12000                         # titres MyAnimeList lus, des plus suivis aux moins suivis
 PAGES_POPULAIRES = 12                 # pages de 50 titres, romans compris
 IMAGES = "https://cdn.myanimelist.net/images/manga/"
 FACTEUR = 10000                       # popularité : 10 000 moins le rang de la semaine
@@ -54,7 +55,7 @@ def appel_mu(chemin, corps=None):
     raise RuntimeError(f"MangaUpdates {code}")
 
 
-def lire_mal(cle, total=8000, pas=100):
+def lire_mal(cle, total=TOTAL, pas=100):
     out, rates = {}, 0
     for p in range(0, total, pas):
         try:   # nsfw : sinon Berserk et d'autres manquent ; les titres pornographiques sont écartés ensuite
@@ -103,11 +104,27 @@ def depuis_mal(l):
             "r": texte[:260].rsplit(" ", 1)[0] + "…" if len(texte) > 260 else texte, "th": [g.lower() for g in genres] + ["@" + n for n in noms if n]}
 
 
+def etat_mu(m):
+    """D'après le texte « 96 Chapters (Complete) ». `completed` ne veut dire que « entièrement traduit »."""
+    t = m.get("status") or ""
+    return "fini" if re.search(r"complete", t, re.I) and not re.search(r"ongoing|hiatus", t, re.I) else "cours"
+
+
 def depuis_mu(m):
     """Titre absent de MyAnimeList (webtoon occidental, surtout). Ni goûts ni note prévue : la fiche n'a pas de thèmes."""
     a, n, v = str(m.get("year") or "")[:4], m.get("bayesian_rating"), m.get("rating_votes") or 0
     return {"id": f"u:{m['series_id']}", "t": m["title"], "a": int(a) if a.isdigit() else None, "ty": TYPES_MU.get(m.get("type"), "autre"), "n": round(n, 2) if n else None, "v": v, "c": round(n, 2) if n else None,
-            "et": "fini" if m.get("completed") else "cours", "img": ((m.get("image") or {}).get("url") or {}).get("thumb")}
+            "et": etat_mu(m), "img": ((m.get("image") or {}).get("url") or {}).get("thumb")}
+
+
+def dernier_sorti(m, lu):
+    """Dernier chapitre sorti. MangaUpdates repart parfois de 1 à chaque saison : si son numéro est sous le chapitre lu, on cherche le plus grand des sorties récentes."""
+    d = m.get("latest_chapter") or 0
+    if d and d >= (lu or 0):
+        return d
+    r = appel_mu("/releases/search", {"search": str(m["series_id"]), "search_type": "series", "perpage": 100, "orderby": "date", "asc": "desc"})
+    nums = [int(n) for x in (r or {}).get("results") or [] for n in re.findall(r"\d+", re.sub(r"\.\d+", "", (x.get("record") or {}).get("chapter") or ""))]
+    return max([d, *(n for n in nums if n < 3000)])
 
 
 def comics(d):
@@ -130,8 +147,10 @@ class MangaUpdates:
     """Correspondance avec MyAnimeList, gardée d'un jour à l'autre pour ne pas redemander."""
 
     def __init__(self, idx, lignes, memo):
-        self.idx, self.lignes, self.memo, self.fiches, self.pannes = idx, lignes, memo, {}, 0   # memo : {id MangaUpdates: id MyAnimeList ou 0}
-        self.vers_mu = {m: int(u) for u, m in memo.items() if m}
+        if memo.get("_n") != TOTAL:   # plus de titres lus sur MyAnimeList qu'avant : les absents sont à rechercher de nouveau
+            memo = {u: m for u, m in memo.items() if m and u != "_n"} | {"_n": TOTAL}
+        self.idx, self.lignes, self.memo, self.fiches = idx, lignes, memo, {}   # memo : {id MangaUpdates: id MyAnimeList ou 0}
+        self.vers_mu = {m: int(u) for u, m in memo.items() if m and u != "_n"}
 
     def fiche(self, u):
         if u not in self.fiches:
@@ -200,7 +219,7 @@ def relier(t, idx, lignes, mu):
     v = lambda i: lignes[i].get("num_scoring_users") or 0
     if c and (len(c) == 1 or v(c[0]) >= 5 * v(c[1])):
         return f"m:{c[0]}", "sur", []
-    r, conf, autres = meilleur(titre, comics(appel_mu("/series/search", {"search": titre, "perpage": 10})))
+    r, conf, autres = meilleur(titre, [r for r in comics(appel_mu("/series/search", {"search": titre, "perpage": 10})) if not t.get("ty") or TYPES_MU.get(r["record"].get("type"), "autre") in (t["ty"], "autre")])
     if not r:
         return (f"m:{c[0]}", "doute", [f"m:{i}" for i in c[1:3]]) if c else (None, "introuvable", [])
     nom = lambda m: f"m:{i}" if (i := mu.mal(m)) else f"u:{m['series_id']}"
@@ -266,20 +285,21 @@ def main():
                         rates += 1
                     if i not in cat and i in veille:
                         cat[i] = veille[i]
-            lus = 0
+            lus, chap = 0, {f["id"]: t.get("ch") for f, t in zip(sorties, titres)} | {i: e["ch"] for i, e in etat.items() if e.get("ch")}
             for i in sorted(siens):   # dernier chapitre sorti de tout ce qu'il suit
                 if i not in cat:
                     continue
                 try:
                     u = int(i[2:]) if i[0] == "u" else mu.de_mal(int(i[2:]))
                     m = u and mu.fiche(u)
+                    sorti = m and dernier_sorti(m, chap.get(i))
                 except RuntimeError:
                     m, rates = None, rates + 1
                 if m:
-                    cat[i].update({"dc": m.get("latest_chapter"), "mu": m.get("url")})
-                    if m.get("completed"):
-                        cat[i]["et"] = "fini"
-                    lus += bool(m.get("latest_chapter"))
+                    cat[i].update({"dc": sorti, "mu": m.get("url")})
+                    if i[0] == "u":
+                        cat[i]["et"] = etat_mu(m)
+                    lus += bool(sorti)
                 elif i in veille:
                     cat[i].update({x: veille[i][x] for x in ("dc", "mu") if x in veille[i]})
             for i, (r, m) in pop.items():

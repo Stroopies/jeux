@@ -13,6 +13,10 @@ test("à rattraper : 20 chapitres, ou moins si l'œuvre est terminée", () => {
   const x = (ch, o, s = "encours") => M.aRattraper({ s, ch, k: k("m:1", o) });
   assert.deepEqual([x(100, { dc: 119 }), x(100, { dc: 120 }), x(100, { dc: 103, et: "fini" }), x(100, { dc: 90 }), x(100, {}), x(undefined, { dc: 90 }), x(1, { dc: 90 }, "pause")], [false, true, true, false, false, false, false]);
 });
+test("numérotation différente : rien à lire, puis compté à partir du décalage", () => {
+  const x = o => M.retard({ s: "encours", ch: 598, k: k("m:1", { dc: 235 }), ...o });
+  assert.deepEqual([x({}), x({ dec: 363 }), x({ dec: 363, k: k("m:1", { dc: 260 }) })], [0, 0, 25]);
+});
 test("sélections : populaires strict, meilleurs avec ses titres, nouveautés plus souples", () => {
   const xs = [[k("m:1", { w: 10 })], [k("m:2", { w: 20, c: 6 }), "envie"], [k("m:3", { c: 7.1, n: 7.2, v: 400 })], [k("u:4", { c: 9 })], [k("m:5", { w: 30 }), "non"]].map(([k, s = null]) => ({ id: k.id, s, k }));
   assert.deepEqual([M.selection(xs, "populaires"), M.selection(xs, "meilleurs"), M.selection(xs, "meilleurs", true)].map(l => l.map(x => x.id).sort()), [["m:1", "m:2"], ["m:1", "m:2"], ["m:1", "m:2", "m:3", "u:4"]]);

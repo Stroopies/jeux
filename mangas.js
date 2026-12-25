@@ -26,7 +26,9 @@ const Mangas = (() => {
     for (const [id, e] of Object.entries(etat)) if (!out.has(id) && e.titre && e.s) out.set(id, { id, k: e.fiche || null, ...e });
     return [...out.values()].map(x => ({ ...x, lu: LUS.includes(x.s) }));
   }
-  const dernier = x => Math.max((x.k || {}).dc || 0, (x.k || {}).ch || 0);
+  // `dec` : décalage retenu avec « Je suis à jour » quand MangaUpdates numérote autrement (webtoons à saisons, One-Punch Man…)
+  const brut = x => Math.max((x.k || {}).dc || 0, (x.k || {}).ch || 0), decale = x => !!brut(x) && x.ch != null && brut(x) + (x.dec || 0) < x.ch;
+  const dernier = x => (brut(x) && !decale(x) ? brut(x) + (x.dec || 0) : 0);
   const retard = x => (x.ch == null || !dernier(x) ? 0 : Math.max(0, dernier(x) - x.ch));
   // Une œuvre terminée n'accumulera plus de chapitres : ce qui reste est à rattraper, même sous le seuil
   const aRattraper = x => x.s === "encours" && retard(x) > 0 && (retard(x) >= RETARD || (x.k || {}).et === "fini");
@@ -38,7 +40,7 @@ const Mangas = (() => {
   const pour = x => (x.pv ? x.pv.prevu : (x.k && x.k.c) || 0), chiffre = x => dec(pour(x), x.pv ? 1 : 2);
   // « Populaires » : strict. « Meilleurs » : ses titres à lire et à rattraper y sont toujours. « Moins d'un an » : seuil plus souple
   function selection(xs, vue, recents) {
-    const ok = vue === "populaires" ? x => x.k.w > 0 : x => (recents ? x.k.n >= 7 && x.k.v >= 300 : x.k.c >= 7.5 && x.k.id[0] === "m") || x.s === "envie" || aRattraper(x);
+    const ok = vue === "populaires" ? x => x.k.w > 0 : x => (recents ? x.k.n >= 7 && x.k.v >= 150 : x.k.c >= 7.5 && x.k.id[0] === "m") || x.s === "envie" || aRattraper(x);
     return xs.filter(x => x.k && x.s !== "non" && ok(x)).sort(vue === "populaires" ? (a, b) => b.k.w - a.k.w : (a, b) => pour(b) - pour(a));
   }
 
@@ -54,8 +56,8 @@ const Mangas = (() => {
   const bt = (act, txt, plein, extra = "") => `<button class="btn small${plein ? "" : " ghost"}" data-mact="${act}" ${extra}>${txt}</button>`;
   const blocScore = x => pour(x) ? `<div class="scoreS" title="${x.pv ? "Note prévue pour toi" : "Score public"}">${chiffre(x)}<small>${x.pv ? "/ 10 prévu" : "score"}</small></div>` : "";
   const btNote = x => bt("noter", x.n != null ? `★ ${fmt(x.n)}/10` : "☆ Noter");
-  const chapitre = x => `<label class="chap">Lu <input type="number" inputmode="numeric" min="0" step="1" data-mchg="ch" value="${x.ch ?? ""}" aria-label="Dernier chapitre lu de ${esc(x.titre)}">${dernier(x) ? ` / ${ent(dernier(x))}` : ""}</label>${retard(x) || x.ch == null && dernier(x) ? bt("ajour", "À jour", true) : ""}`;
-  const retardTxt = x => { const r = retard(x), k = x.k || {}; return r ? `<b class="noto">${ent(r)} chapitre${r > 1 ? "s" : ""} à lire</b>${k.et === "fini" ? " · œuvre terminée" : ""}` : [dernier(x) && x.ch != null ? "à jour" : dernier(x) ? "" : "dernier chapitre inconnu", k.et === "fini" ? "œuvre terminée" : k.et === "pause" ? "publication en pause" : ""].filter(Boolean).join(" · "); };
+  const chapitre = x => `<label class="chap">Lu <input type="number" inputmode="numeric" min="0" step="1" data-mchg="ch" value="${x.ch ?? ""}" aria-label="Dernier chapitre lu de ${esc(x.titre)}">${dernier(x) ? ` / ${ent(dernier(x))}` : ""}</label>${retard(x) || x.ch == null && dernier(x) ? bt("ajour", "À jour", true) : decale(x) && x.k.et !== "fini" ? bt("caler", "Je suis à jour") : ""}`;
+  const retardTxt = x => { const r = retard(x), k = x.k || {}; return r ? `<b class="noto">${ent(r)} chapitre${r > 1 ? "s" : ""} à lire</b>${k.et === "fini" ? " · œuvre terminée" : ""}` : [dernier(x) && x.ch != null ? "à jour" : dernier(x) ? "" : decale(x) ? `MangaUpdates compte autrement (${ent(brut(x))})` : "dernier chapitre inconnu", k.et === "fini" ? "œuvre terminée" : k.et === "pause" ? "publication en pause" : ""].filter(Boolean).join(" · "); };
   function boutons(x) {
     if (x.s === "encours") return chapitre(x);
     if (x.lu) return btNote(x) + (x.s === "fini" ? "" : bt("commence", "Reprendre"));
@@ -194,6 +196,7 @@ const Mangas = (() => {
     for (const d of ["#ficheDlg", "#rechDlg"]) if ($(d).open) $(d).close();
     if (act === "envie") { const off = x.s === "envie"; return maj(x, { s: off ? null : "envie" }, `${x.titre} : ${off ? "retiré" : "à lire"}`); }
     if (act === "ajour") return lireChapitre(x, dernier(x));
+    if (act === "caler") return maj(x, { dec: x.ch - brut(x) }, `${x.titre} : à jour au chapitre ${x.ch}, les prochains seront comptés à partir de là`);
     if (act === "commence") return maj(x, { s: "encours", ch: x.ch ?? 0 }, `${x.titre} : en cours`);
     if (act === "pause") return maj(x, { s: "pause" }, `${x.titre} : en pause`);
     if (act === "arret") return maj(x, { s: "arret" }, `${x.titre} : arrêté`);
