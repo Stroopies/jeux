@@ -42,7 +42,7 @@ const Livres = (() => {
   const pour = x => (x.pv ? x.pv.prevu : (x.k && x.k.c) || 0), chiffre = x => dec(pour(x), x.pv ? 1 : 2);
   // « Populaires » : strict, un tome sorti depuis moins de `jours` jours (0 = tous). « Meilleurs » : ses titres à lire et ses séries commencées y sont toujours
   function selection(xs, vue, jours = 0) {
-    const min = jours ? new Date(Date.now() - jours * 864e5).toISOString().slice(0, 10) : "", ok = vue === "populaires" ? x => x.k.w > 0 && (!min || (x.k.de || "") >= min) : x => x.k.b || x.s === "envie" || aRattraper(x);
+    const min = jours ? new Date(Date.now() - jours * 864e5).toISOString().slice(0, 10) : "", ok = vue === "populaires" ? x => x.k.w > 0 && (x.k.de || !(x.k.d > jour())) && (!min || (x.k.de || "") >= min) : x => x.k.b || x.s === "envie" || aRattraper(x);
     return xs.filter(x => x.k && x.s !== "non" && ok(x)).sort(vue === "populaires" ? (a, b) => b.k.w - a.k.w : (a, b) => pour(b) - pour(a));
   }
 
@@ -62,7 +62,7 @@ const Livres = (() => {
   const blocScore = x => pour(x) ? `<div class="scoreS" title="${x.pv ? "Note prévue pour toi" : "Score public"}">${chiffre(x)}<small>${x.pv ? "/ 10 prévu" : "score"}</small></div>` : "";
   const btNote = x => bt("noter", x.n != null ? `★ ${fmt(x.n)}/10` : "☆ Noter");
   const tome = x => serie(x) ? `<label class="chap">Tomes lus <input type="number" inputmode="numeric" min="0" step="1" data-lchg="ch" value="${x.ch ?? ""}" aria-label="Dernier tome lu de ${esc(x.titre)}"> / ${ent(dernier(x))}</label>${retard(x) ? bt("suivant", `Tome ${(x.ch || 0) + 1} lu`, true) : ""}` : bt("fini", "J'ai fini", true);
-  const venir = k => (k.av && k.av[2] > jour() ? `tome ${k.av[0]} prévu le ${dateFr(k.av[2])}` : "");
+  const venir = k => (k.av && k.av[2] > jour() ? `tome ${k.av[0]} prévu le ${dateFr(k.av[2])}` : k.d > jour() ? `sortie prévue le ${dateFr(k.d)}` : "");
   const retardTxt = x => { const r = retard(x), k = x.k || {}; return [r ? `<b class="noto">${ent(r)} tome${r > 1 ? "s" : ""} à lire</b>` : serie(x) && x.ch != null ? "à jour" : "", serie(x) && k.et === "fini" ? "série terminée" : "", venir(k)].filter(Boolean).join(" · "); };
   function boutons(x) {
     if (x.s === "encours") return tome(x);
@@ -104,9 +104,9 @@ const Livres = (() => {
   }
   const ligne = x => `<li class="ligneS" data-lid="${esc(x.id)}"><button class="ouvrir" data-lact="fiche" aria-label="Fiche de ${esc(x.titre)}">${affiche(x)}</button><div><button class="titreS" data-lact="fiche">${esc(x.titre)}</button><div class="sub">${retardTxt(x)}</div><div class="actsS">${x.s === "encours" ? tome(x) : x.s === "pause" ? bt("commence", "Reprendre") : ""}</div></div><span class="meta">${x.n != null ? `★ ${fmt(x.n)}` : ""}</span></li>`;
   function suivi() {
-    const cours = D.xs.filter(x => x.s === "encours").sort((a, b) => (b.n || 0) - (a.n || 0) || (b.maj || 0) - (a.maj || 0)), av = D.xs.filter(x => (x.lu && x.s !== "arret" || x.s === "envie") && venir(x.k || {})).sort((a, b) => a.k.av[2].localeCompare(b.k.av[2]));
+    const cours = D.xs.filter(x => x.s === "encours").sort((a, b) => (b.n || 0) - (a.n || 0) || (b.maj || 0) - (a.maj || 0)), av = D.xs.filter(x => (x.lu && x.s !== "arret" || x.s === "envie") && venir(x.k || {})).sort((a, b) => (a.k.av ? a.k.av[2] : a.k.d).localeCompare(b.k.av ? b.k.av[2] : b.k.d));
     const sec = (titre, hint, l) => l.length ? `<h2>${titre} <span class="hint">${hint}</span></h2><ul class="plain">${l.map(ligne).join("")}</ul>` : "";
-    return (sec("Suite à lire", "le tome suivant est sorti", cours.filter(aRattraper)) + sec("En cours", "", cours.filter(x => !aRattraper(x))) + sec("Bientôt", "prochain tome annoncé", av.filter(x => x.s !== "encours")) + sec("En pause", "", D.xs.filter(x => x.s === "pause"))) || vide("Aucune lecture en cours. Touche « Je lis » sur un titre pour le suivre.");
+    return (sec("Suite à lire", "le tome suivant est sorti", cours.filter(aRattraper)) + sec("En cours", "", cours.filter(x => !aRattraper(x))) + sec("Bientôt", "sortie annoncée", av.filter(x => x.s !== "encours")) + sec("En pause", "", D.xs.filter(x => x.s === "pause"))) || vide("Aucune lecture en cours. Touche « Je lis » sur un titre pour le suivre.");
   }
   function mes() {
     const tri = (a, b) => (b.n ?? -1) - (a.n ?? -1) || pour(b) - pour(a), l = { avoir: D.xs.filter(x => x.s === "envie" || aRattraper(x)).sort((a, b) => (b.s === "envie") - (a.s === "envie") || pour(b) - pour(a)),

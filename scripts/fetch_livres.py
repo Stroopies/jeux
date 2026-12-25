@@ -73,6 +73,19 @@ def titre_fr(t):
     return t[:1].upper() + t[1:]
 
 
+def date(t):
+    return t if re.match(r"1[4-9]\d\d|20\d\d", t or "") else ""   # « 0010-01-01 » : date fausse
+
+
+def est_manga(l):
+    """Livres d'une même série : un manga si une part notable de ses lecteurs a un tome étiqueté ainsi. Les romans (« light novels ») restent."""
+    if any(re.search(r"\(manga\)", b["sn"] or b["t"], re.I) for b in l[:1]):
+        return True
+    if re.search(r"novel", l[0]["sn"] or l[0]["t"], re.I) or sum(b["cat"] == 10 for b in l) * 2 > len(l):
+        return False
+    return sum(b["l"] for b in l if b["manga"]) >= 0.2 * sum(b["l"] for b in l)
+
+
 def alleger(b):
     """Garde le nécessaire : la réponse complète pèse 7 Ko par livre."""
     tags = b.get("cached_tags") or {}
@@ -80,7 +93,7 @@ def alleger(b):
     f, r = b.get("featured_book_series") or {}, re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", b.get("description") or "")).strip()
     s = f.get("series") or {}
     brut = [t["tag"].lower() for c in ("Genre", "Tag") for t in tags.get(c) or [] if t.get("tag")]
-    return {"id": b["id"], "t": b["title"], "slug": b.get("slug"), "d": b.get("release_date") or "", "n": float(b.get("rating") or 0), "v": b.get("ratings_count") or 0, "l": b.get("users_count") or 0, "cat": b.get("book_category_id"),
+    return {"id": b["id"], "t": b["title"], "slug": b.get("slug"), "d": date(b.get("release_date")), "n": float(b.get("rating") or 0), "v": b.get("ratings_count") or 0, "l": b.get("users_count") or 0, "cat": b.get("book_category_id"),
             "essai": b.get("literary_type_id") == 2, "recueil": bool(b.get("compilation")), "img": b["cached_image"] if isinstance(b.get("cached_image"), str) else None, "g": prend("Genre", 9), "m": [t for t in prend("Mood", 5) if t in AMBIANCES],
             "manga": any(re.search(r"\bmanga\b|manhwa|manhua|webtoon", t) for t in brut), "au": auteurs(b.get("cached_contributors")), "alt": [t for t in b.get("alternative_titles") or [] if isinstance(t, str)],
             "r": r if len(r) <= 260 else r[:260].rsplit(" ", 1)[0] + "…", "fr": titre_fr(((b.get("editions") or [{}])[0]).get("title")),
@@ -105,7 +118,7 @@ def tomes(l, j):
             continue
         if int(p) not in par or (b.get("users_count") or 0) > (par[int(p)].get("users_count") or 0):
             par[int(p)] = b
-    out = [[p, b["title"], b.get("release_date") or "", round(2 * float(b.get("rating") or 0), 2), b.get("ratings_count") or 0, b.get("users_count") or 0, b["id"]] for p, b in sorted(par.items())]
+    out = [[p, b["title"], date(b.get("release_date")), round(2 * float(b.get("rating") or 0), 2), b.get("ratings_count") or 0, b.get("users_count") or 0, b["id"]] for p, b in sorted(par.items())]
     return [t for i, t in enumerate(out) if t[0] <= 3 * (i + 1) + 5]   # « tome 1963 » : une année, pas un numéro
 
 
@@ -117,8 +130,8 @@ def genres(l, essai=False):
     return out[:6] or (["Essais"] if essai else [])
 
 
-def fiche_livre(b, sorte):
-    return {"id": f"l:{b['id']}", "t": b["t"], "to": b["fr"] if b["fr"] and fs.norm(b["fr"]) != fs.norm(b["t"]) else None, "a": int(b["d"][:4]) if b["d"] else None, "d": b["d"], "de": b["d"], "et": "fini", "n": round(2 * b["n"], 2) or None, "v": b["v"], "c": note(2 * b["n"], b["v"], sorte),
+def fiche_livre(b, sorte, j):
+    return {"id": f"l:{b['id']}", "t": b["t"], "to": b["fr"] if b["fr"] and fs.norm(b["fr"]) != fs.norm(b["t"]) else None, "a": int(b["d"][:4]) if b["d"] else None, "d": b["d"], "de": b["d"] if b["d"] <= j else "", "et": "fini", "n": round(2 * b["n"], 2) or None, "v": b["v"], "c": note(2 * b["n"], b["v"], sorte),
             "l": b["l"], "img": b["img"], "r": b["r"], "u": f"https://hardcover.app/books/{b['slug']}" if b["slug"] else None, "g": genres(b["g"], b["essai"]), "ty": "rg" if sorte == "bd" else "essai" if b["essai"] else "roman",
             "th": [*b["g"], *b["m"], *("@" + a for a in b["au"])], "alt": [b["fr"], *b["alt"]], "x": 1 if sorte == "bd" else None, "li": [b["id"]]}
 
@@ -146,23 +159,25 @@ def fiche_serie(s, connus, sorte, j):
 
 
 def series_bd(appel_wiki):
-    """Séries et romans graphiques en français d'après Wikidata, sans les albums isolés d'une série. {Q: {fr, en, art, au, d, fin, g}}"""
-    base = "{ ?s wdt:P31/wdt:P279* wd:Q1004 . ?s wdt:P407|wdt:P364 wd:Q150 } UNION { ?s wdt:P31/wdt:P279* wd:Q14406742 . VALUES ?c { wd:Q142 wd:Q31 wd:Q39 } ?s wdt:P495|wdt:P17 ?c }"
+    """Séries et romans graphiques en français d'après Wikidata. {Q: {fr, en, art, au, g, d, fin}} Les identifiants d'abord, les détails par 200 : en une fois, le délai est dépassé."""
     lire = lambda q: appel_wiki("POST", "https://query.wikidata.org/sparql", data={"query": q, "format": "json"})["results"]["bindings"]
-    val = lambda l, c: (l.get(c) or {}).get("value")
-    out = {}
-    for l in lire("SELECT DISTINCT ?s ?fr ?en ?art ?d ?fin WHERE { { SELECT DISTINCT ?s WHERE { %s MINUS { ?s wdt:P31 wd:Q2831984 . ?s wdt:P179 ?x } MINUS { ?s wdt:P31/wdt:P279* wd:Q21198342 } } } OPTIONAL { ?s rdfs:label ?f1 FILTER(LANG(?f1) = \"fr\") } OPTIONAL { ?s rdfs:label ?f2 FILTER(LANG(?f2) = \"mul\") } BIND(COALESCE(?f1, ?f2) AS ?fr) OPTIONAL { ?s rdfs:label ?en FILTER(LANG(?en) = \"en\") } OPTIONAL { ?a schema:about ?s ; schema:isPartOf <https://fr.wikipedia.org/> ; schema:name ?art } OPTIONAL { ?s wdt:P577|wdt:P571|wdt:P580 ?d } OPTIONAL { ?s wdt:P582|wdt:P576 ?fin } }" % base):
-        q = val(l, "s").rsplit("/", 1)[1]
-        o = out.setdefault(q, {"fr": val(l, "fr") or val(l, "en"), "en": val(l, "en"), "art": val(l, "art"), "au": [], "g": [], "d": "", "fin": ""})
-        d = (val(l, "d") or "")[:10]
-        o["d"] = min(filter(None, (o["d"], d)), default="")
-        o["fin"] = o["fin"] or (val(l, "fin") or "")[:10]
-    for c, prop in (("au", "wdt:P50|wdt:P58|wdt:P110|wdt:P170"), ("g", "wdt:P136")):
-        for l in lire("SELECT DISTINCT ?s ?t WHERE { { SELECT DISTINCT ?s WHERE { %s } } ?s %s ?x . ?x rdfs:label ?t FILTER(LANG(?t) = \"%s\") }" % (base, prop, "en" if c == "g" else "fr")):
-            o = out.get(val(l, "s").rsplit("/", 1)[1])
-            if o and val(l, "t") not in o[c]:
+    val = lambda l, c: (l.get(c) or {}).get("value") or ""
+    num = lambda v: v.rsplit("/", 1)[1]
+    ids = sorted({num(val(l, "s")) for q in ("?s wdt:P407|wdt:P364 wd:Q150 . ?s wdt:P31/wdt:P279* wd:Q1004", "VALUES ?c { wd:Q142 wd:Q31 wd:Q39 } ?s wdt:P495 ?c . ?s wdt:P31/wdt:P279* wd:Q14406742") for l in lire("SELECT DISTINCT ?s WHERE { %s }" % q)})
+    out, albums = {}, {}
+    for k in range(0, len(ids), 200):
+        lot = "VALUES ?s { " + " ".join("wd:" + i for i in ids[k:k + 200]) + " } "
+        for l in lire("SELECT ?s ?fr ?mul ?en ?art ?d ?fin WHERE { " + lot + "OPTIONAL { ?s rdfs:label ?fr FILTER(LANG(?fr) = \"fr\") } OPTIONAL { ?s rdfs:label ?mul FILTER(LANG(?mul) = \"mul\") } OPTIONAL { ?s rdfs:label ?en FILTER(LANG(?en) = \"en\") } OPTIONAL { ?a schema:about ?s ; schema:isPartOf <https://fr.wikipedia.org/> ; schema:name ?art } OPTIONAL { ?s wdt:P577|wdt:P571|wdt:P580 ?d } OPTIONAL { ?s wdt:P582|wdt:P576 ?fin } }"):
+            o = out.setdefault(num(val(l, "s")), {"fr": val(l, "fr") or val(l, "mul") or val(l, "en"), "en": val(l, "en"), "art": val(l, "art"), "au": [], "g": [], "d": "", "fin": ""})
+            o["d"] = min(filter(None, (o["d"], date(val(l, "d")[:10]))), default="")
+            o["fin"] = o["fin"] or date(val(l, "fin")[:10])
+        for l in lire("SELECT ?s ?c ?t ?x WHERE { " + lot + "{ ?s wdt:P50|wdt:P58|wdt:P110|wdt:P170 ?x . ?x rdfs:label ?t FILTER(LANG(?t) IN (\"fr\", \"mul\")) BIND(\"au\" AS ?c) } UNION { ?s wdt:P136 ?x . ?x rdfs:label ?t FILTER(LANG(?t) = \"en\") BIND(\"g\" AS ?c) } UNION { ?s wdt:P179 ?x BIND(\"serie\" AS ?c) } }"):
+            o, c = out.get(num(val(l, "s"))), val(l, "c")
+            if c == "serie":
+                albums[num(val(l, "s"))] = num(val(l, "x"))
+            elif o and val(l, "t") not in o[c]:
                 o[c].append(val(l, "t"))
-    return {q: o for q, o in out.items() if o["fr"]}
+    return {q: o for q, o in out.items() if o["fr"] and albums.get(q) not in out}   # un album d'une série déjà présente n'a pas sa fiche
 
 
 def vues_fr(appel_wiki, titres):
@@ -257,7 +272,10 @@ def main():
     manquants = [i for i in [*rang, *(int(i[2:]) for i in suivis if i[:2] == "l:")] if i not in par]
     for k in range(0, len(manquants), TAILLE):
         par.update({b["id"]: b for b in livres({"id": {"_in": manquants[k:k + TAILLE]}}, TAILLE)})
-    mangas = {b["id"] for b in par.values() if b["manga"] and b["cat"] in (4, 10)}
+    paquet = {}
+    for b in sorted(par.values(), key=lambda b: -b["l"]):
+        paquet.setdefault(b["s"] or f"l{b['id']}", []).append(b)
+    mangas = {b["id"] for l in paquet.values() if est_manga(l) and (l[0]["s"] or l[0]["cat"] == 4) for b in l}
     print(f"Tendances : {len(rang)} · mangas écartés (ils ont leur onglet) : {len(mangas)} {chrono()}")
 
     # 2. BD franco-belge : Wikidata, vues de Wikipédia en français
@@ -302,7 +320,7 @@ def main():
             if k and not k["img"]:
                 k["img"] = next((x["book"]["cached_image"] for x in h["book_series"] if x.get("book") and isinstance(x["book"].get("cached_image"), str)), None)
         else:
-            k = fiche_livre(h, "bd") if h else None
+            k = fiche_livre(h, "bd", j) if h else None
         k = k or {"a": None, "d": "", "n": None, "v": 0, "c": None, "l": 0, "g": [], "th": [], "alt": [], "li": [], "x": 1}
         pris.update(k["li"])
         k.update({"id": "w:" + q, "t": o["fr"], "to": o["en"] if o["en"] and fs.norm(o["en"]) != fs.norm(o["fr"]) else None, "ty": "fb", "vues": vues.get(o["art"], 0), "a": int(o["d"][:4]) if o["d"][:4].isdigit() else k["a"], "d": o["d"] or k["d"],
@@ -312,16 +330,23 @@ def main():
             k["wp"] = o["art"]
         if h or k["vues"]:
             cat[k["id"]] = k
+    univers = 0
     for i, s in series.items():
-        l = groupes.get(i, [])
+        l, tm = groupes.get(i, []), [t[6] for t in tomes(s["book_series"], j)]
+        ailleurs = sum(b in par and par[b]["s"] not in (None, i) for b in tm)
+        if re.search(r"single issues", s["name"], re.I) or ailleurs * 2 >= len(tm) > 0:   # numéros vendus à l'unité, ou univers (« Cosmere ») dont les livres ont déjà leur propre série
+            univers += 1
+            continue
         bd = sum(b["l"] for b in l if b["cat"] == 4) * 2 > sum(b["l"] for b in l) if l else False
         k = fiche_serie(s, l, "bd" if bd else "livre", j)
         if k and not (set(k["li"][:1]) & pris):
             pris.update(k["li"])
             cat[k["id"]] = k
     for b in par.values():
+        if b["cat"] == 4 and re.search(r"\b(vol(ume)?\.?|#)\s*([2-9]|\d\d)", b["t"], re.I):
+            continue   # un tome isolé d'une série absente
         if b["id"] not in pris and b["id"] not in mangas and not (b["recueil"] and b["s"]):
-            cat[f"l:{b['id']}"] = fiche_livre(b, "bd" if b["cat"] == 4 else "livre")
+            cat[f"l:{b['id']}"] = fiche_livre(b, "bd" if b["cat"] == 4 else "livre", j)
     alias = {f"l:{b}": i for i, k in cat.items() for b in k["li"] if f"l:{b}" in suivis and i != f"l:{b}"}   # un livre seul devenu série
     alias.update({f"s:{s['id']}": f"w:{q}" for q, s in liens.items() if "book_series" in s and f"s:{s['id']}" in suivis})
     suivis = {alias.get(i, i) for i in suivis}
@@ -334,7 +359,7 @@ def main():
     for groupe, cle in ((lambda k: k["ty"] == "fb", lambda k: -k["vues"]), (lambda k: k["ty"] != "fb", lambda k: (r(k), -k["l"]))):
         for p, k in enumerate(sorted(filter(groupe, tous["bd"]), key=cle)):
             k["w"] = 10 ** 6 - 2 * p - (k["ty"] == "fb")
-    print("Fiches :", {s: len(l) for s, l in tous.items()}, "· BD par type :", {t: sum(k["ty"] == t for k in tous["bd"]) for t in ("fb", "comics", "rg")}, "· franco-belge notées :", sum(k["ty"] == "fb" and bool(k["n"]) for k in tous["bd"]), chrono())
+    print("Univers et numéros à l'unité ignorés :", univers, "· fiches :", {s: len(l) for s, l in tous.items()}, "· BD par type :", {t: sum(k["ty"] == t for k in tous["bd"]) for t in ("fb", "comics", "rg")}, "· franco-belge notées :", sum(k["ty"] == "fb" and bool(k["n"]) for k in tous["bd"]), chrono())
 
     maj = int(time.time() * 1000)
     for sorte, l in tous.items():
