@@ -4,72 +4,61 @@ sys.path.insert(0, str(pathlib.Path(__file__).parent.parent / "scripts"))
 import fetch_mangas as f
 
 
-def l(i, titre, note=8.0, votes=20000, typ="manga", en="", date="2015-03-01", statut="currently_publishing", genres=("Action", "Shounen"), syn=()):
-    return {"id": i, "title": titre, "alternative_titles": {"en": en, "synonyms": list(syn)}, "mean": note, "num_scoring_users": votes, "start_date": date, "media_type": typ, "status": statut, "num_chapters": 120,
+def l(i, titre, note=8.0, votes=20000, typ="manga", en="", date="2015-03-01", statut="currently_publishing", genres=("Action", "Shounen")):
+    return {"id": i, "title": titre, "alternative_titles": {"en": en, "synonyms": []}, "mean": note, "num_scoring_users": votes, "start_date": date, "media_type": typ, "status": statut, "num_chapters": 120,
             "genres": [{"name": g} for g in genres], "main_picture": {"medium": f"{f.IMAGES}1/{i}.jpg"}, "nsfw": "white", "synopsis": "Un résumé.", "authors": [{"node": {"first_name": "Ana", "last_name": "Li"}}]}
 
 
-def m(i, titre, typ="Manga", annee="2015", dernier=50, autres=(), votes=100, genres=(), fini=False):
-    return {"series_id": i, "title": titre, "type": typ, "year": annee, "latest_chapter": dernier, "bayesian_rating": 7.9, "rating_votes": votes, "url": f"https://www.mangaupdates.com/series/{i}", "genres": [{"genre": g} for g in genres],
-            "associated": [{"title": t} for t in autres], "completed": fini, "image": {"url": {"thumb": "https://cdn.mangaupdates.com/x.jpg"}}}
+def b(i, titre, rang, mal=None, mu=None, typ="manga", chap="50", statut="releasing", en="", genres=("Action",), cr="safe", ap=4.2, maj="2026-12-24T08:00:00Z", fin=None):   # une ligne du fichier MangaBaka
+    return {"id": i, "state": "active", "type": typ, "title": titre, "romanized_title": titre, "titles": [{"title": titre, "language": "ko", "is_primary": True}] + ([{"title": en, "language": "en", "is_primary": True}] if en else []),
+            "genres": list(genres), "tags_v2": [{"name": "Dungeon", "weight": "defining"}, {"name": "Cats", "weight": "incidental"}], "rating": 81.4, "status": statut, "total_chapters": chap, "content_rating": cr, "year": 2020, "published": {"start_date": "2020-01-01", "end_date": fin}, "last_updated_at": maj, "description": "Texte. (Source: X)",
+            "popularity": {"global": {"current": rang}} if rang else None, "cover": {"x250": {"x1": "https://cdn.mangabaka.dev/x"}}, "canonical_url": f"https://mangabaka.org/manga/{i}/x",
+            "source": {"my_anime_list": {"id": mal}, "manga_updates": {"id": mu}, "anime_planet": {"id": "x", "rating": ap}}}
 
 
-MAL = [l(1, "Le Mineur"), l(2, "Jeonjijeok", typ="manhwa", en="The Reader"), l(3, "Homonyme", votes=900), l(4, "Homonyme", votes=1000, typ="manhwa"), l(5, "Fini", statut="finished", votes=90000, note=9)]
-SERIES = [m(10, "Le Mineur", dernier=130), m(11, "Omni Reader", "Manhwa", autres=["The Reader"], dernier=240), m(12, "Un Webtoon d'ailleurs", "OEL", dernier=77), m(13, "Le Roman", "Novel"), m(14, "Fini", fini=True, dernier=120)]
+MAL = [l(1, "Le Mineur"), l(2, "Jeonjijeok", typ="manhwa", en="The Reader"), l(5, "Fini", statut="finished", votes=90000, note=9)]
+FICHIER = [b(10, "Le Mineur", 40, mal=1, mu="a", chap="130"), b(11, "Jeonjijeok", 3, mal=2, mu="b", typ="manhwa", chap="240", genres=("Drama", "Yaoi")), b(12, "Un Webtoon", 7, mu="rwg23en", typ="oel", en="A Webtoon", chap="77"),
+           b(13, "Le Roman", 1, typ="novel"), b(14, "Fini", 9, mal=5, statut="completed", chap="120", fin="2021-05-01"), b(15, "Obscur", 90000, chap="7"), b(16, "Coquin", 5, cr="pornographic"), b(17, "Sans rang", None)]
+lignes = lambda x=FICHIER: [json.dumps(d).encode() + b"\n" for d in x]
+JOUR = f.dt.date(2026, 12, 25)
 
 
-def faux_mu(chemin, corps=None):
-    if chemin == "/releases/search":
-        return {"results": [{"record": {"chapter": "240", "release_date": d}} for d in ("2026-12-20", "2026-11-02")]}
-    if not corps:
-        return next(x for x in SERIES if x["series_id"] == int(chemin.split("/")[-1]))
-    if corps.get("orderby"):
-        return {"results": [{"record": x, "hit_title": x["title"]} for x in SERIES[1:4]] if corps["page"] == 1 else []}
-    return {"results": [{"record": x, "hit_title": x["title"]} for x in SERIES if f.fs.norm(corps["search"])[:4] in f.fs.norm(x["title"])]}
+def lire(monkeypatch, siens=frozenset()):
+    vrai = f.lire_mb
+    x = [*lignes(), *[json.dumps({"id": 1000 + i, "type": "novel"}).encode() for i in range(50000)]]
+    return vrai(x, set(siens))
 
 
-def outils(monkeypatch):
-    monkeypatch.setattr(f, "appel_mu", faux_mu)
-    lignes = {a["id"]: a for a in MAL}
-    idx = f.index_mal(lignes)
-    return lignes, idx, f.MangaUpdates(idx, lignes, {})
+def test_lire_mb(monkeypatch):
+    mb = {x["b"]: x for x in lire(monkeypatch, {"b:15"})}
+    assert set(mb) == {10, 11, 12, 14, 15}   # ni roman, ni 18+, ni titre sans lecteurs ; un titre à lui reste quel que soit son rang
+    assert mb[12]["ids"] == ["u:60735012287", "b:12"] and mb[12]["t"] == "A Webtoon" and mb[12]["dc"] == 77 and mb[12]["n"] == 8.14
 
 
-def test_populaires_et_autres_noms(monkeypatch):
-    _, _, mu = outils(monkeypatch)
-    p = f.populaires(mu)
-    assert list(p) == ["m:2", "u:12"] and p["m:2"][0] == 1   # relié par un autre nom ; le roman est écarté
-    assert mu.memo == {"_n": f.TOTAL, "11": 2, "12": 0}
+def test_completer(monkeypatch):
+    cat = {k["id"]: k for k in map(f.depuis_mal, MAL)}
+    par = f.completer(cat, lire(monkeypatch), {"u:60735012287"})
+    assert list(par) == ["m:2", "u:60735012287", "m:5", "m:1"]   # par popularité, ses titres gardent leur identifiant
+    assert cat["m:1"]["dc"] == 130 and cat["m:1"]["ap"] == 4.2 and cat["m:2"]["g"] == ["Action", "Shounen", "Boys Love"] and cat["m:2"]["th"] == ["dungeon", "@Ana Li"]
+    k = cat["u:60735012287"]
+    assert k["src"] == "b" and k["c"] == 8.14 and k["th"] == ["dungeon"] and k["to"] == "Un Webtoon" and k["r"] == "Texte."
 
 
-def test_dates_relues_seulement_si_nouveau_chapitre(monkeypatch):
+def test_dates_chapitres(monkeypatch):
     vus = []
-    monkeypatch.setattr(f, "appel_mu", lambda c, corps=None: vus.append(corps["search"]) or {"results": [{"record": {"release_date": "2026-12-20"}}]})
-    j, pop = f.dt.date(2026, 12, 25), {"a": (1, m(1, "A", dernier=5)), "b": (2, m(2, "B", dernier=6)), "c": (3, m(3, "C", dernier=7))}
-    memo = {"1": ["2026-12-01", 5, "2026-12-24"], "2": ["2026-12-01", 5, "2026-12-24"], "3": ["2026-12-01", 7, "2026-12-01"]}
-    assert f.dates_sorties(pop, memo, j) == 0 and vus == ["2", "3"]
-    assert memo["1"][0] == "2026-12-01" and memo["2"] == ["2026-12-20", 6, "2026-12-25"]
+    monkeypatch.setattr(f, "appel_mu", lambda c, corps: vus.append(corps["search"]) or {"results": [{"record": {"release_date": "2026-12-20"}}, {"record": {"release_date": "2026-11-02"}}]})
+    x = lambda i, dc, et="cours", fin=None: {"b": i, "ids": [f"u:{i}"], "dc": dc, "et": et, "fin": fin, "maj": "2026-12-24"}
+    memo = {"1": [50, "2026-11-01", 1], "2": [50, "2026-11-01", 1], "6": [0, "", 1]}
+    f.dates_chapitres([x(1, 51), x(2, 50), x(3, 9), x(4, 9, "fini", "2020-02-02"), x(5, 9), x(6, 12)], memo, {"5": ["2026-12-01", 9, "2026-12-25"]}, JOUR)
+    assert vus == ["3"]   # une seule question : ni ancienne date connue, ni œuvre finie, ni déjà demandé
+    assert {i: v[1] for i, v in memo.items()} == {"1": "2026-12-24", "2": "2026-11-01", "3": "2026-12-20", "4": "2020-02-02", "5": "2026-12-01", "6": ""}
 
 
-def test_saisons_renumerotees(monkeypatch):
-    monkeypatch.setattr(f, "appel_mu", lambda c, corps=None: {"results": [{"record": {"chapter": x}} for x in ("235", "S3 24", "610-612", "598.5", None)]})
-    assert f.dernier_sorti({"series_id": 1, "latest_chapter": 235}, 598) == 612 and f.dernier_sorti({"series_id": 1, "latest_chapter": 700}, 598) == 700
-
-
-def test_relier(monkeypatch):
-    lignes, idx, mu = outils(monkeypatch)
-    r = lambda **t: f.relier(t, idx, lignes, mu)[:2]
-    assert r(t="Le mineur") == ("m:1", "sur") and r(t="the reader") == ("m:2", "sur")
-    assert r(t="Un Webtoon d ailleurs") == ("u:12", "sur") and r(t="Rien de tel") == (None, "introuvable")
-    assert r(t="Homonyme", ty="manhwa") == ("m:4", "sur") and r(t="X", lien="m:3") == ("m:3", "manuel")
-    assert mu.de_mal(1) == 10
-
-
-def test_fiche_mal():
-    k = f.depuis_mal(MAL[1])
-    assert k["t"] == "The Reader" and k["to"] == "Jeonjijeok" and k["ty"] == "manhwa" and k["ch"] is None and k["th"] == ["action", "shounen", "@Ana Li"]
-    assert f.depuis_mal(MAL[4])["ch"] == 120 and "th" not in f.depuis_mu(SERIES[2])
-    assert f.depuis_mu(m(9, "X", genres=("Drama", "Yaoi", "Shounen Ai", "School Life")))["g"] == ["Drama", "Boys Love", "School"]
+def test_relier():
+    cat = {"m:1": {"ty": "manga", "v": 9000}, "m:2": {"ty": "manhwa", "v": 100}, "b:3": {"ty": "manga", "v": 0}}
+    r = lambda t, v=None: f.relier(t, {"homonyme": ["m:1", "m:2"]}, {"seul": ["b:3"]}, cat, v)[:2]
+    assert r({"t": "Homonyme"}) == ("m:1", "sur") and r({"t": "Homonyme", "ty": "manhwa"}) == ("m:2", "sur") and r({"t": "Seul"}) == ("b:3", "sur") and r({"t": "Rien"}) == (None, "introuvable")
+    assert r({"t": "Rien"}, {"id": "m:2", "confiance": "sur"}) == ("m:2", "sur") and r({"t": "Rien", "lien": "m:9"}) == ("m:9", "manuel")
 
 
 def test_robot_entier(monkeypatch, capsys):
@@ -82,22 +71,22 @@ def test_robot_entier(monkeypatch, capsys):
         def set(s, v): s.v = v
     class Col(dict):
         def document(s, n): return s.setdefault(n, Doc())
-    dig = Col(manga_liste=Doc({"titres": [{"cle": "a", "t": "Secret du mineur", "q": "Le Mineur", "s": "encours", "ch": 100}, {"cle": "b", "t": "Un Webtoon d'ailleurs", "s": "encours", "ch": 7}]}), manga_etat=Doc({"series": {"m:5": {"s": "envie"}}}))
-    class Util:
-        def collection(s, n): return dig
+    dig = Col(manga_liste=Doc({"titres": [{"cle": "a", "t": "Secret", "q": "Le Mineur", "s": "encours", "ch": 100}, {"cle": "b", "t": "Autre nom", "s": "encours", "ch": 7}]}), manga_etat=Doc({"series": {"m:5": {"s": "envie"}}}),
+              manga=Doc({"fiches": [{"cle": "b", "id": "u:60735012287", "confiance": "sur"}]}))
     robot = Col()
     class Db:
         def collection(s, n):
-            if n == "robot_dig": return robot
-            return type("U", (), {"list_documents": lambda s: [Util()]})()
-    monkeypatch.setattr(f, "appel_mu", faux_mu)
+            return robot if n == "robot_dig" else type("U", (), {"list_documents": lambda s: [type("V", (), {"collection": lambda s, n: dig})()]})()
+    monkeypatch.setattr(f, "appel_mu", lambda c, corps: {"results": [{"record": {"release_date": "2026-12-20"}}]})
     monkeypatch.setattr(f, "lire_mal", lambda cle: {a["id"]: a for a in MAL})
+    monkeypatch.setattr(f, "lignes_mangabaka", lambda: [*lignes(), *[b'{"type": "novel"}'] * 50000])
     monkeypatch.setattr(f.fs, "connexion", lambda: Db())
     monkeypatch.setenv("MAL_CLIENT_ID", "x")
     assert f.main() == 0
-    lire = lambda n: json.loads(gzip.decompress(dig[n].v["gz"]))
-    k = {x["id"]: x for x in lire("manga_catalogue")}
-    assert k["m:1"]["dc"] == 130 and k["u:12"]["dc"] == 77 and k["m:5"]["et"] == "fini" and k["m:2"]["w"] == 9999 and k["m:2"]["de"] == "2026-12-20" and "de" not in k["m:5"] and k["m:1"]["img"] == "1/1.jpg"
-    assert [x["id"] for x in dig["manga"].v["fiches"]] == ["m:1", "u:12"] and len(lire("manga_index")) == 6
+    lu = lambda n: json.loads(gzip.decompress(dig[n].v["gz"]))
+    k, th = {x["id"]: x for x in lu("manga_catalogue")}, lu("manga_themes")
+    assert [th["noms"][n] for n in th["th"]["m:1"]] == ["dungeon", "@Ana Li"] and "th" not in k["m:1"]
+    assert k["m:2"]["w"] > k["u:60735012287"]["w"] > k["m:5"]["w"] > k["m:1"]["w"] and k["m:1"]["de"] == "2026-12-20" and k["m:5"]["de"] == "2021-05-01" and k["m:1"]["img"] == "1/1.jpg"
+    assert [x["id"] for x in dig["manga"].v["fiches"]] == ["m:1", "u:60735012287"] and len(lu("manga_index")) == 4
     sortie = capsys.readouterr().out
     assert not any(t in sortie for t in ("Mineur", "Webtoon", "Reader", "uid"))

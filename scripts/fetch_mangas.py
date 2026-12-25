@@ -1,47 +1,48 @@
 """Robot des mangas et webtoons (Dig). Reprend les outils de fetch_series.py et fetch_animes.py.
 
 Lit   utilisateurs/{uid}/dig/manga_liste, manga_etat
-Écrit utilisateurs/{uid}/dig/manga, manga_catalogue, manga_index
-      robot_dig/mu_liens (quel titre MangaUpdates est quel titre MyAnimeList), robot_dig/mu_dates (date du dernier chapitre des populaires)
-Sources : MyAnimeList (API officielle, secret MAL_CLIENT_ID) = notes, genres, images ; MangaUpdates (API publique) = dernier chapitre sorti et
-titres les plus suivis de la semaine. Conditions de MangaUpdates : s'identifier, espacer les appels, garder les réponses, la citer, ne pas copier
-la base, ne pas entraîner de modèle avec (ses genres et ses notes n'entrent donc pas dans les goûts).
+Écrit utilisateurs/{uid}/dig/manga, manga_catalogue, manga_themes (étiquettes, pour les goûts), manga_index
+      robot_dig/mb_chapitres (dernier chapitre et sa date, pour repérer les nouveaux d'un jour à l'autre)
+Sources : MangaBaka (fichier complet du jour, usage personnel, citée avec ses sources) = popularité, chapitres, état, genres, note Anime-Planet ;
+MyAnimeList (API officielle, secret MAL_CLIENT_ID) = notes, votes, résumés, auteurs ; MangaUpdates (API publique) = seulement la date du dernier
+chapitre des titres dont MangaBaka n'a pas encore montré de nouveau chapitre, demandée une fois par titre.
 Le dépôt et les journaux sont PUBLICS : on n'affiche que des comptes, jamais un titre, une note, un uid ni un extrait de clé.
 """
-import datetime as dt, difflib, gzip, json, os, re, sys, time
+import datetime as dt, gzip, json, os, re, subprocess, sys, time
 
 import fetch_animes as fa
 import fetch_series as fs
 
+MB = "https://api.mangabaka.org/v1/database/series.jsonl.zst"
 MU = "https://api.mangaupdates.com/v1"
-AGENT_MU = {"User-Agent": "Dig/1.0 (+https://github.com/Stroopies/jeux)"}
-PAUSE_MU = 1.0                        # la limite est de 2 recherches par seconde
+AGENT = {"User-Agent": "Dig/1.0 (+https://github.com/Stroopies/jeux)"}
+PAUSE_MU, MINUTES_MU = 1.0, 15
 CHAMPS = "alternative_titles,start_date,mean,num_scoring_users,media_type,num_chapters,genres,status,main_picture,nsfw,synopsis,authors{first_name,last_name}"
 TYPES_MAL = {"manga": "manga", "one_shot": "manga", "manhwa": "manhwa", "manhua": "manhua", "oel": "autre"}
-TYPES_MU = {"Manga": "manga", "Manhwa": "manhwa", "Manhua": "manhua"}
-GENRES_MU = {"Sci-fi": "Sci-Fi", "School Life": "School", "Yaoi": "Boys Love", "Shounen Ai": "Boys Love", "Yuri": "Girls Love", "Shoujo Ai": "Girls Love"}   # noms de MyAnimeList
-HORS_MU = {"Novel", "Artbook", "Doujinshi", "Drama CD"}
+TYPES_MB = {"manga": "manga", "manhwa": "manhwa", "manhua": "manhua", "oel": "autre", "other": "autre"}
+ETATS_MB = {"completed": "fini", "cancelled": "fini", "hiatus": "pause", "releasing": "cours"}
+GENRES_MB = {"Sci-fi": "Sci-Fi", "School Life": "School", "Yaoi": "Boys Love", "Shounen Ai": "Boys Love", "Yuri": "Girls Love", "Shoujo Ai": "Girls Love"}   # noms de MyAnimeList
 ADULTE = {"Hentai", "Erotica"}
+POIDS_TAGS = {"defining", "core"}      # étiquettes qui définissent l'œuvre ; les autres sont des détails
+CONVENABLE = {"safe", "suggestive"}   # le reste : onglet 18+, plus tard
+TOTAL = 12000                         # titres MyAnimeList lus, des plus suivis aux moins suivis
 POIDS = 5000                          # votes fictifs à 7
 SCORE_MIN, MEILLEURS_MAX = 7.5, 1000
 NOUV_NOTE, NOUV_VOTES, NOUV_JOURS = 7.0, 150, 365
-TOTAL = 12000                         # titres MyAnimeList lus, des plus suivis aux moins suivis
-PAGES_POPULAIRES = 12                 # pages de 50 titres, romans compris
+POPULAIRES, RANG_INDEX = 1000, 30000  # titres montrés dans « Populaires », rang maximal gardé pour la recherche
 IMAGES = "https://cdn.myanimelist.net/images/manga/"
-FACTEUR = 10000                       # popularité : 10 000 moins le rang de la semaine
-
-FICHES_MU = {}                        # fiches courtes déjà reçues, {id: fiche}
+FACTEUR = 1_000_000                   # popularité : un million moins le rang MangaBaka
 
 
-def appel_mu(chemin, corps=None):
-    """Appel MangaUpdates (GET, ou POST avec corps). None si 404 ; exception en cas de panne."""
+def appel_mu(chemin, corps):
+    """Appel MangaUpdates. None si 404 ; exception en cas de panne."""
     import requests
     code = ""
-    for essai in range(4):
+    for essai in range(3):
         time.sleep(PAUSE_MU)
         attente = 5 * (essai + 1)
         try:
-            r = requests.request("POST" if corps else "GET", MU + chemin, json=corps, timeout=40, headers=AGENT_MU)
+            r = requests.post(MU + chemin, json=corps, timeout=40, headers=AGENT)
             if r.status_code == 200:
                 return r.json()
             if r.status_code == 404:
@@ -74,6 +75,53 @@ def lire_mal(cle, total=TOTAL, pas=100):
     return {i: l for i, l in out.items() if l.get("media_type") in TYPES_MAL and l.get("nsfw") != "black" and not {g["name"] for g in l.get("genres") or []} & ADULTE}
 
 
+def lignes_mangabaka():
+    """Fichier complet du jour (environ 400 Mo), lu au fil de l'eau : c'est ce que MangaBaka demande plutôt que de parcourir son API."""
+    p = subprocess.Popen(["bash", "-o", "pipefail", "-c", f"curl -sSfL --retry 3 -A '{AGENT['User-Agent']}' {MB} | zstd -dc"], stdout=subprocess.PIPE)
+    yield from p.stdout
+    if p.wait():
+        raise RuntimeError("MangaBaka : téléchargement interrompu")
+
+
+def base36(t):
+    return int(t, 36) if t and re.fullmatch(r"[0-9a-z]+", t) else None
+
+
+def lire_mb(lignes, siens):
+    """Fiches courtes des titres utiles : les plus populaires, et les siens quel que soit leur rang. siens : ids « m: », « u: », « b: »"""
+    try:
+        from orjson import loads
+    except ImportError:
+        loads = json.loads
+    out, vus = [], 0
+    for l in lignes:
+        l = l.strip()
+        if not l:
+            continue
+        d = loads(l)
+        vus += 1
+        if d.get("type") not in TYPES_MB or d.get("state") != "active":
+            continue
+        s = d.get("source") or {}
+        rang = ((d.get("popularity") or {}).get("global") or {}).get("current")
+        mal, mu = (s.get("my_anime_list") or {}).get("id"), base36((s.get("manga_updates") or {}).get("id"))
+        ids = [f"m:{mal}" if mal else None, f"u:{mu}" if mu else None, f"b:{d['id']}"]
+        if not (rang and rang <= RANG_INDEX and d.get("content_rating") in CONVENABLE) and not siens & set(ids):
+            continue
+        titres = [t for t in d.get("titles") or [] if t.get("title")]
+        en = next((t["title"] for t in sorted(titres, key=lambda t: not t.get("is_primary")) if t.get("language") == "en"), None)
+        dates, c = d.get("published") or {}, d.get("cover") or {}
+        chap = re.match(r"\d+", str(d.get("total_chapters") or ""))
+        out.append({"b": d["id"], "ids": [i for i in ids if i], "t": en or d["title"], "to": d.get("romanized_title"), "noms": {fs.norm(t["title"]) for t in titres} | {fs.norm(d["title"])} - {""},
+                    "ty": TYPES_MB[d["type"]], "a": d.get("year"), "d": dates.get("start_date"), "fin": dates.get("end_date"), "et": ETATS_MB.get(d.get("status")), "dc": int(chap[0]) if chap else None,
+                    "g": list(dict.fromkeys(GENRES_MB.get(g, g) for g in d.get("genres") or [])), "n": round(d["rating"] / 10, 2) if d.get("rating") else None, "ap": (s.get("anime_planet") or {}).get("rating"),
+                    "th": [t["name"].lower() for t in d.get("tags_v2") or [] if t.get("weight") in POIDS_TAGS and t.get("name")], "rang": rang or 10 ** 9, "img": (c.get("x250") or {}).get("x1"), "r": d.get("description"), "u": d.get("canonical_url"), "maj": (d.get("last_updated_at") or "")[:10], "convenable": d.get("content_rating") in CONVENABLE})
+    print(f"MangaBaka : {vus} œuvres lues, {len(out)} gardées")
+    if vus < 50000:
+        raise RuntimeError("MangaBaka : fichier incomplet")
+    return out
+
+
 def score(note, votes):
     return round((votes * (note or 0) + POIDS * 7) / (votes + POIDS), 2)
 
@@ -83,174 +131,92 @@ def titres_mal(l):
     return [t for t in (l["title"], a.get("en"), *(a.get("synonyms") or [])) if t]
 
 
-def index_mal(lignes):
-    """{titre normalisé: [id MyAnimeList]}, le plus lu d'abord"""
-    idx = {}
-    for l in sorted(lignes.values(), key=lambda l: -(l.get("num_scoring_users") or 0)):
-        for c in {fs.norm(t) for t in titres_mal(l)} - {""}:
-            idx.setdefault(c, []).append(l["id"])
-    return idx
+def resume(t):
+    t = re.sub(r"\s+", " ", re.sub(r"\[Written by MAL Rewrite\]|\(Source:[^)]*\)|<[^>]+>", "", t or "")).strip()
+    return t[:260].rsplit(" ", 1)[0] + "…" if len(t) > 260 else t
 
 
 def depuis_mal(l):
     a, d = l.get("alternative_titles") or {}, l.get("start_date") or ""
     t, img = a.get("en") or l["title"], ((l.get("main_picture") or {}).get("medium") or "")
     fini = l.get("status") == "finished"
-    texte = re.sub(r"\s*\[Written by MAL Rewrite\]\s*", "", l.get("synopsis") or "").strip()
     noms = [" ".join(x for x in ((o.get("node") or {}).get("first_name"), (o.get("node") or {}).get("last_name")) if x) for o in l.get("authors") or []]
     genres = [g["name"] for g in l.get("genres") or []]
     return {"id": f"m:{l['id']}", "t": t, "to": l["title"] if l["title"] != t else None, "a": int(d[:4]) if d[:4].isdigit() else None, "d": d, "ty": TYPES_MAL[l["media_type"]], "g": genres,
             "n": l.get("mean"), "v": l.get("num_scoring_users") or 0, "c": score(l.get("mean"), l.get("num_scoring_users") or 0) if l.get("mean") else None,
-            "ch": l.get("num_chapters") if fini else None, "et": "fini" if fini else "pause" if l.get("status") == "on_hiatus" else "cours", "img": img,
-            "r": texte[:260].rsplit(" ", 1)[0] + "…" if len(texte) > 260 else texte, "th": [g.lower() for g in genres] + ["@" + n for n in noms if n]}
+            "dc": l.get("num_chapters") if fini else None, "et": "fini" if fini else "pause" if l.get("status") == "on_hiatus" else "cours", "img": img,
+            "r": resume(l.get("synopsis")), "th": ["@" + n for n in noms if n]}
 
 
-def genres_mu(m):
-    """Pour filtrer et masquer seulement, jamais pour les goûts."""
-    return list(dict.fromkeys(GENRES_MU.get(g.get("genre"), g.get("genre")) for g in m.get("genres") or [] if g.get("genre")))
+def completer(cat, mb, siens):
+    """Ajoute MangaBaka aux fiches MyAnimeList, crée celles qui manquent. {id de la fiche: fiche MangaBaka}"""
+    par = {}
+    for b in sorted(mb, key=lambda b: b["rang"]):
+        i = next((i for i in b["ids"] if i in siens), None) or next((i for i in b["ids"] if i in cat), b["ids"][0])   # ses titres gardent leur identifiant
+        if i in par:
+            continue
+        par[i] = b
+        k = cat.get(i)
+        if k is None:   # absent des plus suivis de MyAnimeList : note moyenne de MangaBaka
+            to = b["to"] if b["to"] and fs.norm(b["to"]) != fs.norm(b["t"]) else None
+            k = cat[i] = {"id": i, "t": b["t"], "to": to, "a": b["a"], "d": b["d"], "ty": b["ty"], "g": b["g"], "n": b["n"], "v": 0, "c": b["n"], "et": "cours", "img": b["img"], "r": resume(b["r"]), "src": "b"}
+        else:
+            k["g"] = [*k["g"], *(g for g in b["g"] if g in ("Boys Love", "Girls Love") and g not in k["g"])]
+        k["th"] = [*b["th"], *k.get("th", [])]
+        k.update({"dc": b["dc"] or k.get("dc"), "et": b["et"] or k["et"], "ap": b["ap"], "u": b["u"]})
+    return par
 
 
-def etat_mu(m):
-    """D'après le texte « 96 Chapters (Complete) ». `completed` ne veut dire que « entièrement traduit »."""
-    t = m.get("status") or ""
-    return "fini" if re.search(r"complete", t, re.I) and not re.search(r"ongoing|hiatus", t, re.I) else "cours"
-
-
-def depuis_mu(m):
-    """Titre absent de MyAnimeList (webtoon occidental, surtout). Ni goûts ni note prévue : la fiche n'a pas de thèmes."""
-    a, n, v = str(m.get("year") or "")[:4], m.get("bayesian_rating"), m.get("rating_votes") or 0
-    return {"id": f"u:{m['series_id']}", "t": m["title"], "a": int(a) if a.isdigit() else None, "ty": TYPES_MU.get(m.get("type"), "autre"), "g": genres_mu(m), "n": round(n, 2) if n else None, "v": v, "c": round(n, 2) if n else None,
-            "et": etat_mu(m), "img": ((m.get("image") or {}).get("url") or {}).get("thumb")}
-
-
-def dernier_sorti(m, lu):
-    """Dernier chapitre sorti. MangaUpdates repart parfois de 1 à chaque saison : si son numéro est sous le chapitre lu, on cherche le plus grand des sorties récentes."""
-    d = m.get("latest_chapter") or 0
-    if d and d >= (lu or 0):
-        return d
-    r = appel_mu("/releases/search", {"search": str(m["series_id"]), "search_type": "series", "perpage": 100, "orderby": "date", "asc": "desc"})
-    nums = [int(n) for x in (r or {}).get("results") or [] for n in re.findall(r"\d+", re.sub(r"\.\d+", "", (x.get("record") or {}).get("chapter") or ""))]
-    return max([d, *(n for n in nums if n < 3000)])
-
-
-def dates_sorties(pop, memo, aujourdhui):
-    """Date du dernier chapitre de chaque populaire. memo : {id MangaUpdates: [date, dernier chapitre, jour de lecture]}.
-    On ne redemande que si un chapitre est sorti depuis, ou après 14 jours. Renvoie le nombre d'appels ratés."""
-    j, vieux, rates = aujourdhui.isoformat(), (aujourdhui - dt.timedelta(days=14)).isoformat(), 0
-    for _, m in pop.values():
-        u, n = str(m["series_id"]), m.get("latest_chapter") or 0
-        if u in memo and memo[u][1] == n and memo[u][2] > vieux:
+def dates_chapitres(suivis, memo, anciennes, aujourdhui, minutes=MINUTES_MU):
+    """Date du dernier chapitre. memo : {id MangaBaka: [chapitres, date ou "", MangaUpdates déjà demandé]}.
+    Le nombre de chapitres a augmenté depuis hier : c'est une sortie. Avant d'en avoir vu une : MangaUpdates, une seule fois."""
+    j, limite, appels, rates = aujourdhui.isoformat(), time.time() + minutes * 60, 0, 0
+    for b in suivis:
+        c = memo.setdefault(str(b["b"]), [b["dc"] or 0, "", 0])
+        if (b["dc"] or 0) > c[0]:
+            if c[0]:
+                c[1] = max(c[1], min(b["maj"] or j, j))
+            c[0] = b["dc"]
+        if b["et"] == "fini" and b["fin"]:
+            c[1] = max(c[1], b["fin"] if b["fin"] <= j else "")
+            continue
+        mu = next((i[2:] for i in b["ids"] if i[0] == "u"), None)
+        if c[1] or c[2] or not mu:
+            continue
+        if mu in anciennes:
+            c[1], c[2] = anciennes[mu][0], 1
+            continue
+        if time.time() > limite or rates > 5:   # le reste attend le prochain passage
             continue
         try:
-            r = appel_mu("/releases/search", {"search": u, "search_type": "series", "perpage": 5, "orderby": "date", "asc": "desc"})
+            r = appel_mu("/releases/search", {"search": mu, "search_type": "series", "perpage": 5, "orderby": "date", "asc": "desc"})
             d = max((x["record"].get("release_date") or "" for x in (r or {}).get("results") or []), default="")
-            memo[u] = [d if d <= j else j, n, j]
+            c[1], c[2] = min(d, j), 1
+            appels += 1
         except RuntimeError:
             rates += 1
-            if rates > 5:   # en panne : on garde les dates connues
-                break
-    return rates
+    return appels, rates
 
 
-def comics(d):
-    return [r for r in (d or {}).get("results") or [] if (r.get("record") or {}).get("type") not in HORS_MU]
-
-
-def meilleur(titre, resultats):
-    """(résultat le plus ressemblant, 'sur' | 'doute' | None, autres). Compare au titre qui a répondu : MangaUpdates connaît tous les noms d'une œuvre."""
-    cible, notes = fs.norm(titre), []
-    for r in resultats:
-        s = max(difflib.SequenceMatcher(None, cible, fs.norm(t)).ratio() for t in (r.get("hit_title") or "", r["record"]["title"]))
-        notes.append((s, r["record"].get("rating_votes") or 0, r["record"]))
-    notes.sort(key=lambda x: (-(x[0] >= 0.97), -x[1] if x[0] >= 0.97 else -x[0]))
-    if not notes:
-        return None, None, []
-    return notes[0][2], "sur" if notes[0][0] >= 0.88 else "doute", [x[2] for x in notes[1:3]]
-
-
-class MangaUpdates:
-    """Correspondance avec MyAnimeList, gardée d'un jour à l'autre pour ne pas redemander."""
-
-    def __init__(self, idx, lignes, memo):
-        if memo.get("_n") != TOTAL:   # plus de titres lus sur MyAnimeList qu'avant : les absents sont à rechercher de nouveau
-            memo = {u: m for u, m in memo.items() if m and u != "_n"} | {"_n": TOTAL}
-        self.idx, self.lignes, self.memo, self.fiches = idx, lignes, memo, {}   # memo : {id MangaUpdates: id MyAnimeList ou 0}
-        self.vers_mu = {m: int(u) for u, m in memo.items() if m and u != "_n"}
-
-    def fiche(self, u):
-        if u not in self.fiches:
-            self.fiches[u] = appel_mu(f"/series/{u}")
-        return self.fiches[u]
-
-    def candidat(self, titres, type_mu, annee):
-        ty = TYPES_MU.get(type_mu)
-        for t in titres:
-            for i in self.idx.get(fs.norm(t), ()):
-                l = self.lignes[i]
-                a = str(l.get("start_date") or "")[:4]
-                if annee and a.isdigit() and abs(int(a) - annee) > 2 or ty and TYPES_MAL[l["media_type"]] != ty:
-                    continue
-                return i
-        return 0
-
-    def mal(self, rec):
-        """Id MyAnimeList d'un titre MangaUpdates, 0 si absent"""
-        u = str(rec["series_id"])
-        if u not in self.memo:
-            a = str(rec.get("year") or "")[:4]
-            a = int(a) if a.isdigit() else None
-            i = self.candidat([rec["title"]], rec.get("type"), a)
-            if not i:   # tous les autres noms de l'œuvre
-                f = self.fiche(rec["series_id"]) or {}
-                i = self.candidat([x["title"] for x in f.get("associated") or []], rec.get("type"), a)
-            self.memo[u] = i
-            if i:
-                self.vers_mu.setdefault(i, rec["series_id"])
-        return self.memo[u]
-
-    def de_mal(self, i):
-        """Id MangaUpdates d'un titre MyAnimeList, ou None"""
-        if i not in self.vers_mu:
-            l = self.lignes[i]
-            for t in dict.fromkeys(titres_mal(l)[:2]):
-                r, conf, _ = meilleur(t, [r for r in comics(appel_mu("/series/search", {"search": t, "perpage": 10})) if TYPES_MU.get(r["record"].get("type"), "autre") == TYPES_MAL[l["media_type"]]])
-                if conf == "sur" and self.mal(r) in (0, i):
-                    self.vers_mu[i] = r["series_id"]
-                    self.memo[str(r["series_id"])] = i
-                    break
-        return self.vers_mu.get(i)
-
-
-def populaires(mu):
-    """{id: (rang de la semaine, fiche MangaUpdates)}"""
-    out, rang = {}, 0
-    for p in range(1, PAGES_POPULAIRES + 1):
-        for r in comics(appel_mu("/series/search", {"orderby": "week_pos", "perpage": 50, "page": p})):
-            m = r["record"]
-            if {g.get("genre") for g in m.get("genres") or []} & {"Hentai", "Adult"}:
-                continue
-            rang += 1
-            i = mu.mal(m)
-            out.setdefault(f"m:{i}" if i else f"u:{m['series_id']}", (rang, m))
-    return out
-
-
-def relier(t, idx, lignes, mu):
-    """(id 'm:…' ou 'u:…' ou None, confiance, autres ids) d'un titre du sheet"""
+def relier(t, idx, mb_noms, cat, veille):
+    """(id de fiche ou None, confiance, autres ids) d'un titre du sheet. Un lien déjà trouvé ne bouge plus."""
     if t.get("lien"):
         return t["lien"], "manuel", []
-    titre = t.get("q") or t["t"]
-    c = [i for i in idx.get(fs.norm(titre), ()) if not t.get("ty") or TYPES_MAL[lignes[i]["media_type"]] == t["ty"]]
-    v = lambda i: lignes[i].get("num_scoring_users") or 0
-    if c and (len(c) == 1 or v(c[0]) >= 5 * v(c[1])):
-        return f"m:{c[0]}", "sur", []
-    r, conf, autres = meilleur(titre, [r for r in comics(appel_mu("/series/search", {"search": titre, "perpage": 10})) if not t.get("ty") or TYPES_MU.get(r["record"].get("type"), "autre") in (t["ty"], "autre")])
-    if not r:
-        return (f"m:{c[0]}", "doute", [f"m:{i}" for i in c[1:3]]) if c else (None, "introuvable", [])
-    nom = lambda m: f"m:{i}" if (i := mu.mal(m)) else f"u:{m['series_id']}"
-    for m in [r, *autres]:
-        FICHES_MU[m["series_id"]] = m
-    return nom(r), conf, [nom(m) for m in autres]
+    if veille and veille.get("confiance") in ("sur", "manuel") and veille.get("id") in cat:
+        return veille["id"], veille["confiance"], []
+    n = fs.norm(t.get("q") or t["t"])
+    c = [i for i in dict.fromkeys([*idx.get(n, []), *mb_noms.get(n, [])]) if not t.get("ty") or cat[i]["ty"] in (t["ty"], "autre")]
+    if not c:
+        return None, "introuvable", []
+    return (c[0], "sur", []) if len(c) == 1 or (cat[c[0]]["v"] or 0) >= 5 * (cat[c[1]]["v"] or 1) else (c[0], "doute", c[1:3])
+
+
+def lire_gz(doc, defaut):
+    x = doc.get()
+    try:
+        return json.loads(gzip.decompress(x.to_dict()["gz"])) if x.exists else defaut
+    except Exception:
+        return defaut
 
 
 def main():
@@ -261,114 +227,78 @@ def main():
         c = u.collection("dig")
         d, e = c.document("manga_liste").get(), c.document("manga_etat").get()
         if d.exists:
-            listes.append((c, d.to_dict().get("titres") or [], (e.to_dict() or {}).get("series") or {} if e.exists else {}))
+            m = c.document("manga").get()
+            liens = {f["cle"]: f for f in ((m.to_dict() or {}).get("fiches") or [])} if m.exists else {}
+            listes.append((c, d.to_dict().get("titres") or [], (e.to_dict() or {}).get("series") or {} if e.exists else {}, liens))
     print(f"Connexion à Firestore réussie, {len(listes)} liste(s) de mangas")
-    lignes = lire_mal(os.environ["MAL_CLIENT_ID"].strip())
+    siens = {i for _, titres, etat, liens in listes for i in [*(f["id"] for f in liens.values() if f.get("id") and f.get("confiance") != "doute"), *etat, *(t["lien"] for t in titres if t.get("lien"))] if i[1:2] == ":"}
+    lignes, robot = lire_mal(os.environ["MAL_CLIENT_ID"].strip()), db.collection("robot_dig")
     cat = {k["id"]: k for k in map(depuis_mal, lignes.values())}
-    idx, robot = index_mal(lignes), db.collection("robot_dig")
-    d = robot.document("mu_liens").get()
-    mu = MangaUpdates(idx, lignes, json.loads(gzip.decompress(d.to_dict()["gz"])) if d.exists else {})
     print(f"MyAnimeList : {len(cat)} mangas, manhwas et manhuas {chrono()}")
-    pop = {}
+    mb = lire_mb(lignes_mangabaka(), siens)   # en panne : tout s'arrête ici, les données de la veille restent
+    par = completer(cat, mb, siens)
+    print(f"Fiches : {len(cat)} dont {sum(k.get('src') == 'b' for k in cat.values())} hors MyAnimeList {chrono()}")
+    pop = [i for i, b in sorted(par.items(), key=lambda x: x[1]["rang"]) if b["convenable"]][:POPULAIRES]
+    memo, anciennes = lire_gz(robot.document("mb_chapitres"), {}), lire_gz(robot.document("mu_dates"), {})
     try:
-        pop = populaires(mu)
-    except Exception as e:   # panne non bloquante : popularité de la veille
-        print("Populaires en panne :", type(e).__name__, str(e)[:40] if isinstance(e, RuntimeError) else "")
-    print(f"MangaUpdates : {len(pop)} titres suivis cette semaine, dont {sum(i[0] == 'm' for i in pop)} reliés à MyAnimeList {chrono()}")
-    for i, (_, m) in pop.items():
-        FICHES_MU[m["series_id"]] = m
-        cat.setdefault(i, depuis_mu(m))
-    dates = {}
-    try:
-        x = robot.document("mu_dates").get()
-        dates = json.loads(gzip.decompress(x.to_dict()["gz"])) if x.exists else {}
-        manques = dates_sorties(pop, dates, aujourdhui)
-        robot.document("mu_dates").set({"gz": fs.paquet(dates)})
-        jours = lambda n: (aujourdhui - dt.timedelta(days=n)).isoformat()
-        de = [dates.get(str(m["series_id"]), [""])[0] for _, m in pop.values()]
-        print("Populaires avec un chapitre récent :", ", ".join(f"{sum(d >= jours(n) for d in de)} en {n} j" for n in (7, 31, 92, 365)), f"· {manques} raté(s) {chrono()}")
-    except Exception as e:   # panne non bloquante
-        print("Dates des chapitres en panne :", type(e).__name__)
-    j, depuis = aujourdhui.isoformat(), (aujourdhui - dt.timedelta(days=NOUV_JOURS)).isoformat()
-    meilleurs = sorted((k for k in cat.values() if (k["c"] or 0) >= SCORE_MIN and k["id"][0] == "m"), key=lambda k: -k["c"])[:MEILLEURS_MAX]
+        appels, rates = dates_chapitres([par[i] for i in dict.fromkeys([*pop, *(i for i in siens if i in par)])], memo, anciennes, aujourdhui)
+    finally:   # même interrompu, ce qui a été lu sert demain
+        robot.document("mb_chapitres").set({"gz": fs.paquet(memo)})
+    for r, i in enumerate(pop):
+        cat[i]["w"] = FACTEUR - r
+    for i, b in par.items():
+        if str(b["b"]) in memo:
+            cat[i]["de"] = memo[str(b["b"])][1]
+    jours = lambda n: (aujourdhui - dt.timedelta(days=n)).isoformat()
+    print("Populaires avec un chapitre récent :", ", ".join(f"{sum((cat[i].get('de') or '') >= jours(n) for i in pop)} en {n} j" for n in (7, 31, 92, 365)), f"sur {len(pop)} · {appels} dates demandées, {rates} raté(s) {chrono()}")
+    j, depuis = aujourdhui.isoformat(), jours(NOUV_JOURS)
+    meilleurs = sorted((k for k in cat.values() if (k["c"] or 0) >= SCORE_MIN and not k.get("src")), key=lambda k: -k["c"])[:MEILLEURS_MAX]
     nouveaux = [k for k in cat.values() if depuis <= (k.get("d") or "") <= j and (k["n"] or 0) >= NOUV_NOTE and k["v"] >= NOUV_VOTES]
     print(f"Meilleurs : {len(meilleurs)} · nouveaux : {len(nouveaux)}")
-    rates = 0
-    try:
-        for c, titres, etat in listes:
-            try:
-                veille = {k["id"]: k for k in json.loads(gzip.decompress(c.document("manga_catalogue").get().to_dict()["gz"]))}
-            except Exception:
-                veille = {}
-            comptes, sorties = {}, []
-            for t in titres:
-                try:
-                    i, conf, autres = relier(t, idx, lignes, mu)
-                except RuntimeError:
-                    i, conf, autres = None, "introuvable", []
-                    rates += 1
-                comptes.setdefault(t.get("s"), {}).setdefault(conf, 0)
-                comptes[t.get("s")][conf] += 1
-                sorties.append({"cle": t["cle"], "confiance": conf, "id": i, "autres": autres})
-            siens = {f["id"] for f in sorties if f["id"]} | {a for f in sorties for a in f["autres"]} | {i for i, e in etat.items() if e.get("s") and e["s"] != "non"}
-            for i in siens:   # hors de MyAnimeList
-                if i not in cat and i[0] == "u":
-                    try:
-                        m = FICHES_MU.get(int(i[2:])) or mu.fiche(int(i[2:]))
-                        if m:
-                            cat[i] = depuis_mu(m)
-                    except RuntimeError:
-                        rates += 1
-                    if i not in cat and i in veille:
-                        cat[i] = veille[i]
-            lus, chap = 0, {f["id"]: t.get("ch") for f, t in zip(sorties, titres)} | {i: e["ch"] for i, e in etat.items() if e.get("ch")}
-            for i in sorted(siens):   # dernier chapitre sorti de tout ce qu'il suit
-                if i not in cat:
-                    continue
-                try:
-                    u = int(i[2:]) if i[0] == "u" else mu.de_mal(int(i[2:]))
-                    m = u and mu.fiche(u)
-                    sorti = m and dernier_sorti(m, chap.get(i))
-                except RuntimeError:
-                    m, rates = None, rates + 1
-                if m:
-                    cat[i].update({"dc": sorti, "mu": m.get("url")})
-                    if i[0] == "u":
-                        cat[i]["et"] = etat_mu(m)
-                    lus += bool(sorti)
-                elif i in veille:
-                    cat[i].update({x: veille[i][x] for x in ("dc", "mu") if x in veille[i]})
-            for i, (r, m) in pop.items():
-                cat[i]["w"] = FACTEUR - r
-                cat[i]["de"] = dates.get(str(m["series_id"]), [None])[0]
-                cat[i]["dc"] = max(cat[i].get("dc") or 0, m.get("latest_chapter") or 0)
-                cat[i].setdefault("mu", m.get("url"))
-                cat[i]["g"] = [*cat[i]["g"], *(g for g in genres_mu(m) if g in ("Boys Love", "Girls Love") and g not in cat[i]["g"])]   # parfois absent de MyAnimeList
-            if not pop:
-                for i, k in veille.items():
-                    if k.get("w"):
-                        cat.setdefault(i, k).update({"w": k["w"], "de": k.get("de")})
-            sel = {k["id"]: k for k in [*meilleurs, *nouveaux, *(cat[i] for i in (pop or [i for i, k in veille.items() if k.get("w")])), *(cat[i] for i in siens if i in cat)]}
-            def court(k):
-                k = {x: v for x, v in k.items() if v not in (None, "", [], 0)}
-                if k.get("img", "").startswith(IMAGES):
-                    k["img"] = k["img"][len(IMAGES):]
-                return k
-            l = [court(k) for k in sel.values()]
+    idx, noms = {}, {}
+    for l in sorted(lignes.values(), key=lambda l: -(l.get("num_scoring_users") or 0)):
+        for n in {fs.norm(t) for t in titres_mal(l)} - {""}:
+            idx.setdefault(n, []).append(f"m:{l['id']}")
+    for i, b in par.items():
+        for n in b["noms"]:
+            noms.setdefault(n, []).append(i)
+
+    def court(k):
+        k = {x: v for x, v in k.items() if v not in (None, "", [], 0)}
+        if k.get("img", "").startswith(IMAGES):
+            k["img"] = k["img"][len(IMAGES):]
+        return k
+    for c, titres, etat, liens in listes:
+        veille = {k["id"]: k for k in lire_gz(c.document("manga_catalogue"), [])}
+        for i in siens:   # un titre à lui qui disparaît des sources garde sa fiche d'hier
+            if i not in cat and i in veille:
+                cat[i] = {"n": None, "v": 0, "c": None, "a": None, **veille[i]}
+        comptes, sorties = {}, []
+        for t in titres:
+            i, conf, autres = relier(t, idx, noms, cat, liens.get(t["cle"]))
+            comptes.setdefault(t.get("s"), {}).setdefault(conf, 0)
+            comptes[t.get("s")][conf] += 1
+            sorties.append({"cle": t["cle"], "confiance": conf, "id": i, "autres": autres})
+        suivis = {f["id"] for f in sorties if f["id"]} | {a for f in sorties for a in f["autres"]} | {i for i, e in etat.items() if e.get("s") and e["s"] != "non"}
+        sel = {k["id"]: k for k in [*meilleurs, *nouveaux, *(cat[i] for i in pop), *(cat[i] for i in suivis if i in cat)]}
+        noms_th, par_th = {}, {}
+        for k in sel.values():
+            par_th[k["id"]] = [noms_th.setdefault(t, len(noms_th)) for t in k.get("th", [])]
+        themes = fs.paquet({"noms": list(noms_th), "th": {i: x for i, x in par_th.items() if x}})
+        l = [court({x: v for x, v in k.items() if x != "th"}) for k in sel.values()]
+        gz = fs.paquet(l)
+        if len(gz) > 1_000_000:   # limite d'un document Firestore : les résumés des titres qu'il ne suit pas partent d'abord
+            l = [{x: v for x, v in k.items() if x != "r" or k["id"] in suivis} for k in l]
             gz = fs.paquet(l)
-            if len(gz) > 1_000_000:   # limite d'un document Firestore : les résumés des titres qu'il ne suit pas partent d'abord
-                l = [{x: v for x, v in k.items() if x != "r" or k["id"] in siens} for k in l]
-                gz = fs.paquet(l)
-            index, maj = fs.paquet([[k["id"], k["t"], k["a"], k["n"], k["v"], k.get("to"), k["ty"]] for k in sorted(cat.values(), key=lambda k: -k["v"]) if k["n"]]), int(time.time() * 1000)
-            c.document("manga_catalogue").set({"maj": maj, "gz": gz})
-            c.document("manga_index").set({"maj": maj, "gz": index})
-            c.document("manga").set({"maj": maj, "fiches": sorties, "mode": "mangaupdates" if pop else "veille"})
-            print("Liens :", json.dumps(comptes, ensure_ascii=False, sort_keys=True), f"· dernier chapitre connu pour {lus} titres suivis sur {len(siens)}")
-            print(f"Catalogue : {len(l)} titres, dont {sum(k['id'][0] == 'u' for k in l)} hors MyAnimeList, images {sum('img' in k for k in l)}, {len(gz) // 1024} Ko · index {len(index) // 1024} Ko · {rates} appel(s) raté(s)")
-    finally:   # même interrompu, ce qui a été relié sert demain
-        robot.document("mu_liens").set({"gz": fs.paquet(mu.memo)})
+        index, maj = fs.paquet([[k["id"], k["t"], k["a"], k["n"], k["v"], k.get("to"), k["ty"], 1 if k.get("src") else 0] for k in sorted(cat.values(), key=lambda k: (-k["v"], par[k["id"]]["rang"] if k["id"] in par else 10 ** 9)) if k["n"]]), int(time.time() * 1000)
+        c.document("manga_catalogue").set({"maj": maj, "gz": gz})
+        c.document("manga_themes").set({"maj": maj, "gz": themes})
+        c.document("manga_index").set({"maj": maj, "gz": index})
+        c.document("manga").set({"maj": maj, "fiches": sorties, "mode": "mangabaka"})
+        print("Liens :", json.dumps(comptes, ensure_ascii=False, sort_keys=True), f"· dernier chapitre connu pour {sum(bool(cat[i].get('dc')) for i in suivis if i in cat)} titres suivis sur {len(suivis)}")
+        print(f"Catalogue : {len(l)} titres, dont {sum('src' in k for k in l)} hors MyAnimeList, notes Anime-Planet {sum('ap' in k for k in l)}, images {sum('img' in k for k in l)}, {len(gz) // 1024} Ko · étiquettes pour {len(par_th)} titres, {len(themes) // 1024} Ko · index {len(index) // 1024} Ko")
     print(f"Terminé {chrono()}")
-    return 1 if rates > 20 else 0
+    return 0
 
 
 if __name__ == "__main__":

@@ -64,20 +64,19 @@ const Gouts = (() => {
     for (const x of l) { if (!pv.has(x.id) || pv.get(x.id).c !== (x.k || {}).c) pv.set(x.id, { c: (x.k || {}).c, p: prevoir(x, G, media) }); x.pv = pv.get(x.id).p; }
     return G;
   }
-  // Mangas : leurs notes et celles des autres médias, dans un profil séparé, pour que les séries, animés et films ne changent pas
-  // Désactivé (25/12/2026) : sur ses 29 notes de mangas, lien nul avec ses vraies notes (-0,04 ; mangas seuls -0,12 ; public 0,10). À remesurer vers 60 notes.
-  const MANGAS = false;
+  // Mangas : leurs notes et celles des autres médias, dans un profil séparé, pour que les séries, animés et films ne changent pas.
+  // Mesuré sur 35 notes : 0,17 avec les étiquettes MangaBaka (public seul 0,16 ; genres seuls -0,15). À remesurer vers 60 notes
   function predireMangas(l) {
-    if (!MANGAS) return null;
     const c = cle + JSON.stringify([l.length, l.filter(vu).map(x => [x.id, x.n ?? null])]);
     if (c !== cleM) { cleM = c; GM = apprendre({ ...xs, manga: l }); gardeM = new Map(); }
-    for (const x of l) { const c1 = (x.k || {}).c; if (!gardeM.has(x.id) || gardeM.get(x.id).c !== c1) gardeM.set(x.id, { c: c1, p: x.k && x.k.th ? prevoir(x, GM, "manga") : null }); x.pv = gardeM.get(x.id).p; }
+    for (const x of l) { const c1 = (x.k || {}).c; if (!gardeM.has(x.id) || gardeM.get(x.id).c !== c1) gardeM.set(x.id, { c: c1, p: prevoir(x, GM, "manga") }); x.pv = gardeM.get(x.id).p; }
     return GM;
   }
   // Pourquoi l'avis du public n'est pas la note affichée par IMDb ou MyAnimeList (question de Gaylor)
   function publicTxt(k, p, manga) {
     const mal = !!(k.se && k.mn), brute = mal ? k.mn : k.nr || k.n, votes = mal ? k.mv : k.v, suite = mal ? k.ct && Math.abs(k.ct - k.c) > 0.001 : !!k.nr;
     if (!brute) return "";
+    if (k.src) return `Avis du public : MangaBaka ${dec(brute, 2)} → ${dec(p.public)} sur ton échelle de notes.`;
     return `Avis du public : ${mal || manga ? "MyAnimeList" : "IMDb"} ${dec(brute, 2)}${suite ? " pour ce qu'il te reste à voir" : ""} → ${dec(k.c, 2)} en tenant compte du nombre de votes (${Number(votes || 0).toLocaleString("fr-FR")}) → ${dec(p.public)} sur ton échelle de notes.`;
   }
   function expliquer(x, media) {

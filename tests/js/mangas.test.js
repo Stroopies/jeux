@@ -26,7 +26,7 @@ test("numérotation différente : rien à lire, puis compté à partir du décal
   assert.deepEqual([x({}), x({ dec: 363 }), x({ dec: 363, k: k("m:1", { dc: 260 }) })], [0, 0, 25]);
 });
 test("sélections : populaires strict, meilleurs avec ses titres, nouveautés plus souples", () => {
-  const xs = [[k("m:1", { w: 10 })], [k("m:2", { w: 20, c: 6 }), "envie"], [k("m:3", { c: 7.1, n: 7.2, v: 400 })], [k("u:4", { c: 9 })], [k("m:5", { w: 30 }), "non"]].map(([k, s = null]) => ({ id: k.id, s, k }));
+  const xs = [[k("m:1", { w: 10 })], [k("m:2", { w: 20, c: 6 }), "envie"], [k("m:3", { c: 7.1, n: 7.2, v: 400 })], [k("u:4", { c: 9, src: "b" })], [k("m:5", { w: 30 }), "non"]].map(([k, s = null]) => ({ id: k.id, s, k }));
   assert.deepEqual([M.selection(xs, "populaires"), M.selection(xs, "meilleurs"), M.selection(xs, "meilleurs", true)].map(l => l.map(x => x.id).sort()), [["m:1", "m:2"], ["m:1", "m:2"], ["m:1", "m:2", "m:3", "u:4"]]);
   assert.ok(M.passe(k("a", { et: "fini" }), { genres: ["Action"], sortie: "2020", etat: "fini" }) && !M.passe(k("a"), { genres: [], sortie: "", etat: "fini" }));
 });

@@ -1,7 +1,7 @@
 /* Dig — mangas et webtoons : Découvrir / Suivi / Mes mangas. Même principe que films.js. Données privées (Firestore) :
-   dig/manga_liste = import du sheet ; dig/manga, manga_catalogue, manga_index = robot (MyAnimeList, MangaUpdates) ; dig/manga_etat = actions.
-   Fiche courte k : {id « m:… » MyAnimeList ou « u:… » MangaUpdates,t titre,to titre original,a année,d début,ty manga|manhwa|manhua|autre,g genres,n note,v votes,c score,
-   ch nombre de chapitres si terminé,dc dernier chapitre sorti,et cours|fini|pause,w popularité de la semaine,de date du dernier chapitre (populaires),img,r résumé,mu lien MangaUpdates,th thèmes}.
+   dig/manga_liste = import du sheet ; dig/manga, manga_catalogue, manga_themes, manga_index = robot (MangaBaka, MyAnimeList) ; dig/manga_etat = actions.
+   Fiche courte k : {id « m:… » MyAnimeList ou, sinon, « u:… » MangaUpdates, « b:… » MangaBaka,t titre,to titre original,a année,d début,ty manga|manhwa|manhua|autre,g genres,n note,v votes,c score,
+   dc dernier chapitre sorti,et cours|fini|pause,w popularité (MangaBaka),ap note Anime-Planet sur 5,src « b » = note de MangaBaka,de date du dernier chapitre (populaires),img,r résumé,u lien MangaBaka,th thèmes}.
    `ch` d'un titre = dernier chapitre lu. Statuts : envie, encours, pause, arret, fini, non. Les notes comptent aussi pour une lecture en cours. */
 const Mangas = (() => {
   const CACHE = "pioche.manga1", PAS = 24, RETARD = 20;   // « Lire 20+ » dans son sheet : à rattraper à partir de 20 chapitres
@@ -29,7 +29,7 @@ const Mangas = (() => {
     for (const [id, e] of Object.entries(etat)) if (!out.has(id) && e.titre && e.s) out.set(id, { id, k: e.fiche || null, ...e });
     return [...out.values()].map(x => ({ ...x, lu: LUS.includes(x.s) }));
   }
-  // `dec` : décalage retenu avec « Je suis à jour » quand MangaUpdates numérote autrement (webtoons à saisons, One-Punch Man…)
+  // `dec` : décalage retenu avec « Je suis à jour » quand MangaBaka numérote autrement (webtoons à saisons, One-Punch Man…)
   const brut = x => Math.max((x.k || {}).dc || 0, (x.k || {}).ch || 0), decale = x => !!brut(x) && x.ch != null && brut(x) + (x.dec || 0) < x.ch;
   const dernier = x => (brut(x) && !decale(x) ? brut(x) + (x.dec || 0) : 0);
   const retard = x => (x.ch == null || !dernier(x) ? 0 : Math.max(0, dernier(x) - x.ch));
@@ -44,7 +44,7 @@ const Mangas = (() => {
   // « Populaires » : strict, seulement les titres dont un chapitre est sorti depuis moins de `jours` jours (0 = tous), comme les séries. « Meilleurs » : ses titres à lire et à rattraper y sont toujours. « Moins d'un an » : seuil plus souple
   function selection(xs, vue, recents, jours = 0) {
     const min = jours && xs.some(x => x.k && x.k.de) ? new Date(Date.now() - jours * 864e5).toISOString().slice(0, 10) : "";
-    const ok = vue === "populaires" ? x => x.k.w > 0 && (x.k.de || "") >= min : x => (recents ? x.k.n >= 7 && x.k.v >= 150 : x.k.c >= 7.5 && x.k.id[0] === "m") || x.s === "envie" || aRattraper(x);
+    const ok = vue === "populaires" ? x => x.k.w > 0 && (x.k.de || "") >= min : x => (recents ? x.k.n >= 7 && x.k.v >= 150 : x.k.c >= 7.5 && !x.k.src) || x.s === "envie" || aRattraper(x);
     return xs.filter(x => x.k && x.s !== "non" && ok(x)).sort(vue === "populaires" ? (a, b) => b.k.w - a.k.w : (a, b) => pour(b) - pour(a));
   }
 
@@ -59,12 +59,12 @@ const Mangas = (() => {
   const affiche = x => `<div class="affiche">${x.k && x.k.img ? `<img loading="lazy" referrerpolicy="no-referrer" src="${esc(img(x.k))}" alt="" onerror="this.remove()">` : ""}<span>${esc(x.titre)}</span></div>`;
   const chaps = k => { const n = Math.max(k.ch || 0, k.dc || 0); return k.et === "fini" ? `terminé${n ? `, ${ent(n)} chapitres` : ""}` : `${k.et === "pause" ? "en pause" : "en cours"}${n ? `, ${ent(n)} chapitres` : ""}`; };
   const infos = k => [TYPE1[k.ty], k.a, chaps(k)].filter(Boolean).join(" · "), genres = k => (k.g || []).map(g => GENRES[g]).filter(Boolean).join(", ");
-  const source = k => k.n ? `<div class="sub">${k.id[0] === "m" ? "MyAnimeList" : "MangaUpdates"} ${dec(k.n, 2)} · ${ent(k.v || 0)} votes</div>` : "";
+  const source = k => { const l = [k.n && (k.src ? `MangaBaka ${dec(k.n, 2)}` : `MyAnimeList ${dec(k.n, 2)} · ${ent(k.v || 0)} votes`), k.ap && `Anime-Planet ${dec(k.ap)}/5`].filter(Boolean); return l.length ? `<div class="sub">${l.join(" · ")}</div>` : ""; };
   const bt = (act, txt, plein, extra = "") => `<button class="btn small${plein ? "" : " ghost"}" data-mact="${act}" ${extra}>${txt}</button>`;
   const blocScore = x => pour(x) ? `<div class="scoreS" title="${x.pv ? "Note prévue pour toi" : "Score public"}">${chiffre(x)}<small>${x.pv ? "/ 10 prévu" : "score"}</small></div>` : "";
   const btNote = x => bt("noter", x.n != null ? `★ ${fmt(x.n)}/10` : "☆ Noter");
   const chapitre = x => `<label class="chap">Lu <input type="number" inputmode="numeric" min="0" step="1" data-mchg="ch" value="${x.ch ?? ""}" aria-label="Dernier chapitre lu de ${esc(x.titre)}">${dernier(x) ? ` / ${ent(dernier(x))}` : ""}</label>${retard(x) || x.ch == null && dernier(x) ? bt("ajour", "À jour", true) : decale(x) && x.k.et !== "fini" ? bt("caler", "Je suis à jour") : ""}`;
-  const retardTxt = x => { const r = retard(x), k = x.k || {}; return r ? `<b class="noto">${ent(r)} chapitre${r > 1 ? "s" : ""} à lire</b>${k.et === "fini" ? " · œuvre terminée" : ""}` : [dernier(x) && x.ch != null ? "à jour" : dernier(x) ? "" : decale(x) ? `MangaUpdates compte autrement (${ent(brut(x))})` : "dernier chapitre inconnu", k.et === "fini" ? "œuvre terminée" : k.et === "pause" ? "publication en pause" : ""].filter(Boolean).join(" · "); };
+  const retardTxt = x => { const r = retard(x), k = x.k || {}; return r ? `<b class="noto">${ent(r)} chapitre${r > 1 ? "s" : ""} à lire</b>${k.et === "fini" ? " · œuvre terminée" : ""}` : [dernier(x) && x.ch != null ? "à jour" : dernier(x) ? "" : decale(x) ? `MangaBaka compte autrement (${ent(brut(x))})` : "dernier chapitre inconnu", k.et === "fini" ? "œuvre terminée" : k.et === "pause" ? "publication en pause" : ""].filter(Boolean).join(" · "); };
   function boutons(x) {
     if (x.s === "encours") return chapitre(x);
     if (x.lu) return btNote(x) + (x.s === "fini" ? "" : bt("commence", "Reprendre"));
@@ -97,7 +97,7 @@ const Mangas = (() => {
     const pop = D.vue === "populaires", tout = selection(D.xs, D.vue, D.filtres.sortie === "an", periode()).filter(x => !cachee(x) && passe(x.k, D.filtres) && (!type() || x.k.ty === type()));
     if (pop && triPop() === "score") tout.sort((a, b) => pour(b) - pour(a));
     const deja = tout.filter(x => x.lu && !aRattraper(x)), l = D.lus ? tout : tout.filter(x => !deja.includes(x));
-    const aide = pop ? `Les plus suivis cette semaine sur <a href="https://www.mangaupdates.com/stats/new" target="_blank" rel="noopener">MangaUpdates</a>.` : D.gouts ? `Les mieux notés de MyAnimeList, classés par note prévue d'après tes ${D.gouts.N} notes (mangas, animés, séries et films).` : "Les mieux notés de MyAnimeList, note tirée vers 7 quand il y a peu de votes.";
+    const aide = pop ? `Les plus populaires d'après <a href="https://mangabaka.org" target="_blank" rel="noopener">MangaBaka</a>, parmi ceux qui ont un chapitre récent.` : D.gouts ? `Les mieux notés de MyAnimeList, classés par note prévue d'après tes ${D.gouts.N} notes (mangas, animés, séries et films).` : "Les mieux notés de MyAnimeList, note tirée vers 7 quand il y a peu de votes.";
     return `<div class="decouvrir"><aside>${panneau()}</aside><div>${seg("vueD", [["populaires", "Populaires"], ["meilleurs", "Meilleurs"]], D.vue)}
       <div class="chips periode"><span class="sub">Type :</span>${Object.entries(TYPES).map(([v, t]) => puce("type", v, t, type() === v)).join("")}</div>
       ${pop ? `<div class="chips periode"><span class="sub">Dernier chapitre sorti depuis :</span>${PERIODES.map(([v, t]) => puce("periode", String(v), t, periode() === v)).join("")}</div><div class="chips periode"><span class="sub">Trier par :</span>${[["vues", "Popularité"], ["score", "Score"]].map(([v, t]) => puce("triPop", v, t, triPop() === v)).join("")}</div>` : ""}
@@ -130,7 +130,7 @@ const Mangas = (() => {
     accueil.innerHTML = rail.length ? `<h2 class="gap">Mangas et webtoons populaires <button class="lien" data-mact="allerD">Tout voir</button></h2><div class="rail">${rail.map(x => `<button class="vign" data-mact="fiche" data-mid="${esc(x.id)}">${affiche(x)}<span class="sub"><b class="noto">${pour(x) ? chiffre(x) : ""}</b> · ${x.k.a || ""}</span></button>`).join("")}</div>` : "";
     el.innerHTML = `<nav class="sousnav">${[["decouvrir", "Découvrir"], ["suivi", "Suivi" + past], ["mes", "Mes mangas"]].map(([v, t]) => `<button data-mact="ecran" data-v="${v}" class="${v === D.ecran ? "on" : ""}">${t}</button>`).join("")}</nav><button class="champ" data-mact="chercher">${LOUPE} Rechercher un manga ou un webtoon…</button>` +
       { decouvrir, suivi, mes }[D.ecran]() +
-      `<p class="meta pied">Notes, genres, images et résumés : <a href="https://myanimelist.net" target="_blank" rel="noopener">MyAnimeList</a> (API officielle). Chapitres sortis et popularité : <a href="https://www.mangaupdates.com" target="_blank" rel="noopener">MangaUpdates</a>. Mis à jour le ${new Date(D.robot.maj).toLocaleString("fr-FR", { dateStyle: "long", timeStyle: "short" })}.</p>`;
+      `<p class="meta pied">Popularité, chapitres et étiquettes : <a href="https://mangabaka.org" target="_blank" rel="noopener">MangaBaka</a> et ses sources, dont <a href="https://www.anime-planet.com" target="_blank" rel="noopener">Anime-Planet</a>. Notes, images et résumés : <a href="https://myanimelist.net" target="_blank" rel="noopener">MyAnimeList</a> (API officielle). Certaines dates : <a href="https://www.mangaupdates.com" target="_blank" rel="noopener">MangaUpdates</a>. Mis à jour le ${new Date(D.robot.maj).toLocaleString("fr-FR", { dateStyle: "long", timeStyle: "short" })}.</p>`;
   }
 
   // ---------- fiche ----------
@@ -139,7 +139,7 @@ const Mangas = (() => {
     const k = x.k || {}, dlg = $("#ficheDlg"), auteurs = [...new Set((k.th || []).filter(t => t[0] === "@").map(t => t.slice(1)))].slice(0, 3).join(", ");
     const acts = [!x.s || x.s === "non" ? bt("envie", "+ À lire") : "", x.s === "envie" ? bt("retablir", "Retirer de ma liste") : "", x.s !== "encours" ? bt("commence", x.lu ? "Je le reprends" : "Je le lis") : bt("pause", "En pause"), x.lu ? btNote(x) : "", x.s !== "fini" ? bt("fini", x.lu ? "J'ai fini" : "Déjà lu") : "",
       x.s === "encours" || x.s === "pause" ? bt("arret", "J'arrête") : "", x.lu ? bt("retablir", "Pas lu") : x.s !== "non" ? bt("non", "Pas pour moi") : bt("retablir", "Rétablir")].join("");
-    const liens = [id[0] === "m" ? `<a href="https://myanimelist.net/manga/${esc(id.slice(2))}" target="_blank" rel="noopener">Voir sur MyAnimeList</a>` : "", /^https:\/\/www\.mangaupdates\.com\//.test(k.mu || "") ? `<a href="${esc(k.mu)}" target="_blank" rel="noopener">MangaUpdates</a>` : ""].filter(Boolean).join(" · ");
+    const liens = [id[0] === "m" ? `<a href="https://myanimelist.net/manga/${esc(id.slice(2))}" target="_blank" rel="noopener">Voir sur MyAnimeList</a>` : "", /^https:\/\/mangabaka\.org\//.test(k.u || "") ? `<a href="${esc(k.u)}" target="_blank" rel="noopener">MangaBaka</a>` : ""].filter(Boolean).join(" · ");
     $("#ficheCorps").innerHTML = `<div class="ficheS" data-mid="${esc(id)}"><div class="haut">${affiche(x)}<div><div class="tete"><h3>${esc(x.titre)}</h3>${blocScore(x)}</div>
         ${k.to ? `<div class="sub">${esc(k.to)}</div>` : ""}<div class="sub">${esc([infos(k), genres(k)].filter(Boolean).join(" · "))}</div>${auteurs ? `<div class="sub">De ${esc(auteurs)}</div>` : ""}${source(k)}${x.s ? `<span class="badge st">${LIB[x.s]}</span>` : ""}</div></div>
       ${x.pv ? Gouts.expliquer(x, "manga") : ""}${k.r ? `<p><span class="badge gray">EN</span> ${esc(k.r)}</p>` : ""}
@@ -153,7 +153,7 @@ const Mangas = (() => {
     const ok = (...l) => l.some(t => { const p = " " + plat(t || ""); return m.every(w => p.includes(" " + w)); }), n = (q.match(/myanimelist\.net\/manga\/(\d+)/) || [])[1], lien = n && "m:" + n;
     const miens = D.xs.filter(x => x.s && x.s !== "non" && ok(x.titre, x.k && x.k.to)).slice(0, 8), pris = new Set(miens.map(x => x.id)), autres = [];
     for (const i of D.index || []) if (autres.length < 20 && !pris.has(i[0]) && (lien ? i[0] === lien : ok(i[1], i[5]))) {
-      const x = D.parId.get(i[0]) || { id: i[0], titre: i[1], s: null, k: { id: i[0], t: i[1], to: i[5], a: i[2], n: i[3], v: i[4], ty: i[6], c: score(i[3], i[4]) } }; D.parId.set(i[0], x); autres.push(x); }
+      const x = D.parId.get(i[0]) || { id: i[0], titre: i[1], s: null, k: { id: i[0], t: i[1], to: i[5], a: i[2], n: i[3], v: i[4], ty: i[6], ...(i[7] ? { src: "b", c: i[3] } : { c: score(i[3], i[4]) }) } }; D.parId.set(i[0], x); autres.push(x); }
     const li = x => `<li><button class="resu" data-mact="fiche" data-mid="${esc(x.id)}"><span>${esc(x.titre)}${x.k && x.k.to ? ` <span class="muted">(${esc(x.k.to)})</span>` : ""} <span class="meta">${x.k && x.k.a || ""}</span></span><span class="meta">${x.s ? LIB[x.s] : pour(x) ? chiffre(x) : ""}</span></button></li>`;
     res.innerHTML = (miens.length ? `<h4>Mes mangas</h4><ul class="plain">${miens.map(li).join("")}</ul>` : "") + (autres.length ? `<h4>Tous les titres</h4><ul class="plain">${autres.map(li).join("")}</ul>` : D.index ? (miens.length ? "" : vide("Aucun titre trouvé. Tu peux aussi coller un lien MyAnimeList.")) : vide("Chargement de l'index…"));
   }
@@ -224,7 +224,7 @@ const Mangas = (() => {
   function cacher() { return Coffre.ecrire(CACHE, { liste: D.liste, robot: D.robot, etat: D.etat, cat: D.cat, catMaj: D.catMaj }); }
   async function catalogue() {
     if (!D.robot || D.catMaj === D.robot.maj) return;
-    try { const p = await D.m.lirePaquet("manga_catalogue"); if (p) { D.cat = p.donnees; D.catMaj = p.maj; cacher(); rendre(); } } catch (e) { toast("Catalogue de mangas indisponible : " + (e.message || e)); }
+    try { const [p, t] = await Promise.all([D.m.lirePaquet("manga_catalogue"), D.m.lirePaquet("manga_themes").catch(() => null)]); if (p) { if (t) for (const k of p.donnees) k.th = (t.donnees.th[k.id] || []).map(i => t.donnees.noms[i]); D.cat = p.donnees; D.catMaj = p.maj; cacher(); rendre(); } } catch (e) { toast("Catalogue de mangas indisponible : " + (e.message || e)); }
   }
   function ouvrir(m) {   // appelé quand l'utilisateur est connecté
     if (D.suivi) return;
