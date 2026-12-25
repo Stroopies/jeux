@@ -92,7 +92,7 @@ def test_mangas_dates_albums():
 
 def test_mangas_par_auteur():
     A = {f.fm.cle_auteur("MIURA Kentarou"): ["berserk"], f.fm.cle_auteur("Stan Lee"): ["ultimo"], f.fm.cle_auteur("Osamu Dazai"): ["nolongerhuman"]}
-    m = lambda titre, auteur, cat=4, bulle=True: [{"t": titre, "sn": None, "cat": cat, "bulle": bulle, "l": 10, "au": [auteur]}]
+    m = lambda titre, auteur, cat=4, bulle=True: [{"t": titre, "s": None, "sn": None, "cat": cat, "bulle": bulle, "l": 10, "au": [auteur]}]
     p = {1: m("Berserk Deluxe Edition", "Kentaro Miura"), 2: m("Autre dessin", "Kentaro Miura"), 3: m("Ultimo", "Stan Lee"), 4: m("Spider", "Stan Lee"), 5: m("Hulk", "Stan Lee"), 6: m("No Longer Human", "Osamu Dazai", 1, False), 7: m("Berserk (Light Novel)", "Kentaro Miura", 1)}
     assert f.mangas_reconnus(p, A) == {1, 2, 3}   # un auteur de comics qui a signé un manga garde ses comics ; un roman adapté reste un roman
 
