@@ -100,13 +100,24 @@ def mangas_reconnus(paquets_livres, auteurs_mangas):
     return trouves | {cle for cle, aut in bds.items() if any(sum(de[a]) * 2 >= len(de[a]) for a in aut)}
 
 
-def est_manga(l):
+def est_dessine(l):
+    """La moitié des lecteurs au moins ont lu un tome dessiné : Hardcover range « Y: The Last Man » parmi les livres."""
+    return sum(b["l"] for b in l if b["cat"] == 4 or b["bulle"]) * 2 > sum(b["l"] for b in l)
+
+
+def est_manga(l, auteurs_mangas):
     """Livres d'une même série : un manga si une part notable de ses lecteurs a un tome étiqueté ainsi. Les romans (« light novels ») restent."""
     if any(re.search(r"\(manga\)", b["sn"] or b["t"], re.I) for b in l[:1]):
         return True
     if re.search(r"novel", l[0]["sn"] or l[0]["t"], re.I) or sum(b["cat"] == 10 for b in l) * 2 > len(l):
         return False
-    return sum(b["l"] for b in l if b["manga"]) >= 0.2 * sum(b["l"] for b in l)
+    return any(a in auteurs_mangas for b in l[:3] for a in map(fm.cle_auteur, b["au"])) and sum(b["l"] for b in l if b["manga"]) >= 0.2 * sum(b["l"] for b in l)   # « Scott Pilgrim » et « Monstress » portent aussi l'étiquette
+
+
+def part_dessin(tags):
+    """Poids de « comics », « graphic novel »… face au genre le plus cité : une étiquette isolée ne fait pas une BD."""
+    g = [t for t in tags.get("Genre") or [] if t.get("tag")]
+    return max((t.get("count") or 1 for t in g if re.search(r"manga|manhwa|manhua|webtoon|comic|graphic novel", t["tag"], re.I)), default=0) / max([t.get("count") or 1 for t in g] or [1])
 
 
 def alleger(b):
@@ -118,7 +129,7 @@ def alleger(b):
     brut = [t["tag"].lower() for c in ("Genre", "Tag") for t in tags.get(c) or [] if t.get("tag")]
     return {"id": b["id"], "t": b["title"], "slug": b.get("slug"), "d": date(b.get("release_date")), "n": float(b.get("rating") or 0), "v": b.get("ratings_count") or 0, "l": b.get("users_count") or 0, "cat": b.get("book_category_id"),
             "essai": b.get("literary_type_id") == 2, "recueil": bool(b.get("compilation")), "img": b["cached_image"] if isinstance(b.get("cached_image"), str) else None, "g": prend("Genre", 9), "m": [t for t in prend("Mood", 5) if t in AMBIANCES],
-            "manga": any(re.search(r"\bmanga\b|manhwa|manhua|webtoon", t) for t in brut), "bulle": any(re.search(r"manga|manhwa|manhua|webtoon|comic|graphic novel", t) for t in brut), "au": auteurs(b.get("cached_contributors")), "alt": [t for t in b.get("alternative_titles") or [] if isinstance(t, str)],
+            "manga": any(re.search(r"\bmanga\b|manhwa|manhua|webtoon", t) for t in brut), "bulle": part_dessin(tags) >= 0.3, "au": auteurs(b.get("cached_contributors")), "alt": [t for t in b.get("alternative_titles") or [] if isinstance(t, str)],
             "r": r if len(r) <= 260 else r[:260].rsplit(" ", 1)[0] + "…", "fr": titre_fr(((b.get("editions") or [{}])[0]).get("title")),
             "s": s.get("id") if f.get("position") is not None and (s.get("primary_books_count") or 0) >= 2 else None, "sn": s.get("name")}
 
@@ -134,13 +145,17 @@ def note(n, v, sorte):
 
 def tomes(l, j):
     """[numéro, titre, date, note sur 10, votes, lecteurs, id] : un livre par numéro entier, le plus lu ; ni intégrales, ni doublons."""
-    par = {}
-    for x in l or []:
-        b, p = x.get("book") or {}, x.get("position")
-        if not b or b.get("canonical_id") or b.get("compilation") or p is None or p != int(p) or p < 1:
-            continue
-        if int(p) not in par or (b.get("users_count") or 0) > (par[int(p)].get("users_count") or 0):
-            par[int(p)] = b
+    def lire(recueils):
+        par = {}
+        for x in l or []:
+            b, p = x.get("book") or {}, x.get("position")
+            if not b or b.get("canonical_id") or b.get("compilation") and not recueils or p is None or p != int(p) or p < 1:
+                continue
+            if int(p) not in par or (b.get("users_count") or 0) > (par[int(p)].get("users_count") or 0):
+                par[int(p)] = b
+        return par
+    par, tout = lire(False), lire(True)
+    par = tout if len(tout) > 2 * len(par) else par   # les albums reliés de comics sont tous marqués « compilation »
     out = [[p, b["title"], date(b.get("release_date")), round(2 * float(b.get("rating") or 0), 2), b.get("ratings_count") or 0, b.get("users_count") or 0, b["id"]] for p, b in sorted(par.items())]
     return [t for i, t in enumerate(out) if t[0] <= 3 * (i + 1) + 5]   # « tome 1963 » : une année, pas un numéro
 
@@ -181,12 +196,29 @@ def fiche_serie(s, connus, sorte, j):
             "tm": [[t[0], t[1], t[2][:10], t[3], t[4]] for t in tm], "alt": [x for b in connus for x in (b["t"], b["fr"], *b["alt"])] + [t[1] for t in tm], "x": 1 if sorte == "bd" else None, "li": [t[6] for t in tm] + [b["id"] for b in connus]}
 
 
-def series_bd(appel_wiki):
+CATEGORIES_WP = ["Série de bande dessinée française", "Série de bande dessinée belge", "Série de bande dessinée suisse", "Série de bande dessinée franco-belge", "Série Dupuis", "Série Dargaud", "Série Le Lombard", "Série Casterman", "Série Soleil Productions", "Série Bamboo Édition", "Série Les Humanoïdes associés"]
+
+
+def series_wikipedia(appel_wiki):
+    """Identifiants Wikidata des séries rangées dans ces catégories de Wikipédia : « Gaston » et « Les Tuniques bleues » n'ont ni langue ni pays dans Wikidata."""
+    out = set()
+    for c in CATEGORIES_WP:
+        suite, base = {}, {"action": "query", "format": "json", "formatversion": 2, "generator": "categorymembers", "gcmtitle": "Catégorie:" + c, "gcmnamespace": 0, "gcmlimit": 500, "prop": "pageprops", "ppprop": "wikibase_item", "maxlag": 5}
+        for _ in range(20):
+            d = appel_wiki("POST", "https://fr.wikipedia.org/w/api.php", data={**base, **suite})
+            out |= {(p.get("pageprops") or {}).get("wikibase_item") for p in (d.get("query") or {}).get("pages", [])}
+            suite = d.get("continue")
+            if not suite:
+                break
+    return out - {None}
+
+
+def series_bd(appel_wiki, en_plus=()):
     """Séries et romans graphiques en français d'après Wikidata. {Q: {fr, en, art, au, g, d, fin}} Les identifiants d'abord, les détails par 200 : en une fois, le délai est dépassé."""
     lire = lambda q: appel_wiki("POST", "https://query.wikidata.org/sparql", data={"query": q, "format": "json"})["results"]["bindings"]
     val = lambda l, c: (l.get(c) or {}).get("value") or ""
     num = lambda v: v.rsplit("/", 1)[1]
-    ids = sorted({num(val(l, "s")) for q in ("?s wdt:P407|wdt:P364 wd:Q150 . ?s wdt:P31/wdt:P279* wd:Q1004", "VALUES ?c { wd:Q142 wd:Q31 wd:Q39 } ?s wdt:P495 ?c . ?s wdt:P31/wdt:P279* wd:Q14406742") for l in lire("SELECT DISTINCT ?s WHERE { %s }" % q)})
+    ids = sorted({num(val(l, "s")) for q in ("?s wdt:P407|wdt:P364 wd:Q150 . ?s wdt:P31/wdt:P279* wd:Q1004", "VALUES ?c { wd:Q142 wd:Q31 wd:Q39 } ?s wdt:P495 ?c . ?s wdt:P31/wdt:P279* wd:Q14406742") for l in lire("SELECT DISTINCT ?s WHERE { %s }" % q)} | set(en_plus))
     out, albums = {}, {}
     for k in range(0, len(ids), 200):
         lot = "VALUES ?s { " + " ".join("wd:" + i for i in ids[k:k + 200]) + " } "
@@ -247,10 +279,10 @@ def relier_bd(wiki, series, seuls):
 
 
 # Contrôle à chaque passage, sur des titres connus de tous (rien de Gaylor) : (où ils doivent être, titres)
-TEMOINS = [("bd", ["Watchmen", "Saga", "Batman: Year One", "The Sandman", "Persepolis", "Blacksad", "Heartstopper", "Scott Pilgrim", "Maus", "Bone", "Hellboy", "Invincible", "The Walking Dead", "Calvin and Hobbes", "Sin City", "V for Vendetta", "Y: The Last Man", "Preacher", "Fables", "Locke & Key", "Monstress", "Daredevil", "Ms. Marvel",
+TEMOINS = [("bd", ["Watchmen", "Saga", "Batman: Year One", "The Sandman", "Persepolis", "Blacksad", "Heartstopper", "Scott Pilgrim", "Maus", "Bone", "Hellboy", "Invincible (Collected Editions)", "The Walking Dead", "Calvin and Hobbes", "Sin City", "V for Vendetta", "Y: The Last Man", "Preacher (9-Volume Edition)", "Fables", "Locke & Key", "Monstress", "Daredevil: Yellow", "Ms. Marvel (2014)",
                    "Largo Winch", "Les Tuniques bleues", "Thorgal", "Lanfeust de Troy", "XIII", "Astérix", "Les Aventures de Tintin", "Gaston", "Spirou et Fantasio", "Lucky Luke", "Blake et Mortimer", "L'Arabe du futur", "Les Vieux Fourneaux", "Le Chat du rabbin", "Valérian et Laureline", "Les Schtroumpfs", "L'Incal", "Blueberry"]),
-           ("livre", ["No Longer Human", "Dune", "Harry Potter", "1984", "The Stormlight Archive", "The Hobbit", "Battle Royale", "All You Need Is Kill", "Kafka on the Shore"]),
-           (None, ["Berserk", "Death Note", "Chainsaw Man", "One-Punch Man", "Fullmetal Alchemist", "Spy x Family", "Jujutsu Kaisen", "Vagabond", "Bleach", "Naruto", "One Piece", "Dragon Ball", "Tokyo Ghoul", "My Hero Academia", "Dandadan", "Haikyu!!", "Berserk Deluxe Edition", "Villains Are Destined to Die (Manga)", "Goodnight Punpun", "Gantz", "Vinland Saga", "Slam Dunk", "The Cosmere", "Middle Earth"])]
+           ("livre", ["No Longer Human", "Dune", "Harry Potter", "1984", "The Stormlight Archive", "The Hobbit, or There and Back Again", "Battle Royale", "All You Need Is Kill", "Kafka on the Shore"]),
+           (None, ["Berserk", "Death Note", "Chainsaw Man", "One-Punch Man", "Fullmetal Alchemist", "Spy x Family", "Jujutsu Kaisen", "Bleach", "Naruto", "One Piece", "Dragon Ball", "Tokyo Ghoul", "My Hero Academia", "Dandadan", "Haikyu!!", "Berserk Deluxe Edition", "Villains Are Destined to Die (Manga)", "Goodnight Punpun", "Gantz", "Vinland Saga", "Slam Dunk", "The Cosmere", "Middle Earth"])]
 
 
 def controle(tous):
@@ -318,7 +350,7 @@ def main():
         paquet.setdefault(b["s"] or f"l{b['id']}", []).append(b)
     par_auteur = fm.lire_gz(db.collection("robot_dig").document("mangakas"), {})
     reconnus = mangas_reconnus(paquet, par_auteur)
-    mangas = {b["id"] for c, l in paquet.items() if c in reconnus or est_manga(l) and (l[0]["s"] or l[0]["cat"] == 4) for b in l}
+    mangas = {b["id"] for c, l in paquet.items() if c in reconnus or est_manga(l, par_auteur) and (l[0]["s"] or l[0]["cat"] == 4) for b in l}
     print(f"Mangas reconnus par auteur et titre : {len(reconnus)}, d'après {len(par_auteur)} auteurs")
     print(f"Tendances : {len(rang)} · mangas écartés (ils ont leur onglet) : {len(mangas)} {chrono()}")
 
@@ -326,7 +358,9 @@ def main():
     wiki, vues = {}, {}
     try:
         appel_wiki = fs.appel_wikimedia()
-        wiki = series_bd(appel_wiki)
+        categories = series_wikipedia(appel_wiki)
+        wiki = series_bd(appel_wiki, categories)
+        print(f"Wikipédia : {len(categories)} séries dans les catégories, présentes {len(categories & set(wiki))}")
         vues = vues_fr(appel_wiki, sorted({o["art"] for o in wiki.values() if o["art"]}))
     except Exception as e:   # étape non bloquante
         print("Wikidata indisponible :", type(e).__name__)
@@ -381,16 +415,17 @@ def main():
         if re.search(r"single issues", s["name"], re.I) or ailleurs * 2 >= len(tm) > 0:   # numéros vendus à l'unité, ou univers (« Cosmere ») dont les livres ont déjà leur propre série
             univers += 1
             continue
-        bd = sum(b["l"] for b in l if b["cat"] == 4) * 2 > sum(b["l"] for b in l) if l else False
+        bd = bool(l) and est_dessine(l)
         k = fiche_serie(s, l, "bd" if bd else "livre", j)
         if k and not (set(k["li"][:1]) & pris):
             pris.update(k["li"])
             cat[k["id"]] = k
     for b in par.values():
-        if b["cat"] == 4 and re.search(r"\b(vol(ume)?\.?|#)\s*([2-9]|\d\d)", b["t"], re.I):
+        dessin = est_dessine([b])
+        if dessin and re.search(r"\bvol(ume)?\.?\s*([2-9]|\d\d)|#\s*\d", b["t"], re.I):
             continue   # un tome isolé d'une série absente
-        if b["id"] not in pris and b["id"] not in mangas and not (b["recueil"] and b["s"]):
-            cat[f"l:{b['id']}"] = fiche_livre(b, "bd" if b["cat"] == 4 else "livre", j)
+        if b["id"] not in pris and b["id"] not in mangas and not (b["recueil"] and b["s"] and not dessin):
+            cat[f"l:{b['id']}"] = fiche_livre(b, "bd" if dessin else "livre", j)
     alias = {f"l:{b}": i for i, k in cat.items() for b in k["li"] if f"l:{b}" in suivis and i != f"l:{b}"}   # un livre seul devenu série
     alias.update({f"s:{s['id']}": f"w:{q}" for q, s in liens.items() if "book_series" in s and f"s:{s['id']}" in suivis})
     suivis = {alias.get(i, i) for i in suivis}
@@ -406,9 +441,6 @@ def main():
     print("Univers et numéros à l'unité ignorés :", univers, "· fiches :", {s: len(l) for s, l in tous.items()}, "· BD par type :", {t: sum(k["ty"] == t for k in tous["bd"]) for t in ("fb", "comics", "rg")}, "· franco-belge notées :", sum(k["ty"] == "fb" and bool(k["n"]) for k in tous["bd"]), chrono())
 
     controle(tous)
-    for t in ("Scott Pilgrim", "Invincible", "Y: The Last Man", "Preacher", "Monstress", "Daredevil", "Ms. Marvel", "Tuniques", "Gaston", "The Hobbit", "Battle Royale", "Vagabond"):   # diagnostic
-        x = fs.norm(t)
-        print("DIAG", t, "| fiches :", [(k["id"], k["t"], k.get("ty"), k["l"]) for l in tous.values() for k in l if x in fs.norm(k["t"])][:5], "| paquets :", [(c, l[0]["sn"] or l[0]["t"], l[0]["cat"], l[0]["au"][:2], sum(b["l"] for b in l), "auteur+titre" if c in reconnus else "etiquette" if est_manga(l) else "garde") for c, l in paquet.items() if x in fs.norm(l[0]["sn"] or l[0]["t"])][:7], "| wiki :", [(q, o["fr"], o["au"][:2], q in liens) for q, o in wiki.items() if x in fs.norm(o["fr"])][:4])
     maj = int(time.time() * 1000)
     for sorte, l in tous.items():
         l.sort(key=lambda k: -k["w"])

@@ -51,7 +51,7 @@ def test_robot_entier(monkeypatch, capsys):
     class Col(dict):
         def document(s, n): return s.setdefault(n, Doc())
     dig = Col(serie_liste=Doc({}), livre_etat=Doc({"series": {"l:1": {"s": "encours", "ch": 1, "titre": "Secret"}}}))
-    monkeypatch.setattr(f.fs, "connexion", lambda: type("Db", (), {"collection": lambda s, n: Col() if n == "robot_dig" else type("U", (), {"list_documents": lambda s: [type("V", (), {"collection": lambda s, n: dig})()]})()})())
+    monkeypatch.setattr(f.fs, "connexion", lambda: type("Db", (), {"collection": lambda s, n: Col(mangakas=Doc({"gz": f.fs.paquet({f.fm.cle_auteur("Ana Li"): ["autre"]})})) if n == "robot_dig" else type("U", (), {"list_documents": lambda s: [type("V", (), {"collection": lambda s, n: dig})()]})()})())
     monkeypatch.setenv("FIREBASE_SERVICE_ACCOUNT", "x"); monkeypatch.setenv("HARDCOVER_TOKEN", "x")
     romans, bds = [b(1, "Secret", 500, serie=5, pos=1, fr="Le Secret"), b(2, "Seul", 90, d="2026-11-01", alt=["Alone"])], [b(3, "Watch", 300, cat=4), b(4, "Naru", 900, cat=4, genre="Manga")]
     wd = {"Q1": {"fr": "Lanfeust", "en": None, "art": "Lanfeust", "au": ["Didier Tarquin"], "g": ["fantasy comics"], "d": "1994-01-01", "fin": ""}, "Q2": {"fr": "Inconnue", "en": None, "art": "Inconnue", "au": [], "g": [], "d": "", "fin": ""}}
@@ -62,7 +62,7 @@ def test_robot_entier(monkeypatch, capsys):
         c = v["w"].get("book_category_id") or {}
         return {"books": bds if c.get("_eq") == 4 else romans if c.get("_in") and "release_date" not in v["w"] else []}
     monkeypatch.setattr(f, "hc", hc)
-    monkeypatch.setattr(f.fs, "appel_wikimedia", lambda: None); monkeypatch.setattr(f, "series_bd", lambda a: wd); monkeypatch.setattr(f, "vues_fr", lambda a, t: {"Lanfeust": 40, "Inconnue": 5})
+    monkeypatch.setattr(f.fs, "appel_wikimedia", lambda: None); monkeypatch.setattr(f, "series_bd", lambda a, b=(): wd); monkeypatch.setattr(f, "series_wikipedia", lambda a: {"Q1"}); monkeypatch.setattr(f, "vues_fr", lambda a, t: {"Lanfeust": 40, "Inconnue": 5})
     assert f.main() == 0
     lu = lambda n: json.loads(gzip.decompress(dig[n].v["gz"]))
     k, bd = {x["id"]: x for x in lu("livre_catalogue")}, {x["id"]: x for x in lu("bd_catalogue")}
@@ -73,9 +73,13 @@ def test_robot_entier(monkeypatch, capsys):
 
 
 def test_mangas_dates_albums():
-    m = lambda i, cat, manga, lecteurs=100, nom=None: {"id": i, "t": "T", "sn": nom, "cat": cat, "manga": manga, "l": lecteurs, "s": 1}
-    assert f.est_manga([m(1, 1, False, 300), m(2, 4, True, 100)]) and not f.est_manga([m(1, 1, False, 900), m(2, 1, True, 100)])
-    assert f.est_manga([m(1, 4, False, nom="Apothecary (Manga)")]) and not f.est_manga([m(1, 1, True, nom="Heaven (Novel)")])
+    m = lambda i, cat, manga, lecteurs=100, nom=None: {"id": i, "t": "T", "sn": nom, "cat": cat, "manga": manga, "l": lecteurs, "s": 1, "au": ["Ana Li"]}
+    A = {f.fm.cle_auteur("Ana Li"): ["x"]}
+    assert f.est_manga([m(1, 1, False, 300), m(2, 4, True, 100)], A) and not f.est_manga([m(1, 1, False, 900), m(2, 1, True, 100)], A) and not f.est_manga([m(1, 4, True)], {})
+    assert f.est_manga([m(1, 4, False, nom="Apothecary (Manga)")], {}) and not f.est_manga([m(1, 1, True, nom="Heaven (Novel)")], A)
+    c = lambda **k: f.part_dessin({"Genre": [{"tag": a, "count": n} for a, n in k.items()]})
+    assert c(Comics=4, Fantasy=10) >= 0.3 > c(Comics=1, Fantasy=100)
+    assert [x[0] for x in f.tomes([t(1, 1, compilation=True), t(2, 2, compilation=True)], J)] == [1, 2]
     assert f.date("0010-01-01") == "" and f.date("1965-01-01")
     u = "http://www.wikidata.org/entity/"
     v = lambda **k: {a: {"value": b} for a, b in k.items()}
