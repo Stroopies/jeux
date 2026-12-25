@@ -198,10 +198,13 @@ def fiche_serie(s, connus, sorte, j):
 
 CATEGORIES_WP = ["Série de bande dessinée française", "Série de bande dessinée belge", "Série de bande dessinée suisse", "Série de bande dessinée franco-belge", "Série Dupuis", "Série Dargaud", "Série Le Lombard", "Série Casterman", "Série Soleil Productions", "Série Bamboo Édition", "Série Les Humanoïdes associés"]
 
+ARTICLES_WP = ["Les Tuniques bleues"]   # séries hors de ces catégories : en ajouter ici si une BD connue manque
+
 
 def series_wikipedia(appel_wiki):
     """Identifiants Wikidata des séries rangées dans ces catégories de Wikipédia : « Gaston » et « Les Tuniques bleues » n'ont ni langue ni pays dans Wikidata."""
-    out = set()
+    d = appel_wiki("POST", "https://fr.wikipedia.org/w/api.php", data={"action": "query", "format": "json", "formatversion": 2, "redirects": 1, "titles": "|".join(ARTICLES_WP), "prop": "pageprops", "ppprop": "wikibase_item"})
+    out = {(p.get("pageprops") or {}).get("wikibase_item") for p in (d.get("query") or {}).get("pages", [])}
     for c in CATEGORIES_WP:
         suite, base = {}, {"action": "query", "format": "json", "formatversion": 2, "generator": "categorymembers", "gcmtitle": "Catégorie:" + c, "gcmnamespace": 0, "gcmlimit": 500, "prop": "pageprops", "ppprop": "wikibase_item", "maxlag": 5}
         for _ in range(20):
