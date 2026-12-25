@@ -18,6 +18,12 @@ test("populaires : chapitre sorti dans la période, ses titres compris", () => {
   assert.deepEqual([31, 92, 0].map(j => M.selection(xs, "populaires", false, j).map(x => x.id)), [["m:1"], ["m:1", "m:2"], ["m:1", "m:2", "m:3"]]);
   assert.equal(M.selection(xs.slice(2), "populaires", false, 31).length, 1);   // dates pas encore lues : rien n'est caché
 });
+test("fiche en direct de MangaBaka : mêmes champs que le robot, note MyAnimeList gardée", () => {
+  const d = { id: 128, type: "oel", status: "releasing", total_chapters: "134", year: 2022, rating: 83.3, genres: null, tags_v2: [{ name: "School Life", weight: "core", is_genre: true }, { name: "Cats", weight: "incidental" }], description: "Texte.", source: { anime_planet: { rating: 4.4 } }, canonical_url: "https://mangabaka.org/oel/128/x", authors: ["Li"] };
+  const x = M.depuisMB(d, { id: "b:128", t: "Hand", src: "b", n: 8, c: 8 });
+  assert.deepEqual([x.dc, x.et, x.ty, x.ap, x.g, x.th, x.n, x.t], [134, "cours", "autre", 4.4, ["School"], ["school life", "@Li"], 8.33, "Hand"]);
+  assert.equal(M.depuisMB(d, { id: "m:1", n: 7.5, c: 7.4 }).c, 7.4);
+});
 test("genres masqués", () => {
   assert.ok(M.masque(k("a", { g: ["Drama", "Boys Love"] })) && !M.masque(k("a")) && M.masque(k("a"), ["Action"]) && !M.masque({ id: "x" }));
 });

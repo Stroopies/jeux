@@ -12,7 +12,7 @@ const Mangas = (() => {
   const TYPES = { "": "Tous", manga: "Mangas", manhwa: "Webtoons coréens", manhua: "Chinois", autre: "Autres" }, TYPE1 = { manga: "Manga", manhwa: "Webtoon coréen", manhua: "Manhua chinois", autre: "Webtoon" };
   const LIB = { envie: "À lire", encours: "En cours", pause: "En pause", arret: "Arrêté", fini: "Lu", non: "Pas pour moi" }, LUS = ["encours", "pause", "arret", "fini"];
   const PERIODES = [[7, "1 semaine"], [31, "1 mois"], [92, "3 mois"], [365, "1 an"], [0, "Tous"]];
-  const D = { liste: [], robot: null, etat: {}, cat: [], catMaj: 0, index: null, m: null, pret: false, xs: [], parId: new Map(),
+  const D = { liste: [], robot: null, etat: {}, cat: [], catMaj: 0, index: null, m: null, pret: false, xs: [], parId: new Map(), directs: {},
     ecran: "decouvrir", vue: "populaires", mes: "avoir", limite: PAS, filtres: { genres: [], sortie: "", etat: "" }, lus: false, ouvert: false };
 
   // ---------- modèle ----------
@@ -31,6 +31,27 @@ const Mangas = (() => {
   }
   // `dec` : décalage retenu avec « Je suis à jour » quand MangaBaka numérote autrement (webtoons à saisons, One-Punch Man…)
   const brut = x => Math.max((x.k || {}).dc || 0, (x.k || {}).ch || 0), decale = x => !!brut(x) && x.ch != null && brut(x) + (x.dec || 0) < x.ch;
+  // Titre trouvé par la recherche, pas encore passé par le robot : sa fiche vient en direct de MangaBaka (un appel par titre), mêmes champs que le robot
+  const ETATS = { completed: "fini", cancelled: "fini", hiatus: "pause", releasing: "cours" }, TYPES_MB = { manga: "manga", manhwa: "manhwa", manhua: "manhua" };
+  const GENRES_MB = { "sci-fi": "Sci-Fi", "school life": "School", yaoi: "Boys Love", "shounen ai": "Boys Love", yuri: "Girls Love", "shoujo ai": "Girls Love" }, titreG = g => g.toLowerCase().replace(/(^|[\s-])\w/g, c => c.toUpperCase()).replace(" Of ", " of ");
+  function depuisMB(d, k) {
+    const s = d.source || {}, tags = d.tags_v2 || [], gs = (d.genres || []).length ? d.genres : tags.filter(t => t.is_genre).map(t => t.name), t = String(d.description || "").replace(/<[^>]+>|\(Source:[^)]*\)/g, "").replace(/\s+/g, " ").trim(), n = d.rating ? Math.round(d.rating * 10) / 100 : null;
+    const f = { ty: TYPES_MB[d.type] || "autre", a: d.year, d: (d.published || {}).start_date, et: ETATS[d.status] || "cours", dc: parseInt(d.total_chapters, 10) || null, ap: (s.anime_planet || {}).rating, u: d.canonical_url, img: ((d.cover || {}).x250 || {}).x1,
+      g: [...new Set(gs.map(g => GENRES_MB[g.toLowerCase()] || titreG(g)))], th: [...tags.filter(t => ["defining", "core"].includes(t.weight)).map(t => t.name.toLowerCase()), ...(d.authors || []).map(a => "@" + a)], r: t.length > 260 ? t.slice(0, 260).replace(/ \S*$/, "…") : t };
+    return { ...k, ...Object.fromEntries(Object.entries(f).filter(([, v]) => v != null && v !== "")), ...(k.src && n ? { n, c: n } : {}) };
+  }
+  const demandes = new Set(), legere = x => x.k && !x.k.u && /^[mub]:\d+$/.test(x.id) && !demandes.has(x.id);
+  async function completer(x) {
+    if (!legere(x)) return;
+    demandes.add(x.id); const [q, n] = x.id.split(":");
+    try {
+      const r = await fetch("https://api.mangabaka.org/v1/" + (q === "b" ? `series/${n}` : q === "m" ? `source/my-anime-list/${n}` : `source/manga-updates/${BigInt(n).toString(36)}`)); if (!r.ok) return;
+      const j = (await r.json()).data, d = j && (Array.isArray(j) ? j[0] : Array.isArray(j.series) ? j.series[0] : j.series || j); if (!d || !d.id) return;
+      D.directs[x.id] = depuisMB(d, x.k); cacher();
+      const fin = () => { const a = document.activeElement; if (a && a.dataset.mchg) return setTimeout(fin, 1500); rendre(); if (!D.parId.get(x.id).k.u) D.parId.set(x.id, { ...x, k: D.directs[x.id] }); const o = $("#ficheCorps [data-mid]"); if ($("#ficheDlg").open && o && o.dataset.mid === x.id) fiche(x.id); };   // jamais pendant qu'il saisit un chapitre
+      fin();
+    } catch { /* hors ligne : le robot complétera */ }
+  }
   const dernier = x => (brut(x) && !decale(x) ? brut(x) + (x.dec || 0) : 0);
   const retard = x => (x.ch == null || !dernier(x) ? 0 : Math.max(0, dernier(x) - x.ch));
   // Une œuvre terminée n'accumulera plus de chapitres : ce qui reste est à rattraper, même sous le seuil
@@ -124,9 +145,9 @@ const Mangas = (() => {
       const co = D.m && D.m.NU.user; accueil.innerHTML = nbEl.innerHTML = "";
       el.innerHTML = vide(!co && !D.pret ? `Tes mangas sont privés : <button class="lien" data-mact="connexion">connecte-toi</button> pour les voir.` : D.pret ? "Le robot prépare le catalogue de mangas. Reviens dans une vingtaine de minutes." : "Chargement de tes mangas…"); return;
     }
-    D.xs = fusion(D.liste, D.robot, D.etat, D.cat); D.gouts = Gouts.predire("manga", D.xs); D.parId = new Map(D.xs.map(x => [x.id, x]));
+    const ids = new Set(D.cat.map(k => k.id)); D.xs = fusion(D.liste, D.robot, D.etat, [...D.cat, ...Object.values(D.directs || {}).filter(k => !ids.has(k.id) && D.etat[k.id])]); D.gouts = Gouts.predire("manga", D.xs); D.parId = new Map(D.xs.map(x => [x.id, x]));
     const nb = D.xs.filter(aRattraper).length, past = nb ? ` <span class="pastille">${nb}</span>` : "", rail = selection(D.xs, "populaires", false, periode()).filter(x => !x.s && !masque(x.k) && (!type() || x.k.ty === type())).slice(0, 14);
-    nbEl.innerHTML = past;
+    nbEl.innerHTML = past; D.xs.filter(x => x.s && legere(x)).slice(0, 5).forEach(completer);
     accueil.innerHTML = rail.length ? `<h2 class="gap">Mangas et webtoons populaires <button class="lien" data-mact="allerD">Tout voir</button></h2><div class="rail">${rail.map(x => `<button class="vign" data-mact="fiche" data-mid="${esc(x.id)}">${affiche(x)}<span class="sub"><b class="noto">${pour(x) ? chiffre(x) : ""}</b> · ${x.k.a || ""}</span></button>`).join("")}</div>` : "";
     el.innerHTML = `<nav class="sousnav">${[["decouvrir", "Découvrir"], ["suivi", "Suivi" + past], ["mes", "Mes mangas"]].map(([v, t]) => `<button data-mact="ecran" data-v="${v}" class="${v === D.ecran ? "on" : ""}">${t}</button>`).join("")}</nav><button class="champ" data-mact="chercher">${LOUPE} Rechercher un manga ou un webtoon…</button>` +
       { decouvrir, suivi, mes }[D.ecran]() +
@@ -145,6 +166,7 @@ const Mangas = (() => {
       ${x.pv ? Gouts.expliquer(x, "manga") : ""}${k.r ? `<p><span class="badge gray">EN</span> ${esc(k.r)}</p>` : ""}
       ${x.lu && x.s !== "fini" ? `<p class="sub">${retardTxt(x)}</p><div class="actsS">${chapitre(x)}</div>` : ""}<div class="actsS">${acts}</div><p class="sub">${liens}</p></div>`;
     if (!dlg.open) dlg.showModal();
+    completer(x);
   }
 
   // ---------- recherche ----------
@@ -221,7 +243,7 @@ const Mangas = (() => {
   }
 
   // ---------- données ----------
-  function cacher() { return Coffre.ecrire(CACHE, { liste: D.liste, robot: D.robot, etat: D.etat, cat: D.cat, catMaj: D.catMaj }); }
+  function cacher() { return Coffre.ecrire(CACHE, { liste: D.liste, robot: D.robot, etat: D.etat, cat: D.cat, catMaj: D.catMaj, directs: D.directs }); }
   async function catalogue() {
     if (!D.robot || D.catMaj === D.robot.maj) return;
     try { const [p, t] = await Promise.all([D.m.lirePaquet("manga_catalogue"), D.m.lirePaquet("manga_themes").catch(() => null)]); if (p) { if (t) for (const k of p.donnees) k.th = (t.donnees.th[k.id] || []).map(i => t.donnees.noms[i]); D.cat = p.donnees; D.catMaj = p.maj; cacher(); rendre(); } } catch (e) { toast("Catalogue de mangas indisponible : " + (e.message || e)); }
@@ -239,7 +261,7 @@ const Mangas = (() => {
       rendre();
     });
   }
-  function fermer() { if (D.suivi) D.suivi(); Gouts.oublier("manga"); Object.assign(D, { suivi: null, liste: [], robot: null, etat: {}, cat: [], catMaj: 0, index: null, pret: false }); Coffre.effacer(CACHE); rendre(); }
+  function fermer() { if (D.suivi) D.suivi(); Gouts.oublier("manga"); Object.assign(D, { suivi: null, liste: [], robot: null, etat: {}, cat: [], catMaj: 0, index: null, directs: {}, pret: false }); Coffre.effacer(CACHE); rendre(); }
   function init() {
     Coffre.lire(CACHE).then(c => { if (c && !D.suivi) { Object.assign(D, c, { pret: true }); rendre(); } });
     document.addEventListener("click", e => { const b = e.target.closest("[data-mact]"); if (b) action(b); });
@@ -252,6 +274,6 @@ const Mangas = (() => {
     $("#rechTxt").addEventListener("input", e => { if ($("#rechDlg").dataset.m === "mangas") chercher(e.target.value); });
     rendre();
   }
-  return { init, ouvrir, fermer, rendre, ouvrirRecherche, fusion, retard, aRattraper, selection, masque, passe, score, pour, D };
+  return { init, ouvrir, fermer, rendre, ouvrirRecherche, fusion, retard, aRattraper, selection, depuisMB, masque, passe, score, pour, D };
 })();
 if (typeof module !== "undefined") module.exports = Mangas;
