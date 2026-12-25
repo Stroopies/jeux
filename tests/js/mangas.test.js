@@ -43,3 +43,10 @@ test("sélections : populaires strict, meilleurs avec ses titres, nouveautés pl
   assert.deepEqual([M.selection(xs, "populaires"), M.selection(xs, "meilleurs"), M.selection(xs, "meilleurs", true)].map(l => l.map(x => x.id).sort()), [["m:1", "m:2"], ["m:1", "m:2"], ["m:1", "m:2", "m:3", "u:4"]]);
   assert.ok(M.passe(k("a", { et: "fini" }), { genres: ["Action"], sortie: "2020", etat: "fini" }) && !M.passe(k("a"), { genres: [], sortie: "", etat: "fini" }));
 });
+test("recherche : titres alternatifs, titre exact d'abord", () => {
+  const t = (q, l, a) => M.trouver(q, l, a);
+  assert.deepEqual(t("seul au monde", ["Solo", "Na Honja"], "Autre|Seul au Monde"), { r: 3, t2: "Seul au Monde" });
+  assert.deepEqual(t("solo", ["Solo"], "Solo Max"), { r: 3, t2: "" });
+  assert.equal(t("ecole demons", ["X"], "Iruma à l’école des démons").r, 1);
+  assert.equal(t("nahonja", ["Solo", "Na Honja"]).r, 3); assert.equal(t("rien", ["Solo"], "Autre").r, 0); assert.equal(t("  ", ["Solo"]).r, 0);
+});

@@ -129,6 +129,27 @@ def paquet_etiquettes(par, ids, limite=1_000_000):
         ids = ids[:len(ids) * 3 // 4]
 
 
+def paquets_noms(cat, par, lignes, x, limite=900_000):
+    """Titres alternatifs en alphabet latin pour la recherche, {id: "titre|titre"}, en autant de documents qu'il faut (1 Mo au plus chacun)."""
+    out = {}
+    for i, k in cat.items():
+        if bool(k.get("x")) != x or not k.get("n"):
+            continue
+        vus, l = {fs.norm(k["t"]), fs.norm(k.get("to")), ""}, []
+        for t in [*(par[i]["alt"] if i in par else []), *titres_mal(lignes.get(int(i[2:]), {"title": ""}) if i[0] == "m" else {"title": ""})]:
+            if fs.norm(t) not in vus:
+                vus.add(fs.norm(t))
+                l.append(t.replace("|", " "))
+        if l:
+            out[i] = "|".join(l)
+    ids, n = list(out), 1
+    while True:
+        gz = [fs.paquet({i: out[i] for i in ids[p::n]}) for p in range(n)]
+        if max(map(len, gz)) <= limite:
+            return gz, len(out)
+        n += 1
+
+
 def evoque_mineurs(d):
     t = [*(x.get("name") or "" for x in d.get("tags_v2") or []), *(d.get("genres") or [])]
     if any(MINEURS.search(x) for x in t) or MINEURS_TEXTE.search(d.get("description") or ""):
@@ -171,7 +192,7 @@ def lire_mb(lignes, siens, connus=frozenset(), exclus=None):
         en = next((t["title"] for t in sorted(titres, key=lambda t: not t.get("is_primary")) if t.get("language") == "en"), None)
         dates, c = d.get("published") or {}, d.get("cover") or {}
         chap = re.match(r"\d+", str(d.get("total_chapters") or ""))
-        out.append({"b": d["id"], "ids": [i for i in ids if i], "t": en or d["title"], "to": d.get("romanized_title"), "noms": {fs.norm(t["title"]) for t in titres} | {fs.norm(d["title"])} - {""},
+        out.append({"b": d["id"], "ids": [i for i in ids if i], "t": en or d["title"], "to": d.get("romanized_title"), "alt": list(dict.fromkeys(t["title"] for t in titres if re.search("[A-Za-z]", t["title"]))), "noms": {fs.norm(t["title"]) for t in titres} | {fs.norm(d["title"])} - {""},
                     "ty": TYPES_MB[d["type"]], "a": d.get("year"), "d": dates.get("start_date"), "fin": dates.get("end_date"), "et": ETATS_MB.get(d.get("status")), "dc": int(chap[0]) if chap else None,
                     "g": list(dict.fromkeys(GENRES_MB.get(g, g) for g in d.get("genres") or [t["name"] for t in d.get("tags_v2") or [] if t.get("is_genre")])), "n": round(d["rating"] / 10, 2) if d.get("rating") else None, "ap": (s.get("anime_planet") or {}).get("rating"),
                     "th": [t["name"].lower() for t in d.get("tags_v2") or [] if t.get("weight") in POIDS_TAGS and t.get("name")], "tg": codes_etiquettes(d), "rang": rang or 10 ** 9, "img": (c.get("x250") or {}).get("x1"), "r": d.get("description"), "u": d.get("canonical_url"), "maj": (d.get("last_updated_at") or "")[:10], "convenable": convenable, "x": adulte, "sites": sum(bool((v or {}).get("rating")) for v in s.values())})
@@ -373,7 +394,11 @@ def main():
             index = fs.paquet([[k["id"], k["t"], k["a"], k["n"], k["v"], k.get("to"), k["ty"], 1 if k.get("src") else 0] for k in sorted(cat.values(), key=tri) if k["n"] and bool(k.get("x")) == x])
             c.document(nom + "_catalogue").set({"maj": maj, "gz": gz})
             c.document(nom + "_themes").set({"maj": maj, "gz": themes})
-            c.document(nom + "_index").set({"maj": maj, "gz": index})
+            alts, nb_alt = paquets_noms(cat, par, lignes, x)
+            for p, a in enumerate(alts):
+                c.document(f"{nom}_noms{p}").set({"maj": maj, "gz": a})
+            c.document(nom + "_index").set({"maj": maj, "gz": index, "noms": len(alts)})   # noms : nombre de documents de titres alternatifs
+            print(f"Titres alternatifs {nom} : {nb_alt} œuvres, {len(alts)} document(s), {sum(map(len, alts)) // 1024} Ko")
             tags, nb_t, nb_n = paquet_etiquettes(par, sorted(sel, key=lambda i: (i not in suivis, par[i]["rang"] if i in par else 10 ** 9)))
             c.document(nom + "_tags").set({"maj": maj, "gz": tags})
             print(f"Toutes les étiquettes {nom} : {nb_n} sur {nb_t} titres, {len(tags) // 1024} Ko")

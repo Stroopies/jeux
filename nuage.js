@@ -139,7 +139,7 @@ export async function lirePaquet(nom) {
   const { db, fs } = fb, s = await fs.getDoc(fs.doc(db, "utilisateurs", NU.user.uid, "dig", nom));
   if (!s.exists()) return null;
   const flux = new Blob([s.data().gz.toUint8Array()]).stream().pipeThrough(new DecompressionStream("gzip"));
-  return { maj: s.data().maj, donnees: await new Response(flux).json() };
+  return { maj: s.data().maj, noms: s.data().noms, donnees: await new Response(flux).json() };
 }
 // Une entrée par œuvre ({id: entrée ou null pour effacer}) : deux appareils ne s'écrasent pas
 export async function ecrireEtats(media, lot) {

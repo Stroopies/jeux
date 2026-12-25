@@ -112,6 +112,7 @@ def test_robot_entier(monkeypatch, capsys):
     assert [th["noms"][n] for n in th["th"]["m:1"]] == ["dungeon", "@Ana Li"] and "th" not in k["m:1"]
     assert k["m:2"]["w"] > k["u:60735012287"]["w"] > k["m:5"]["w"] > k["m:1"]["w"] and k["m:1"]["de"] == "2026-12-20" and k["m:5"]["de"] == "2021-05-01" and k["m:1"]["img"] == "1/1.jpg"
     assert [x["id"] for x in dig["manga"].v["fiches"]] == ["m:1", "u:60735012287"] and len(lu("manga_index")) == 4
+    assert dig["manga_index"].v["noms"] == 1 and lu("manga_noms0") == {}   # tous leurs titres sont déjà dans l'index
     x = lu("manga18_catalogue")
     assert [(k["id"], k["x"]) for k in x] == [("b:16", 1)] and "b:16" not in {k["id"] for k in lu("manga_catalogue")} and [i[0] for i in lu("manga18_index")] == ["b:16"]
     sortie = capsys.readouterr().out
@@ -123,3 +124,15 @@ def test_etiquettes_trop_grosses():
     par = {str(i): {"tg": f.codes_etiquettes({"tags_v2": [{"name": f"E{i}-{j}", "weight": "core"} for j in range(40)]})} for i in range(40)}
     gz, titres, _ = f.paquet_etiquettes(par, list(par), 3000)
     assert len(gz) <= 3000 and 0 < titres < 40 and "0" in json.loads(gzip.decompress(gz))["t"]   # les premiers restent
+
+
+def test_titres_alternatifs():
+    cat = {"m:1": {"t": "Solo", "to": "Na Honja", "n": 8}, "b:2": {"t": "X", "n": 7, "x": 1}, "b:3": {"t": "Sans note", "n": None}}
+    par = {"m:1": {"alt": ["SOLO", "Seul|e", "Na honja!"]}, "b:2": {"alt": ["Autre"]}, "b:3": {"alt": ["Rien"]}}
+    lignes = {1: {"title": "Solo", "alternative_titles": {"synonyms": ["I Alone"]}}}
+    gz, n = f.paquets_noms(cat, par, lignes, False)
+    assert n == 1 and json.loads(gzip.decompress(gz[0])) == {"m:1": "Seul e|I Alone"}
+    assert json.loads(gzip.decompress(f.paquets_noms(cat, par, lignes, True)[0][0])) == {"b:2": "Autre"}
+    gros = {f"b:{i}": {"t": "T", "n": 7} for i in range(300)}
+    gz, _ = f.paquets_noms(gros, {i: {"alt": [f"Titre {i} {hash(i)}"]} for i in gros}, {}, False, 2500)
+    assert len(gz) > 1 and sum(len(json.loads(gzip.decompress(g))) for g in gz) == 300
