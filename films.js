@@ -132,8 +132,8 @@ const Films = (() => {
     const nb = suites(D.xs).filter(o => sorti(o.x.k, jour())).length, past = nb ? ` <span class="pastille">${nb}</span>` : "";
     const rail = selection(D.xs, "populaires", jour(), 365).filter(x => !x.s && visible(x)).slice(0, 14);
     accueil.innerHTML = rail.length ? `<h2 class="gap">Films populaires <button class="lien" data-fact="allerD" data-v="populaires">Tout voir</button></h2><div class="rail">${rail.map(x => `<button class="vign" data-fact="fiche" data-fid="${esc(x.id)}">${affiche(x)}<span class="sub"><b class="noto">${pour(x) ? chiffre(x) : ""}</b> · ${x.k.a}</span></button>`).join("")}</div>` : "";
-    el.innerHTML = `<nav class="sousnav">${[["decouvrir", "Découvrir"], ["suivi", "Suivi" + past], ["mes", "Mes films"]].map(([v, t]) => `<button data-fact="ecran" data-v="${v}" class="${v === D.ecran ? "on" : ""}">${t}</button>`).join("")}</nav><button class="champ" data-fact="chercher">${LOUPE} Rechercher un film…</button>` +
-      { decouvrir, suivi, mes }[D.ecran]() +
+    el.innerHTML = `<nav class="sousnav">${[["decouvrir", "Découvrir"], ["suivi", "Suivi" + past], ["mes", "Mes films"], ["gouts", "Goûts"]].map(([v, t]) => `<button data-fact="ecran" data-v="${v}" class="${v === D.ecran ? "on" : ""}">${t}</button>`).join("")}</nav><button class="champ" data-fact="chercher">${LOUPE} Rechercher un film…</button>` +
+      { decouvrir, suivi, mes, gouts: () => MesGouts.html("ecran") }[D.ecran]() +
       `<p class="meta pied">Information courtesy of IMDb (<a href="https://www.imdb.com" target="_blank" rel="noopener">imdb.com</a>). Used with permission. Dates, suites et thèmes : Wikidata. Affiches, résumés et vues : Wikipédia (textes CC BY-SA). Mis à jour le ${new Date(D.robot.maj).toLocaleString("fr-FR", { dateStyle: "long", timeStyle: "short" })}.</p>`;
   }
 

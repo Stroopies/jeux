@@ -504,7 +504,7 @@ function detailTag(x) {
 const nbTag = x => x.jeux.length ? `${x.jeux.length} jeu${x.jeux.length > 1 ? "x" : ""}, moy. ${fmt(x.moyenne, 1)}${x.envies.length ? ` · test ${x.envies.length}` : ""}` : `test ${x.envies.length}`;
 const ligneTag = (x, max) => `<li><details><summary><span class="gTag">${esc(x.tag)}</span><span class="gBarre"><i class="${x.gout < 0 ? "moins" : "plus"}" style="width:${Math.round(50 * Math.abs(x.gout) / max)}%"></i></span><b class="gVal ${x.gout < 0 ? "moins" : "plus"}">${signe1(x.gout)}</b><span class="gNb">${nbTag(x)}</span></summary>${detailTag(x)}</details></li>`;
 // Une bulle par tag : position = goût, taille = nombre de jeux ; écartées à la verticale pour ne pas se recouvrir
-function essaim(l, max) {
+function essaim(l, max, nb = nbTag, ouvert = S.tagOuvert) {   // aussi utilisé par gouts.js
   const L = 480, m = 18, X = v => L / 2 + (L / 2 - m) * v / max, poses = [];
   for (const x of [...l].sort((a, b) => b.jeux.length + b.envies.length / 2 - a.jeux.length - a.envies.length / 2)) {
     const r = Math.min(15, 3.5 + 1.35 * Math.sqrt(x.jeux.length + x.envies.length / 2)), cx = X(x.gout);
@@ -513,7 +513,7 @@ function essaim(l, max) {
     poses.push({ x, cx, y, r });
   }
   const h = Math.max(26, ...poses.map(p => Math.abs(p.y) + p.r + 3));
-  return `<svg class="essaim" viewBox="0 ${-h} ${L} ${2 * h}" role="img" aria-label="Tes goûts, du moins aimé à gauche au préféré à droite"><line x1="${L / 2}" x2="${L / 2}" y1="${-h}" y2="${h}"/>${poses.map(p => `<circle cx="${p.cx.toFixed(1)}" cy="${p.y}" r="${p.r.toFixed(1)}" style="fill:${teinte(p.x.gout, max)}" class="${S.tagOuvert === p.x.tag ? "on" : ""}" data-gtag="${esc(p.x.tag)}" data-lu="${esc(`${p.x.tag} : ${signe1(p.x.gout)} · ${nbTag(p.x)}`)}"/>`).join("")}</svg>`;
+  return `<svg class="essaim" viewBox="0 ${-h} ${L} ${2 * h}" role="img" aria-label="Tes goûts, du moins aimé à gauche au préféré à droite"><line x1="${L / 2}" x2="${L / 2}" y1="${-h}" y2="${h}"/>${poses.map(p => `<circle cx="${p.cx.toFixed(1)}" cy="${p.y}" r="${p.r.toFixed(1)}" style="fill:${teinte(p.x.gout, max)}" class="${ouvert === p.x.tag ? "on" : ""}" data-gtag="${esc(p.x.tag)}" data-lu="${esc(`${p.x.nom || p.x.tag} : ${signe1(p.x.gout)} · ${nb(p.x)}`)}"/>`).join("")}</svg>`;
 }
 function renderGouts() {
   if (!$("#gouts").classList.contains("on")) return;   // calculé seulement quand l'onglet est ouvert
@@ -872,6 +872,6 @@ $("#importFichier").addEventListener("change", async e => { const f = e.target.f
 
 let media0 = "accueil"; try { media0 = sessionStorage.getItem("pioche.media") || media0; } catch {}
 if (dejaConnecte()) { $("#cloudBtn").textContent = "Connexion…"; import("./nuage.js").then(m => m.prechauffer()).catch(() => {}); }   // sans attendre les données des jeux
-choisirMedia(media0); Series.init(); Animes.init(); Films.init(); Mangas.init();
+choisirMedia(media0); Series.init(); Animes.init(); Films.init(); Mangas.init(); MesGouts.init();
 $("#rechBtn").addEventListener("click", () => ({ films: Films, animes: Animes, mangas: Mangas }[document.body.dataset.media] || Series).ouvrirRecherche());
 init();

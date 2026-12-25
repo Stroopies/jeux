@@ -193,3 +193,4 @@ header{position:relative}
 #tabs button{flex:none}@media (max-width:700px){#tabs button{padding:.45rem .6rem;font-size:.9rem}}#avVues{max-width:480px}
 .chap{display:inline-flex;align-items:center;gap:.35rem;color:var(--mut);font-size:.9rem;white-space:nowrap}.chap input{width:4.6rem;min-height:36px;padding:.2rem .45rem;background:var(--panel2);border:1px solid var(--line);border-radius:.5rem;color:var(--txt);font:inherit;font-size:16px;text-align:center}
 .titreS .badge{display:inline-block;white-space:nowrap}
+.gLigne{all:unset;box-sizing:border-box;width:100%;display:grid;grid-template-columns:minmax(0,1fr) 30% 2.6rem;gap:.5rem;align-items:center;padding:.55rem .2rem;cursor:pointer}.gLigne:focus-visible{outline:2px solid var(--gem)}.goutsM .gNb{grid-column:1/-1;text-align:left;margin-top:-.35rem}.puce.idee{font:inherit;font-size:.85rem;cursor:pointer;color:var(--txt)}
