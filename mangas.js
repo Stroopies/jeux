@@ -227,6 +227,18 @@ const Mangas = (() => {
     const autres = D.xs.filter(y => y.id !== x.id && y.lu && y.n != null).map(y => ({ id: y.id, title: y.titre, note: y.n })).sort((p, q) => q.note - p.note);
     demanderNote(x.id, false, { titre: x.titre, note: x.n, notes: autres, ok: n => maj(x, { ...chgt, n }, `${x.titre} : ${n}/10`) });
   }
+  // « Je le lis » : demande tout de suite le chapitre (demande de Gaylor). Vide = pas encore commencé
+  let ouvreChap = null;
+  function demanderChapitre(x) {
+    ouvreChap = x; const max = dernier(x), i = $("#chapNb");
+    $("#chapTitre").textContent = x.titre; i.value = x.ch || ""; $("#chapMax").textContent = max ? `/ ${ent(max)}` : "";
+    $("#chapJour").hidden = !max; $("#chapDlg").showModal(); i.focus(); i.select();
+  }
+  function commencer(ch) {
+    const x = ouvreChap; ouvreChap = null; $("#chapDlg").close(); if (!x) return;
+    const fin = x.s !== "fini" && ch > 0 && x.k && x.k.et === "fini" && dernier(x) && ch >= dernier(x);
+    maj(x, { s: fin ? "fini" : "encours", ch }, `${x.titre} : ${fin ? "terminé" : ch ? `en cours, chapitre ${ch}` : "en cours"}`);
+  }
   function lireChapitre(x, ch) {
     if (!Number.isInteger(ch) || ch < 0 || ch === x.ch) return rendre();
     const fin = x.k && x.k.et === "fini" && dernier(x) && ch >= dernier(x);
@@ -251,7 +263,7 @@ const Mangas = (() => {
     if (act === "envie") { const off = x.s === "envie"; return maj(x, { s: off ? null : "envie" }, `${x.titre} : ${off ? "retiré" : "à lire"}`); }
     if (act === "ajour") return lireChapitre(x, dernier(x));
     if (act === "caler") return maj(x, { dec: x.ch - brut(x) }, `${x.titre} : à jour au chapitre ${x.ch}, les prochains seront comptés à partir de là`);
-    if (act === "commence") return maj(x, { s: "encours", ch: x.ch ?? 0 }, `${x.titre} : en cours`);
+    if (act === "commence") return demanderChapitre(x);
     if (act === "pause") return maj(x, { s: "pause" }, `${x.titre} : en pause`);
     if (act === "arret") return maj(x, { s: "arret" }, `${x.titre} : arrêté`);
     if (act === "non") return maj(x, { s: "non" }, `${x.titre} : pas pour moi`);
@@ -308,6 +320,9 @@ const Mangas = (() => {
       const id = e.target.closest("[data-mid]").dataset.mid, x = D.parId.get(id), v = e.target.value.trim(); if (!x) return;
       lireChapitre(x, v === "" ? NaN : +v); if ($("#ficheDlg").open) fiche(id);
     });
+    $("#chapDlg form").addEventListener("submit", e => { e.preventDefault(); commencer(parseInt($("#chapNb").value, 10) || 0); });
+    $("#chapJour").addEventListener("click", () => commencer(dernier(ouvreChap)));
+    $("#chapNon").addEventListener("click", () => $("#chapDlg").close());
     $("#rechTxt").addEventListener("input", e => { if ($("#rechDlg").dataset.m === "mangas") chercher(e.target.value); });
     rendre();
   }
