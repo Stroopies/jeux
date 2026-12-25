@@ -53,11 +53,15 @@ def test_18_plus_jamais_de_mineurs():
     t = lambda *n, texte="": f.evoque_mineurs({"tags_v2": [{"name": x} for x in n], "genres": ["Drama"], "description": texte})
     assert t("Primarily Teen Cast") and t("School Life") and t("High School", "College") and t("Romance", texte="A 16-year-old student") and t("Shota Protagonist")
     assert not t("Romance", "Office Workers") and not t("School Life", "University")
-    exclus = set()
+    exclus = {}
     d = {**b(30, "Interdit", 5, cr="pornographic"), "tags_v2": [{"name": "School Girl", "weight": "core"}]}
     assert f.lire_mb([*lignes([d]), *[b'{"type": "novel"}'] * 50000], {"b:30"}, frozenset(), exclus) == [] and "interdit" in exclus   # même dans sa liste
     cat = {"b:1": {"ty": "manga", "x": 1, "v": 0}, "b:2": {"ty": "manhwa", "x": 1, "v": 0}, "b:3": {"ty": "manhwa", "v": 0}}
     r = lambda t: f.relier({"t": t, "x": 1}, {}, {"meme": ["b:3", "b:1", "b:2"]}, cat, None, exclus)[:2]
+    exclus["meme"] = (False, 7)
+    cat["b:2"]["rang"] = 50
+    assert r("Même") == (None, "exclu")   # un homonyme moins lu ne prend pas sa place
+    exclus["meme"] = (False, 90)
     assert r("Même") == ("b:2", "sur") and r("Interdit") == (None, "exclu") and r("Rien") == (None, "introuvable")
     assert f.relier({"t": "Même"}, {}, {"meme": ["b:1", "b:3"]}, cat, None)[0] == "b:3"   # un titre normal n'est jamais relié à un 18+
 

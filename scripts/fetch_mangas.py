@@ -105,7 +105,7 @@ def evoque_mineurs(d):
 def lire_mb(lignes, siens, connus=frozenset(), exclus=None):
     """Fiches courtes des titres utiles : les plus populaires, et les siens quel que soit leur rang. siens : ids « m: », « u: », « b: ».
     connus : fiches MyAnimeList, déjà débarrassées de la pornographie ; MangaBaka range Berserk et Vagabond dans « erotica ».
-    exclus : reçoit les noms des titres 18+ écartés pour de bon"""
+    exclus : reçoit les titres 18+ écartés pour de bon, {nom: (pas coréen, rang)}"""
     try:
         from orjson import loads
     except ImportError:
@@ -127,7 +127,9 @@ def lire_mb(lignes, siens, connus=frozenset(), exclus=None):
         adulte = not convenable and d.get("content_rating") in ("erotica", "pornographic")
         if adulte and evoque_mineurs(d):
             if exclus is not None:
-                exclus |= {fs.norm(t) for t in [d.get("title"), *(x.get("title") for x in d.get("titles") or [])] if t}
+                p = (d["type"] != "manhwa", rang or 10 ** 9)
+                for t in {fs.norm(t) for t in [d.get("title"), *(x.get("title") for x in d.get("titles") or [])] if t}:
+                    exclus[t] = min(p, exclus.get(t, p))
             continue
         if not (rang and rang <= (RANG_ADULTE if adulte else RANG_INDEX) and (convenable or adulte)) and not siens & set(ids):
             continue
@@ -188,7 +190,7 @@ def completer(cat, mb, siens):
             to = b["to"] if b["to"] and fs.norm(b["to"]) != fs.norm(b["t"]) else None
             k = cat[i] = {"id": i, "t": b["t"], "to": to, "a": b["a"], "d": b["d"], "ty": b["ty"], "g": b["g"], "n": b["n"], "v": 0, "c": b["n"], "et": "cours", "img": b["img"], "r": resume(b["r"]), "src": "b"}
             if b["x"]:
-                k["x"], k["c"] = 1, score_adulte(b["n"], b["sites"])
+                k["x"], k["c"], k["rang"] = 1, score_adulte(b["n"], b["sites"]), b["rang"]
         else:
             k["g"] = [*k["g"], *(g for g in b["g"] if g in ("Boys Love", "Girls Love") and g not in k["g"])]
         k["th"] = [*b["th"], *k.get("th", [])]
@@ -227,16 +229,18 @@ def dates_chapitres(suivis, memo, anciennes, aujourdhui, minutes=MINUTES_MU):
     return appels, rates
 
 
-def relier(t, idx, mb_noms, cat, veille, exclus=frozenset()):
+def relier(t, idx, mb_noms, cat, veille, exclus={}):
     """(id de fiche ou None, confiance, autres ids) d'un titre du sheet. Un lien déjà trouvé ne bouge plus."""
     if t.get("lien"):
         return t["lien"], "manuel", []
-    if veille and veille.get("confiance") in ("sur", "manuel") and veille.get("id") in cat:
+    if veille and not t.get("x") and veille.get("confiance") in ("sur", "manuel") and veille.get("id") in cat:
         return veille["id"], veille["confiance"], []
     n = fs.norm(t.get("q") or t["t"])
     if t.get("x"):   # 18+ : webtoon coréen d'abord, puis le plus populaire
         c = sorted((i for i in dict.fromkeys(mb_noms.get(n, [])) if cat[i].get("x")), key=lambda i: cat[i]["ty"] != "manhwa")
-        return (c[0], "sur", []) if c else (None, "exclu" if n in exclus else "introuvable", [])
+        if n in exclus and (not c or exclus[n] < (cat[c[0]]["ty"] != "manhwa", cat[c[0]].get("rang") or 10 ** 9)):   # le sien est l'écarté, pas un homonyme moins lu
+            return None, "exclu", []
+        return (c[0], "sur", []) if c else (None, "introuvable", [])
     c = [i for i in dict.fromkeys([*idx.get(n, []), *mb_noms.get(n, [])]) if not cat[i].get("x") and (not t.get("ty") or cat[i]["ty"] in (t["ty"], "autre"))]
     if not c:
         return None, "introuvable", []
@@ -267,7 +271,7 @@ def main():
     lignes, robot = lire_mal(os.environ["MAL_CLIENT_ID"].strip()), db.collection("robot_dig")
     cat = {k["id"]: k for k in map(depuis_mal, lignes.values())}
     print(f"MyAnimeList : {len(cat)} mangas, manhwas et manhuas {chrono()}")
-    exclus = set()
+    exclus = {}
     mb = lire_mb(lignes_mangabaka(), siens, set(cat), exclus)   # en panne : tout s'arrête ici, les données de la veille restent
     par = completer(cat, mb, siens)
     print(f"Fiches : {len(cat)} dont {sum(k.get('src') == 'b' for k in cat.values())} hors MyAnimeList {chrono()}")
@@ -327,7 +331,7 @@ def main():
             for k in sel.values():
                 par_th[k["id"]] = [noms_th.setdefault(t, len(noms_th)) for t in k.get("th", [])]
             themes = fs.paquet({"noms": list(noms_th), "th": {i: x for i, x in par_th.items() if x}})
-            l = [court({x: v for x, v in k.items() if x != "th"}) for k in sel.values()]
+            l = [court({x: v for x, v in k.items() if x not in ("th", "rang")}) for k in sel.values()]
             gz = fs.paquet(l)
             if len(gz) > 1_000_000:   # limite d'un document Firestore : les résumés des titres qu'il ne suit pas partent d'abord
                 l = [{x: v for x, v in k.items() if x != "r" or k["id"] in suivis} for k in l]
