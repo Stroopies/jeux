@@ -39,7 +39,7 @@ function majNuage(nu) {
   b.classList.toggle("on", nu.etat === "ok");
   b.classList.toggle("bad", nu.etat === "erreur");
   if (nu.err && nu.etat !== "ok") toast("Synchro : " + nu.err);
-  if (nu.user) import("./nuage.js").then(m => m.NU.user && (Series.ouvrir(m), Animes.ouvrir(m), Films.ouvrir(m))); else if (nu.etat === "hors" && !nu.err) { Series.fermer(); Animes.fermer(); Films.fermer(); }
+  if (nu.user) import("./nuage.js").then(m => m.NU.user && (Series.ouvrir(m), Animes.ouvrir(m), Films.ouvrir(m), Mangas.ouvrir(m))); else if (nu.etat === "hors" && !nu.err) { Series.fermer(); Animes.fermer(); Films.fermer(); Mangas.fermer(); }
 }
 const dejaConnecte = () => { try { return !!localStorage.getItem("pioche.nuage"); } catch { return false; } };
 async function chargerNuage() {
@@ -711,7 +711,7 @@ function choisirMedia(m) {
   document.body.dataset.media = m;
   $$("#medias button").forEach(b => b.classList.toggle("on", b.dataset.media === m));
   try { sessionStorage.setItem("pioche.media", m); } catch {}
-  $("#rechBtn span").textContent = { films: " Rechercher un film", animes: " Rechercher un animé" }[m] || " Rechercher une série";
+  $("#rechBtn span").textContent = { films: " Rechercher un film", animes: " Rechercher un animé", mangas: " Rechercher un manga" }[m] || " Rechercher une série";
   chargerDescriptions();
   scrollTo(0, 0);
 }
@@ -872,6 +872,6 @@ $("#importFichier").addEventListener("change", async e => { const f = e.target.f
 
 let media0 = "accueil"; try { media0 = sessionStorage.getItem("pioche.media") || media0; } catch {}
 if (dejaConnecte()) { $("#cloudBtn").textContent = "Connexion…"; import("./nuage.js").then(m => m.prechauffer()).catch(() => {}); }   // sans attendre les données des jeux
-choisirMedia(media0); Series.init(); Animes.init(); Films.init();
-$("#rechBtn").addEventListener("click", () => ({ films: Films, animes: Animes }[document.body.dataset.media] || Series).ouvrirRecherche());
+choisirMedia(media0); Series.init(); Animes.init(); Films.init(); Mangas.init();
+$("#rechBtn").addEventListener("click", () => ({ films: Films, animes: Animes, mangas: Mangas }[document.body.dataset.media] || Series).ouvrirRecherche());
 init();

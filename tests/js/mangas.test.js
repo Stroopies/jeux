@@ -1,0 +1,20 @@
+const test = require("node:test"), assert = require("node:assert");
+const M = require("../../mangas.js");
+const k = (id, o = {}) => ({ id, t: id, a: 2020, ty: "manga", g: ["Action"], n: 8, v: 20000, c: 7.8, et: "cours", ...o });
+
+test("fusion : lien, chapitre du sheet, puis action de l'appli prioritaire", () => {
+  const liste = [{ cle: "a", t: "A", s: "encours", ch: 100, n: 9 }, { cle: "b", t: "B", s: "arret" }, { cle: "z", t: "Zut", s: "encours", ch: 7 }];
+  const robot = { fiches: [{ cle: "a", confiance: "sur", id: "m:1" }, { cle: "b", confiance: "sur", id: "m:2" }, { cle: "z", confiance: "doute", id: "m:3", autres: [] }] };
+  const m = new Map(M.fusion(liste, robot, { "m:1": { ch: 120, titre: "A" } }, [k("m:1", { dc: 130 }), k("m:2"), k("m:3"), k("m:4")]).map(x => [x.id, x]));
+  assert.ok(m.get("m:1").ch === 120 && m.get("m:1").n === 9 && m.get("m:1").lu && M.retard(m.get("m:1")) === 10);
+  assert.ok(m.get("m:2").s === "arret" && m.get("c:z").doute.length === 1 && m.get("c:z").ch === 7 && !m.get("m:4").lu);
+});
+test("à rattraper : 20 chapitres, ou moins si l'œuvre est terminée", () => {
+  const x = (ch, o, s = "encours") => M.aRattraper({ s, ch, k: k("m:1", o) });
+  assert.deepEqual([x(100, { dc: 119 }), x(100, { dc: 120 }), x(100, { dc: 103, et: "fini" }), x(100, { dc: 90 }), x(100, {}), x(undefined, { dc: 90 }), x(1, { dc: 90 }, "pause")], [false, true, true, false, false, false, false]);
+});
+test("sélections : populaires strict, meilleurs avec ses titres, nouveautés plus souples", () => {
+  const xs = [[k("m:1", { w: 10 })], [k("m:2", { w: 20, c: 6 }), "envie"], [k("m:3", { c: 7.1, n: 7.2, v: 400 })], [k("u:4", { c: 9 })], [k("m:5", { w: 30 }), "non"]].map(([k, s = null]) => ({ id: k.id, s, k }));
+  assert.deepEqual([M.selection(xs, "populaires"), M.selection(xs, "meilleurs"), M.selection(xs, "meilleurs", true)].map(l => l.map(x => x.id).sort()), [["m:1", "m:2"], ["m:1", "m:2"], ["m:1", "m:2", "m:3", "u:4"]]);
+  assert.ok(M.passe(k("a", { et: "fini" }), { genres: ["Action"], sortie: "2020", etat: "fini" }) && !M.passe(k("a"), { genres: [], sortie: "", etat: "fini" }));
+});

@@ -102,8 +102,8 @@ header{position:relative}
 #etatNotes.ok{color:var(--gem)}
 
 /* Dig : médias, rails et séries */
-#accueil,#series,#films,#animes,#jeux{display:none}
-[data-media=accueil] #accueil,[data-media=series] #series,[data-media=films] #films,[data-media=animes] #animes,[data-media=jeux] #jeux{display:block}
+#accueil,#series,#films,#animes,#mangas,#jeux{display:none}
+[data-media=accueil] #accueil,[data-media=series] #series,[data-media=films] #films,[data-media=animes] #animes,[data-media=mangas] #mangas,[data-media=jeux] #jeux{display:block}
 #tabs{margin-bottom:.8rem}#nbSuites:empty{display:none}
 .rail{display:flex;gap:.7rem;overflow-x:auto;padding-bottom:.6rem;scroll-snap-type:x proximity}
 .rail .empty{width:100%;margin:0}
@@ -191,3 +191,5 @@ header{position:relative}
 .avT{padding:.6rem .7rem .3rem;flex:1}.avT b{overflow-wrap:anywhere}.dateA{color:var(--gem);font-weight:600;font-size:.9rem}.av .btn{margin:.3rem .7rem .7rem;align-self:flex-start}
 @media (max-width:520px){.avG{grid-template-columns:1fr 1fr;gap:.6rem}.av .desc{display:none}.avT{padding:.5rem .55rem .2rem}.av .btn{margin:.3rem .55rem .6rem}}
 #tabs button{flex:none}@media (max-width:700px){#tabs button{padding:.45rem .6rem;font-size:.9rem}}#avVues{max-width:480px}
+.chap{display:inline-flex;align-items:center;gap:.35rem;color:var(--mut);font-size:.9rem;white-space:nowrap}.chap input{width:4.6rem;min-height:36px;padding:.2rem .45rem;background:var(--panel2);border:1px solid var(--line);border-radius:.5rem;color:var(--txt);font:inherit;font-size:16px;text-align:center}
+.titreS .badge{display:inline-block;white-space:nowrap}

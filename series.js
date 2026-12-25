@@ -23,12 +23,13 @@ const Coffre = (() => {
 })();
 
 const Gouts = (() => {
-  const xs = {}, NOM = { serie: "série", anime: "animé", film: "film" }, VIDES = new Set("television series shows show about set in the of on by and a based works american fiction with programs film films to from for an culture york city state related united states".split(" "));
-  let G = null, cle = "", garde = {};
+  const xs = {}, NOM = { serie: "série", anime: "animé", film: "film", manga: "manga" }, VIDES = new Set("television series shows show about set in the of on by and a based works american fiction with programs film films to from for an culture york city state related united states".split(" "));
+  let G = null, cle = "", garde = {}, GM = null, cleM = "", gardeM = new Map();   // GM : profil des mangas, à part
+  const vu = x => x.s === "fini" || x.lu;   // lu : un manga compte dès qu'il est commencé
   const dec = (n, k = 1) => Number(n).toFixed(k).replace(".", ",");
   const mots = th => [...new Set(th.filter(t => t[0] !== "@").join(" ").replace(/\d{4}s?/g, " ").split(/[^a-zà-ÿ-]+/).filter(m => m.length > 2 && !VIDES.has(m)))].map(m => "·" + m);
   const etiquettes = k => { const th = (k.th || []).map(t => t.toLowerCase()); return [...th, ...mots(th)]; };
-  const note = x => x.s === "fini" && x.n != null && x.k && x.k.c;
+  const note = x => vu(x) && x.n != null && x.k && x.k.c;
   // listes = {média: titres}
   function apprendre(listes, Sc = Scoring) {
     const tous = Object.entries(listes).flatMap(([m, l]) => l.map(x => ({ m, x }))), d = tous.filter(o => note(o.x));
@@ -37,7 +38,7 @@ const Gouts = (() => {
     // Public, média par média : un titre aussi bien noté que ceux qu'il regarde d'habitude vaut sa moyenne
     const ref = {}, media = new Map(d.map(o => [o.x.id, o.m]));
     for (const [n, l] of Object.entries(listes)) {
-      const c = l.filter(x => x.s === "fini" && x.k && x.k.c).map(x => x.k.ct || x.k.c); if (c.length < 5) continue;
+      const c = l.filter(x => vu(x) && x.k && x.k.c).map(x => x.k.ct || x.k.c); if (c.length < 5) continue;
       const moy = c.reduce((s, v) => s + v, 0) / c.length; ref[n] = { moy, ec: Math.sqrt(c.reduce((s, v) => s + (v - moy) ** 2, 0) / c.length) || 1 };
     }
     const g = { N: d.length, m, ref, media, Sc }, parId = new Map(d.map(o => [o.x.id, { ...o.x.k, c: o.x.k.ct || o.x.k.c }]));
@@ -52,35 +53,45 @@ const Gouts = (() => {
   }
   // Appelé à chaque affichage d'un média : ne recalcule que si une note ou un catalogue a changé, et prévient alors les autres onglets
   function predire(media, l) {
+    if (media === "manga") return predireMangas(l);
     xs[media] = l;
     const c = JSON.stringify(Object.entries(xs).map(([m, l]) => [m, l.length, l.reduce((t, x) => t + ((x.k || {}).th || []).length, 0), l.filter(x => x.s === "fini").map(x => [x.id, x.n ?? null])]));
     if (c !== cle) {
       cle = c; G = apprendre(xs); garde = {};
-      setTimeout(() => { for (const [m, o] of [["serie", Series], ["anime", Animes], ["film", typeof Films !== "undefined" && Films]]) if (o && m !== media && xs[m]) o.rendre(); });
+      setTimeout(() => { for (const [m, o] of [["serie", Series], ["anime", Animes], ["film", typeof Films !== "undefined" && Films]]) if (o && m !== media && xs[m]) o.rendre(); if (typeof Mangas !== "undefined") Mangas.rendre(); });
     }
     const pv = garde[media] || (garde[media] = new Map());
     for (const x of l) { if (!pv.has(x.id) || pv.get(x.id).c !== (x.k || {}).c) pv.set(x.id, { c: (x.k || {}).c, p: prevoir(x, G, media) }); x.pv = pv.get(x.id).p; }
     return G;
   }
+  // Mangas : leurs notes et celles des autres médias, dans un profil séparé, pour que les séries, animés et films ne changent pas
+  function predireMangas(l) {
+    const c = cle + JSON.stringify([l.length, l.filter(vu).map(x => [x.id, x.n ?? null])]);
+    if (c !== cleM) { cleM = c; GM = apprendre({ ...xs, manga: l }); gardeM = new Map(); }
+    for (const x of l) { const c1 = (x.k || {}).c; if (!gardeM.has(x.id) || gardeM.get(x.id).c !== c1) gardeM.set(x.id, { c: c1, p: x.k && x.k.th ? prevoir(x, GM, "manga") : null }); x.pv = gardeM.get(x.id).p; }
+    return GM;
+  }
   // Pourquoi l'avis du public n'est pas la note affichée par IMDb ou MyAnimeList (question de Gaylor)
-  function publicTxt(k, p) {
+  function publicTxt(k, p, manga) {
     const mal = !!(k.se && k.mn), brute = mal ? k.mn : k.nr || k.n, votes = mal ? k.mv : k.v, suite = mal ? k.ct && Math.abs(k.ct - k.c) > 0.001 : !!k.nr;
     if (!brute) return "";
-    return `Avis du public : ${mal ? "MyAnimeList" : "IMDb"} ${dec(brute, 2)}${suite ? " pour ce qu'il te reste à voir" : ""} → ${dec(k.c, 2)} en tenant compte du nombre de votes (${Number(votes || 0).toLocaleString("fr-FR")}) → ${dec(p.public)} sur ton échelle de notes.`;
+    return `Avis du public : ${mal || manga ? "MyAnimeList" : "IMDb"} ${dec(brute, 2)}${suite ? " pour ce qu'il te reste à voir" : ""} → ${dec(k.c, 2)} en tenant compte du nombre de votes (${Number(votes || 0).toLocaleString("fr-FR")}) → ${dec(p.public)} sur ton échelle de notes.`;
   }
-  function expliquer(x) {
+  function expliquer(x, media) {
     const p = x.pv; if (!p) return "";
+    const G = media === "manga" ? GM : G0();
     const pc = Math.round(p.part * 100), sg = v => (v >= 0 ? "+" : "−") + dec(Math.abs(v), 2), { a } = p, base = G.m.base, g = { tags: etiquettes(x.k) }, quoi = v => ` <span class="muted">(${NOM[G.media.get(G.m.tous[v.i].id)]})</span>`;
     const cites = [...a.plus, ...a.moins].filter(v => Math.abs(v.apport) >= 0.03).sort((v, w) => w.s - v.s), seul = G.Sc.pilier(a), autres = a.jeux - cites.reduce((s, v) => s + v.apport, 0);
     const malus = p.malus < -0.03 ? `<li><b class="moins">${sg(p.malus)}</b> très mauvaises notes du public</li>` : "";
     const li = (v, t) => `<li><b class="${v >= 0 ? "plus" : "moins"}">${sg(v)}</b> ${t}</li>`, tags = i => G.Sc.communs(g, i, G.m).filter(t => t[0] !== "·").slice(0, 4).map(t => `<span class="tag">${esc(t.replace("@", "de "))}</span>`).join(" ");
     return `<details class="explS"><summary>Pourquoi ${dec(p.prevu)} ?</summary><div class="expl"><p><b>${pc} %</b> tes goûts (<b>${dec(p.gouts)}</b>) + <b>${100 - pc} %</b> avis du public (<b>${dec(p.public)}</b>)</p><div class="partBarre"><i style="width:${pc}%"></i></div>
-      <p class="sub">${publicTxt(x.k, p)}</p>
+      <p class="sub">${publicTxt(x.k, p, media === "manga")}</p>
       <p>${a.proche ? `Le titre noté le plus proche est ${esc(a.proche.title)}${quoi(a.proche)}, qui lui ressemble à ${Math.round(a.connu * 100)} %.` : "Rien de ce que tu as noté ne lui ressemble : seul le public compte."}</p>
       ${seul ? `<p>Cette note repose surtout sur <b>${esc(seul.title)}</b> : à prendre avec prudence.</p>` : ""}
       ${cites.length || malus ? `<p>Tes goûts : ${dec(base)} (ta moyenne), puis</p><ul>${malus}${cites.map(v => li(v.apport, `${esc(v.title)}${quoi(v)} : <b>${fmt(v.note)}/10</b>, ressemble à ${Math.round(v.s * 100)} %${v.garde < 0.9 ? ` <span class="muted">(compte à ${Math.round(v.garde * 100)} % : public ${v.apport > 0 ? "nettement meilleur" : "nettement moins bon"})</span>` : ""} ${tags(v.i)}`)).join("")}${Math.abs(autres) >= 0.03 ? li(autres, "tes autres notes") : ""}</ul>` : ""}</div></details>`;
   }
-  const oublier = media => { delete xs[media]; delete garde[media]; };   // déconnexion
+  const G0 = () => G;
+  const oublier = media => { if (media === "manga") { GM = null; cleM = ""; gardeM = new Map(); } delete xs[media]; delete garde[media]; };   // déconnexion
   return { etiquettes, apprendre, prevoir, predire, expliquer, oublier };
 })();
 
