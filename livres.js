@@ -133,6 +133,7 @@ const Livres = (() => {
   }
 
   // ---------- fiche ----------
+  const enFr = t => (t.match(/\b(les?|la|des|une?|du|dans|est|et|pour|qui)\b/gi) || []).length >= 4;
   const listeTomes = x => { const l = (x.k || {}).tm || []; return l.length ? `<details class="bloc"${x.s === "encours" ? " open" : ""}><summary>${l.length} tome${l.length > 1 ? "s" : ""}</summary><ul class="plain tomes">${l.map(t => `<li><span>${x.ch >= t[0] ? "✓ " : ""}<b>${t[0]}.</b> ${esc(t[1])} <span class="muted">${t[2] > jour() ? `prévu le ${dateFr(t[2])}` : t[2].slice(0, 4)}</span></span><span class="meta">${t[4] ? dec(t[3] / 2, 1) + "/5" : ""}</span></li>`).join("")}</ul></details>` : ""; };
   function fiche(id) {
     const x = D.parId.get(id); if (!x) return;
@@ -142,7 +143,7 @@ const Livres = (() => {
     const liens = [/^https:\/\/hardcover\.app\//.test(k.u || "") ? `<a href="${esc(k.u)}" target="_blank" rel="noopener">Voir sur Hardcover</a>` : "", k.wp ? `<a href="https://fr.wikipedia.org/wiki/${encodeURIComponent(k.wp.replace(/ /g, "_"))}" target="_blank" rel="noopener">Wikipédia</a>` : ""].filter(Boolean).join(" · ");
     $("#ficheCorps").innerHTML = `<div class="ficheS" data-lid="${esc(id)}"><div class="haut">${affiche(x)}<div><div class="tete"><h3>${esc(x.titre)}</h3>${blocScore(x)}</div>
         ${k.to ? `<div class="sub">${esc(k.to)}</div>` : ""}<div class="sub">${esc([infos(k), genres(k)].filter(Boolean).join(" · "))}</div>${a ? `<div class="sub">De ${esc(a)}</div>` : ""}${source(k)}${x.s ? `<span class="badge st">${LIB[x.s]}</span>` : ""}</div></div>
-      ${x.pv ? Gouts.expliquer(x, estBD(x) ? "bd" : "livre") : ""}${k.r ? `<p><span class="badge gray">EN</span> ${esc(k.r)}</p>` : ""}
+      ${x.pv ? Gouts.expliquer(x, estBD(x) ? "bd" : "livre") : ""}${k.r ? `<p>${enFr(k.r) ? "" : '<span class="badge gray">EN</span> '}${esc(k.r)}</p>` : ""}
       ${x.lu && x.s !== "fini" ? `<p class="sub">${retardTxt(x)}</p><div class="actsS">${tome(x)}</div>` : venir(k) ? `<p class="sub">${venir(k)}</p>` : ""}${listeTomes(x)}<div class="actsS">${acts}</div><p class="sub">${liens}</p></div>`;
     if (!dlg.open) dlg.showModal();
     completer(x);
