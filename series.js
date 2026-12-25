@@ -269,10 +269,11 @@ const creerSeries = M => {
         <select id="masquerL" aria-label="Masquer une langue"><option value="">+ Masquer…</option>${l.includes("inde") ? "" : `<option value="inde">Langues indiennes</option>`}${connues.map(y => `<option value="${esc(y)}">${esc(LANGUES[y] || y)}</option>`).join("")}</select></div></div>`;
   }
   function decouvrir() {
-    // Demande de Gaylor : ce qu'il a mis « à voir » et ce qu'il a à rattraper est toujours là, même hors période ou sous le seuil ; seuls ses filtres s'appliquent
+    // Demande de Gaylor : ce qu'il a mis « à voir » et ce qu'il a à rattraper est toujours dans « Meilleures », même sous le seuil.
+    // « Populaires » (25/12/2026) : uniquement ce qui correspond à la période et aux filtres choisis
     const vue = D.vue === "meilleures" && D.filtres.sortie === "an" ? "nouvelles" : D.vue;   // « Moins d'un an » : seuil plus souple, une nouveauté a peu de votes
-    const choisies = selection(D.xs, vue, jour(), periode()), dedans = new Set(choisies), siennes = new Set(D.xs.filter(x => x.k && (x.s === "envie" || aRattraper(x))));
-    const tout = [...choisies, ...[...siennes].filter(x => !dedans.has(x))].filter(x => (siennes.has(x) || !masquee(x.k) && passeDocs(x.k) && passeEnfants(x.k)) && x.s !== "non" && passe(x.k, D.filtres) && (!D.filtres.complet || (D.filtres.complet === "oui") === (finSaison(x) || { complet: true }).complet) && (!origine() || origineDe(x.k) === origine()))
+    const strict = D.vue === "populaires", choisies = selection(D.xs, vue, jour(), periode()), dedans = new Set(choisies), siennes = new Set(D.xs.filter(x => x.k && (x.s === "envie" || aRattraper(x))));
+    const tout = [...choisies, ...(strict ? [] : [...siennes].filter(x => !dedans.has(x)))].filter(x => (!strict && siennes.has(x) || !masquee(x.k) && passeDocs(x.k) && passeEnfants(x.k)) && x.s !== "non" && passe(x.k, D.filtres) && (!D.filtres.complet || (D.filtres.complet === "oui") === (finSaison(x) || { complet: true }).complet) && (!origine() || origineDe(x.k) === origine()))
       .sort((a, b) => TRI[D.vue](b) - TRI[D.vue](a) || pour(b) - pour(a));
     if (D.vue === "populaires" && triPop() === "score") tout.sort((a, b) => pour(b) - pour(a));
     const deja = tout.filter(x => (x.s === "fini" || x.s === "encours") && !siennes.has(x)), l = D.vues ? tout : tout.filter(x => !deja.includes(x));
