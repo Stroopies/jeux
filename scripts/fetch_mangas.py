@@ -2,7 +2,7 @@
 
 Lit   utilisateurs/{uid}/dig/manga_liste, manga_etat
 Écrit utilisateurs/{uid}/dig/manga, manga_catalogue, manga_index
-      robot_dig/mu_liens (quel titre MangaUpdates est quel titre MyAnimeList)
+      robot_dig/mu_liens (quel titre MangaUpdates est quel titre MyAnimeList), robot_dig/mu_dates (date du dernier chapitre des populaires)
 Sources : MyAnimeList (API officielle, secret MAL_CLIENT_ID) = notes, genres, images ; MangaUpdates (API publique) = dernier chapitre sorti et
 titres les plus suivis de la semaine. Conditions de MangaUpdates : s'identifier, espacer les appels, garder les réponses, la citer, ne pas copier
 la base, ne pas entraîner de modèle avec (ses genres et ses notes n'entrent donc pas dans les goûts).
@@ -125,6 +125,25 @@ def dernier_sorti(m, lu):
     r = appel_mu("/releases/search", {"search": str(m["series_id"]), "search_type": "series", "perpage": 100, "orderby": "date", "asc": "desc"})
     nums = [int(n) for x in (r or {}).get("results") or [] for n in re.findall(r"\d+", re.sub(r"\.\d+", "", (x.get("record") or {}).get("chapter") or ""))]
     return max([d, *(n for n in nums if n < 3000)])
+
+
+def dates_sorties(pop, memo, aujourdhui):
+    """Date du dernier chapitre de chaque populaire. memo : {id MangaUpdates: [date, dernier chapitre, jour de lecture]}.
+    On ne redemande que si un chapitre est sorti depuis, ou après 14 jours. Renvoie le nombre d'appels ratés."""
+    j, vieux, rates = aujourdhui.isoformat(), (aujourdhui - dt.timedelta(days=14)).isoformat(), 0
+    for _, m in pop.values():
+        u, n = str(m["series_id"]), m.get("latest_chapter") or 0
+        if u in memo and memo[u][1] == n and memo[u][2] > vieux:
+            continue
+        try:
+            r = appel_mu("/releases/search", {"search": u, "search_type": "series", "perpage": 5, "orderby": "date", "asc": "desc"})
+            d = max((x["record"].get("release_date") or "" for x in (r or {}).get("results") or []), default="")
+            memo[u] = [d if d <= j else j, n, j]
+        except RuntimeError:
+            rates += 1
+            if rates > 5:   # en panne : on garde les dates connues
+                break
+    return rates
 
 
 def comics(d):
@@ -253,6 +272,17 @@ def main():
     for i, (_, m) in pop.items():
         FICHES_MU[m["series_id"]] = m
         cat.setdefault(i, depuis_mu(m))
+    dates = {}
+    try:
+        x = robot.document("mu_dates").get()
+        dates = json.loads(gzip.decompress(x.to_dict()["gz"])) if x.exists else {}
+        manques = dates_sorties(pop, dates, aujourdhui)
+        robot.document("mu_dates").set({"gz": fs.paquet(dates)})
+        jours = lambda n: (aujourdhui - dt.timedelta(days=n)).isoformat()
+        de = [dates.get(str(m["series_id"]), [""])[0] for _, m in pop.values()]
+        print("Populaires avec un chapitre récent :", ", ".join(f"{sum(d >= jours(n) for d in de)} en {n} j" for n in (7, 31, 92, 365)), f"· {manques} raté(s) {chrono()}")
+    except Exception as e:   # panne non bloquante
+        print("Dates des chapitres en panne :", type(e).__name__)
     j, depuis = aujourdhui.isoformat(), (aujourdhui - dt.timedelta(days=NOUV_JOURS)).isoformat()
     meilleurs = sorted((k for k in cat.values() if (k["c"] or 0) >= SCORE_MIN and k["id"][0] == "m"), key=lambda k: -k["c"])[:MEILLEURS_MAX]
     nouveaux = [k for k in cat.values() if depuis <= (k.get("d") or "") <= j and (k["n"] or 0) >= NOUV_NOTE and k["v"] >= NOUV_VOTES]
@@ -304,12 +334,13 @@ def main():
                     cat[i].update({x: veille[i][x] for x in ("dc", "mu") if x in veille[i]})
             for i, (r, m) in pop.items():
                 cat[i]["w"] = FACTEUR - r
+                cat[i]["de"] = dates.get(str(m["series_id"]), [None])[0]
                 cat[i]["dc"] = max(cat[i].get("dc") or 0, m.get("latest_chapter") or 0)
                 cat[i].setdefault("mu", m.get("url"))
             if not pop:
                 for i, k in veille.items():
                     if k.get("w"):
-                        cat.setdefault(i, k)["w"] = k["w"]
+                        cat.setdefault(i, k).update({"w": k["w"], "de": k.get("de")})
             sel = {k["id"]: k for k in [*meilleurs, *nouveaux, *(cat[i] for i in (pop or [i for i, k in veille.items() if k.get("w")])), *(cat[i] for i in siens if i in cat)]}
             def court(k):
                 k = {x: v for x, v in k.items() if v not in (None, "", [], 0)}

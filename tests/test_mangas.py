@@ -19,6 +19,8 @@ SERIES = [m(10, "Le Mineur", dernier=130), m(11, "Omni Reader", "Manhwa", autres
 
 
 def faux_mu(chemin, corps=None):
+    if chemin == "/releases/search":
+        return {"results": [{"record": {"chapter": "240", "release_date": d}} for d in ("2026-12-20", "2026-11-02")]}
     if not corps:
         return next(x for x in SERIES if x["series_id"] == int(chemin.split("/")[-1]))
     if corps.get("orderby"):
@@ -38,6 +40,15 @@ def test_populaires_et_autres_noms(monkeypatch):
     p = f.populaires(mu)
     assert list(p) == ["m:2", "u:12"] and p["m:2"][0] == 1   # relié par un autre nom ; le roman est écarté
     assert mu.memo == {"_n": f.TOTAL, "11": 2, "12": 0}
+
+
+def test_dates_relues_seulement_si_nouveau_chapitre(monkeypatch):
+    vus = []
+    monkeypatch.setattr(f, "appel_mu", lambda c, corps=None: vus.append(corps["search"]) or {"results": [{"record": {"release_date": "2026-12-20"}}]})
+    j, pop = f.dt.date(2026, 12, 25), {"a": (1, m(1, "A", dernier=5)), "b": (2, m(2, "B", dernier=6)), "c": (3, m(3, "C", dernier=7))}
+    memo = {"1": ["2026-12-01", 5, "2026-12-24"], "2": ["2026-12-01", 5, "2026-12-24"], "3": ["2026-12-01", 7, "2026-12-01"]}
+    assert f.dates_sorties(pop, memo, j) == 0 and vus == ["2", "3"]
+    assert memo["1"][0] == "2026-12-01" and memo["2"] == ["2026-12-20", 6, "2026-12-25"]
 
 
 def test_saisons_renumerotees(monkeypatch):
@@ -85,7 +96,7 @@ def test_robot_entier(monkeypatch, capsys):
     assert f.main() == 0
     lire = lambda n: json.loads(gzip.decompress(dig[n].v["gz"]))
     k = {x["id"]: x for x in lire("manga_catalogue")}
-    assert k["m:1"]["dc"] == 130 and k["u:12"]["dc"] == 77 and k["m:5"]["et"] == "fini" and k["m:2"]["w"] == 9999 and k["m:1"]["img"] == "1/1.jpg"
+    assert k["m:1"]["dc"] == 130 and k["u:12"]["dc"] == 77 and k["m:5"]["et"] == "fini" and k["m:2"]["w"] == 9999 and k["m:2"]["de"] == "2026-12-20" and "de" not in k["m:5"] and k["m:1"]["img"] == "1/1.jpg"
     assert [x["id"] for x in dig["manga"].v["fiches"]] == ["m:1", "u:12"] and len(lire("manga_index")) == 6
     sortie = capsys.readouterr().out
     assert not any(t in sortie for t in ("Mineur", "Webtoon", "Reader", "uid"))
