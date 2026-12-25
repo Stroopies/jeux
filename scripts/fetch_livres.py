@@ -406,6 +406,9 @@ def main():
     print("Univers et numéros à l'unité ignorés :", univers, "· fiches :", {s: len(l) for s, l in tous.items()}, "· BD par type :", {t: sum(k["ty"] == t for k in tous["bd"]) for t in ("fb", "comics", "rg")}, "· franco-belge notées :", sum(k["ty"] == "fb" and bool(k["n"]) for k in tous["bd"]), chrono())
 
     controle(tous)
+    for t in ("Scott Pilgrim", "Invincible", "Y: The Last Man", "Preacher", "Monstress", "Daredevil", "Ms. Marvel", "Tuniques", "Gaston", "The Hobbit", "Battle Royale", "Vagabond"):   # diagnostic
+        x = fs.norm(t)
+        print("DIAG", t, "| fiches :", [(k["id"], k["t"], k.get("ty"), k["l"]) for l in tous.values() for k in l if x in fs.norm(k["t"])][:5], "| paquets :", [(c, l[0]["sn"] or l[0]["t"], l[0]["cat"], l[0]["au"][:2], sum(b["l"] for b in l), "auteur+titre" if c in reconnus else "etiquette" if est_manga(l) else "garde") for c, l in paquet.items() if x in fs.norm(l[0]["sn"] or l[0]["t"])][:7], "| wiki :", [(q, o["fr"], o["au"][:2], q in liens) for q, o in wiki.items() if x in fs.norm(o["fr"])][:4])
     maj = int(time.time() * 1000)
     for sorte, l in tous.items():
         l.sort(key=lambda k: -k["w"])
