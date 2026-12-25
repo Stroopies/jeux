@@ -90,7 +90,7 @@ def mangas_reconnus(paquets_livres, auteurs_mangas):
         titres = {fs.norm(x) for x in (nom, *(b["t"] for b in l[:2]), *re.findall(r"\[([^\]]+)\]", nom)) if fs.norm(x)}
         if dessin:
             bds[cle] = aut
-        if roman or not (dessin or sum(b["l"] for b in l if b["bulle"]) >= 0.2 * lecteurs):
+        if roman or not dessin and not l[0]["s"] or not (dessin or sum(b["l"] for b in l if b["bulle"]) >= 0.2 * lecteurs):
             continue
         if any(t == x or len(x) > 3 and (t.startswith(x) or t.endswith(x)) for a in aut for x in auteurs_mangas.get(a, ()) for t in titres):
             trouves.add(cle)
@@ -232,7 +232,7 @@ def series_bd(appel_wiki, en_plus=()):
                 albums[num(val(l, "s"))] = num(val(l, "x"))
             elif o and val(l, "t") not in o[c]:
                 o[c].append(val(l, "t"))
-    return {q: o for q, o in out.items() if o["fr"] and albums.get(q) not in out}   # un album d'une série déjà présente n'a pas sa fiche
+    return {q: o for q, o in out.items() if o["fr"] and (q in en_plus or albums.get(q) not in out)}   # un album d'une série déjà présente n'a pas sa fiche
 
 
 def vues_fr(appel_wiki, titres):
@@ -421,7 +421,7 @@ def main():
             pris.update(k["li"])
             cat[k["id"]] = k
     for b in par.values():
-        dessin = est_dessine([b])
+        dessin = est_dessine([b]) and (b["cat"] == 4 or not b["manga"])   # « Battle Royale » : le roman, étiqueté comme son manga
         if dessin and re.search(r"\bvol(ume)?\.?\s*([2-9]|\d\d)|#\s*\d", b["t"], re.I):
             continue   # un tome isolé d'une série absente
         if b["id"] not in pris and b["id"] not in mangas and not (b["recueil"] and b["s"] and not dessin):
