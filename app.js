@@ -39,7 +39,7 @@ function majNuage(nu) {
   b.classList.toggle("on", nu.etat === "ok");
   b.classList.toggle("bad", nu.etat === "erreur");
   if (nu.err && nu.etat !== "ok") toast("Synchro : " + nu.err);
-  if (nu.user) import("./nuage.js").then(m => m.NU.user && (Series.ouvrir(m), Animes.ouvrir(m), Films.ouvrir(m), Mangas.ouvrir(m), Livres.ouvrir(m))); else if (nu.etat === "hors" && !nu.err) { Series.fermer(); Animes.fermer(); Films.fermer(); Mangas.fermer(); Livres.fermer(); }
+  if (nu.user) import("./nuage.js").then(m => m.NU.user && (Series.ouvrir(m), Animes.ouvrir(m), Films.ouvrir(m), Mangas.ouvrir(m), Livres.ouvrir(m))); else if (nu.etat === "hors" && !nu.err) { Series.fermer(); Animes.fermer(); Films.fermer(); Mangas.fermer(); Livres.fermer(); Recherches.effacer(); }
 }
 const dejaConnecte = () => { try { return !!localStorage.getItem("pioche.nuage"); } catch { return false; } };
 async function chargerNuage() {
@@ -706,6 +706,33 @@ document.addEventListener("change", e => {
   }
 });
 
+// ---------- recherches récentes (demande de Gaylor) ----------
+// La fenêtre de recherche, commune aux médias, s'ouvre toujours vide ; dessous, les dernières recherches de cet onglet (18+ à part), sur cet appareil seulement
+const Recherches = (() => {
+  const CLE = "pioche.recherches", MAX = 8;
+  const lire = () => { try { return JSON.parse(localStorage.getItem(CLE)) || {}; } catch { return {}; } }, ecrire = o => { try { localStorage.setItem(CLE, JSON.stringify(o)); } catch {} };
+  const ou = () => { const m = $("#rechDlg").dataset.m, M = { mangas: Mangas, livres: Livres }[m]; return m + (M ? M.D.monde : ""); };
+  let choisi = false;
+  function retenir(t) { t = t.trim(); if (t.length < 2) return; const o = lire(), k = ou(); o[k] = [t, ...(o[k] || []).filter(x => x.toLowerCase() !== t.toLowerCase())].slice(0, MAX); ecrire(o); }
+  function montrer() {
+    const l = $("#rechTxt").value.trim() ? [] : lire()[ou()] || [];
+    $("#rechRec").innerHTML = l.length ? `<h4>Recherches récentes <button type="button" class="lien" data-rec-vide>Effacer</button></h4><div class="chips">${l.map(t => `<button type="button" class="chip" data-rec="${esc(t)}">${esc(t)}</button>`).join("")}</div>` : "";
+  }
+  function init() {
+    const dlg = $("#rechDlg"), txt = $("#rechTxt");
+    new MutationObserver(() => { if (dlg.open) { choisi = false; montrer(); } }).observe(dlg, { attributes: true, attributeFilter: ["open"] });
+    dlg.addEventListener("close", () => { if (!choisi && $("#rechRes .resu")) retenir(txt.value); txt.value = ""; $("#rechRes").innerHTML = $("#rechRec").innerHTML = ""; });
+    txt.addEventListener("input", () => { choisi = false; montrer(); });
+    dlg.addEventListener("click", e => {
+      const r = e.target.closest("[data-rec]"), c = e.target.closest(".resu");
+      if (r) { txt.value = r.dataset.rec; txt.dispatchEvent(new Event("input", { bubbles: true })); txt.focus(); }
+      else if (e.target.closest("[data-rec-vide]")) { const o = lire(); delete o[ou()]; ecrire(o); montrer(); txt.focus(); }
+      else if (c) { choisi = true; retenir(c.firstElementChild.firstChild.textContent); }   // le titre choisi, plus parlant que « harr »
+    }, true);
+  }
+  return { init, effacer: () => { try { localStorage.removeItem(CLE); } catch {} } };
+})();
+
 // ---------- navigation et filtres ----------
 function choisirMedia(m) {
   document.body.dataset.media = m;
@@ -872,6 +899,6 @@ $("#importFichier").addEventListener("change", async e => { const f = e.target.f
 
 let media0 = "accueil"; try { media0 = sessionStorage.getItem("pioche.media") || media0; } catch {}
 if (dejaConnecte()) { $("#cloudBtn").textContent = "Connexion…"; import("./nuage.js").then(m => m.prechauffer()).catch(() => {}); }   // sans attendre les données des jeux
-choisirMedia(media0); Series.init(); Animes.init(); Films.init(); Mangas.init(); Livres.init(); MesGouts.init();
+choisirMedia(media0); Series.init(); Animes.init(); Films.init(); Mangas.init(); Livres.init(); MesGouts.init(); Recherches.init();
 $("#rechBtn").addEventListener("click", () => ({ films: Films, animes: Animes, mangas: Mangas, livres: Livres }[document.body.dataset.media] || Series).ouvrirRecherche());
 init();
