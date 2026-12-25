@@ -7,6 +7,8 @@ const Mangas = (() => {
   const CACHE = "pioche.manga1", PAS = 24, RETARD = 20;   // « Lire 20+ » dans son sheet : à rattraper à partir de 20 chapitres
   const O = (typeof Series !== "undefined" ? Series : require("./series.js")).outils, { Coffre, Gouts, LOUPE, dec, ent, dateFr, jour, plat } = O;
   const GENRES = { Action: "Action", Adventure: "Aventure", Comedy: "Comédie", Drama: "Drame", Fantasy: "Fantastique", Horror: "Horreur", Isekai: "Isekai", Mystery: "Mystère", Romance: "Romance", School: "École", "Sci-Fi": "Science-fiction", "Slice of Life": "Tranche de vie", Sports: "Sport", Supernatural: "Surnaturel", Suspense: "Suspense", "Boys Love": "Boys love", "Girls Love": "Girls love" };
+  const AUTRES = { Ecchi: "Ecchi", Harem: "Harem", Shoujo: "Shoujo", Josei: "Josei", Shounen: "Shounen", Seinen: "Seinen", Historical: "Historique", "Martial Arts": "Arts martiaux", Psychological: "Psychologique", Mecha: "Mecha", Gore: "Gore", Military: "Militaire", Music: "Musique", "Award Winning": "Primé", Reincarnation: "Réincarnation", "Adult Cast": "Personnages adultes", Parody: "Parodie", Vampire: "Vampires", Tragedy: "Tragédie", "Gender Bender": "Changement de sexe", Smut: "Érotique", Mature: "Public averti", Mythology: "Mythologie", Survival: "Survie", Villainess: "Méchante", "Super Power": "Super-pouvoirs", "Time Travel": "Voyage dans le temps", Workplace: "Travail", Gourmet: "Cuisine" };
+  const nomG = g => GENRES[g] || AUTRES[g] || g;
   const TYPES = { "": "Tous", manga: "Mangas", manhwa: "Webtoons coréens", manhua: "Chinois", autre: "Autres" }, TYPE1 = { manga: "Manga", manhwa: "Webtoon coréen", manhua: "Manhua chinois", autre: "Webtoon" };
   const LIB = { envie: "À lire", encours: "En cours", pause: "En pause", arret: "Arrêté", fini: "Lu", non: "Pas pour moi" }, LUS = ["encours", "pause", "arret", "fini"];
   const PERIODES = [[7, "1 semaine"], [31, "1 mois"], [92, "3 mois"], [365, "1 an"], [0, "Tous"]];
@@ -50,6 +52,9 @@ const Mangas = (() => {
   const reg = () => (typeof S !== "undefined" && S.etat ? S.etat.reglages : {});
   const regler = (c, v) => { S.etat.reglages[c] = v; S.etat.reglages.maj = Date.now(); sauver(); rendre(); };
   const type = () => reg().typeM || "", triPop = () => reg().triPopM || "vues", periode = () => reg().periodeM ?? 31;
+  // Genres masqués (demande de Gaylor) : absents de Découvrir et de l'accueil, jamais de ses listes ni de la recherche. Boys love masqué au départ
+  const masques = () => reg().genresMasquesM || ["Boys Love"], masque = (k, l = masques()) => (k.g || []).some(g => l.includes(g));
+  const cachee = x => masque(x.k) && (D.vue === "populaires" || !(x.s === "envie" || aRattraper(x)));   // « Meilleurs » garde ses titres
   const img = k => (/^https:/.test(k.img) ? k.img : "https://cdn.myanimelist.net/images/manga/" + k.img);
   const affiche = x => `<div class="affiche">${x.k && x.k.img ? `<img loading="lazy" referrerpolicy="no-referrer" src="${esc(img(x.k))}" alt="" onerror="this.remove()">` : ""}<span>${esc(x.titre)}</span></div>`;
   const chaps = k => { const n = Math.max(k.ch || 0, k.dc || 0); return k.et === "fini" ? `terminé${n ? `, ${ent(n)} chapitres` : ""}` : `${k.et === "pause" ? "en pause" : "en cours"}${n ? `, ${ent(n)} chapitres` : ""}`; };
@@ -77,15 +82,19 @@ const Mangas = (() => {
   const vide = (t, b = "") => `<p class="empty">${t} ${b}</p>`;
 
   function panneau() {
-    const f = D.filtres, nb = f.genres.length + !!f.sortie + !!f.etat;
+    const f = D.filtres, nb = f.genres.length + !!f.sortie + !!f.etat, m = masques(), nbG = new Map();
+    for (const x of D.xs) for (const g of (x.k && x.k.g) || []) nbG.set(g, (nbG.get(g) || 0) + 1);
+    const masquables = [...nbG].filter(([g, n]) => !m.includes(g) && (n >= 5 || GENRES[g])).map(([g]) => g).sort((a, b) => nomG(a).localeCompare(nomG(b)));
     return `<button class="btn small ghost ouvreF" data-mact="panneau">Filtres${nb ? ` · ${nb}` : ""}</button><div class="panneau${D.ouvert ? " on" : ""}">
-      <h4>Genre</h4><div class="chips">${Object.entries(GENRES).map(([g, t]) => puce("genre", g, t, f.genres.includes(g))).join("")}</div>
+      <h4>Genre</h4><div class="chips">${Object.entries(GENRES).filter(([g]) => !m.includes(g)).map(([g, t]) => puce("genre", g, t, f.genres.includes(g))).join("")}</div>
       <h4>Publication</h4><div class="chips">${[["", "Toutes"], ["fini", "Terminée"], ["cours", "En cours"]].map(([v, t]) => puce("etat", v, t, f.etat === v)).join("")}</div>
       <h4>Début</h4><div class="chips">${[["", "Tous"], ["an", "Moins d'un an"], ["2020", "Depuis 2020"], ["2010", "2010-2019"], ["avant", "Avant 2010"]].map(([v, t]) => puce("sortie", v, t, f.sortie === v)).join("")}</div>
-      ${nb ? `<button class="lien" data-mact="effacer">Effacer les filtres</button>` : ""}</div>`;
+      ${nb ? `<button class="lien" data-mact="effacer">Effacer les filtres</button>` : ""}
+      <h4>Genres masqués <span class="hint">gardés en mémoire</span></h4><div class="chips">${m.map(g => puce("demasquer", g, nomG(g) + " ✕", true)).join("")}
+        <select id="masquerG" aria-label="Masquer un genre"><option value="">+ Masquer…</option>${masquables.map(g => `<option value="${esc(g)}">${esc(nomG(g))}</option>`).join("")}</select></div></div>`;
   }
   function decouvrir() {
-    const pop = D.vue === "populaires", tout = selection(D.xs, D.vue, D.filtres.sortie === "an", periode()).filter(x => passe(x.k, D.filtres) && (!type() || x.k.ty === type()));
+    const pop = D.vue === "populaires", tout = selection(D.xs, D.vue, D.filtres.sortie === "an", periode()).filter(x => !cachee(x) && passe(x.k, D.filtres) && (!type() || x.k.ty === type()));
     if (pop && triPop() === "score") tout.sort((a, b) => pour(b) - pour(a));
     const deja = tout.filter(x => x.lu && !aRattraper(x)), l = D.lus ? tout : tout.filter(x => !deja.includes(x));
     const aide = pop ? `Les plus suivis cette semaine sur <a href="https://www.mangaupdates.com/stats/new" target="_blank" rel="noopener">MangaUpdates</a>.` : D.gouts ? `Les mieux notés de MyAnimeList, classés par note prévue d'après tes ${D.gouts.N} notes (mangas, animés, séries et films).` : "Les mieux notés de MyAnimeList, note tirée vers 7 quand il y a peu de votes.";
@@ -116,7 +125,7 @@ const Mangas = (() => {
       el.innerHTML = vide(!co && !D.pret ? `Tes mangas sont privés : <button class="lien" data-mact="connexion">connecte-toi</button> pour les voir.` : D.pret ? "Le robot prépare le catalogue de mangas. Reviens dans une vingtaine de minutes." : "Chargement de tes mangas…"); return;
     }
     D.xs = fusion(D.liste, D.robot, D.etat, D.cat); D.gouts = Gouts.predire("manga", D.xs); D.parId = new Map(D.xs.map(x => [x.id, x]));
-    const nb = D.xs.filter(aRattraper).length, past = nb ? ` <span class="pastille">${nb}</span>` : "", rail = selection(D.xs, "populaires", false, periode()).filter(x => !x.s && (!type() || x.k.ty === type())).slice(0, 14);
+    const nb = D.xs.filter(aRattraper).length, past = nb ? ` <span class="pastille">${nb}</span>` : "", rail = selection(D.xs, "populaires", false, periode()).filter(x => !x.s && !masque(x.k) && (!type() || x.k.ty === type())).slice(0, 14);
     nbEl.innerHTML = past;
     accueil.innerHTML = rail.length ? `<h2 class="gap">Mangas et webtoons populaires <button class="lien" data-mact="allerD">Tout voir</button></h2><div class="rail">${rail.map(x => `<button class="vign" data-mact="fiche" data-mid="${esc(x.id)}">${affiche(x)}<span class="sub"><b class="noto">${pour(x) ? chiffre(x) : ""}</b> · ${x.k.a || ""}</span></button>`).join("")}</div>` : "";
     el.innerHTML = `<nav class="sousnav">${[["decouvrir", "Découvrir"], ["suivi", "Suivi" + past], ["mes", "Mes mangas"]].map(([v, t]) => `<button data-mact="ecran" data-v="${v}" class="${v === D.ecran ? "on" : ""}">${t}</button>`).join("")}</nav><button class="champ" data-mact="chercher">${LOUPE} Rechercher un manga ou un webtoon…</button>` +
@@ -182,12 +191,13 @@ const Mangas = (() => {
     const fin = x.k && x.k.et === "fini" && dernier(x) && ch >= dernier(x);
     maj(x, { ch, s: fin ? "fini" : x.s }, `${x.titre} : ${fin ? "terminé" : `chapitre ${ch}`}`);
   }
+  function masquer(l) { D.filtres.genres = D.filtres.genres.filter(g => !l.includes(g)); regler("genresMasquesM", l); }
   const vers = (c, v) => { D[c] = v; D.limite = PAS; rendre(); };
   const NAV = {
     connexion: () => $("#cloudBtn").click(), plus: () => { D.limite += PAS; rendre(); }, ecran: v => { vers("ecran", v); scrollTo(0, 0); }, vueD: v => vers("vue", v), vueM: v => vers("mes", v),
     dejaLus: () => { D.lus = !D.lus; rendre(); }, panneau: () => { D.ouvert = !D.ouvert; rendre(); }, chercher: () => ouvrirRecherche(),
     genre: v => { const g = D.filtres.genres, i = g.indexOf(v); i < 0 ? g.push(v) : g.splice(i, 1); rendre(); }, sortie: v => { D.filtres.sortie = v; rendre(); }, etat: v => { D.filtres.etat = v; rendre(); },
-    type: v => regler("typeM", v), periode: v => regler("periodeM", +v), triPop: v => regler("triPopM", v), effacer: () => { D.filtres = { genres: [], sortie: "", etat: "" }; type() ? regler("typeM", "") : rendre(); },
+    type: v => regler("typeM", v), periode: v => regler("periodeM", +v), demasquer: v => masquer(masques().filter(g => g !== v)), triPop: v => regler("triPopM", v), effacer: () => { D.filtres = { genres: [], sortie: "", etat: "" }; type() ? regler("typeM", "") : rendre(); },
     allerD: () => { D.vue = "populaires"; vers("ecran", "decouvrir"); choisirMedia("mangas"); },
   };
   function action(b) {
@@ -234,6 +244,7 @@ const Mangas = (() => {
     Coffre.lire(CACHE).then(c => { if (c && !D.suivi) { Object.assign(D, c, { pret: true }); rendre(); } });
     document.addEventListener("click", e => { const b = e.target.closest("[data-mact]"); if (b) action(b); });
     document.addEventListener("change", e => {
+      if (e.target.id === "masquerG" && e.target.value) return masquer([...masques(), e.target.value]);
       if (e.target.dataset.mchg !== "ch") return;
       const id = e.target.closest("[data-mid]").dataset.mid, x = D.parId.get(id), v = e.target.value.trim(); if (!x) return;
       lireChapitre(x, v === "" ? NaN : +v); if ($("#ficheDlg").open) fiche(id);
@@ -241,6 +252,6 @@ const Mangas = (() => {
     $("#rechTxt").addEventListener("input", e => { if ($("#rechDlg").dataset.m === "mangas") chercher(e.target.value); });
     rendre();
   }
-  return { init, ouvrir, fermer, rendre, ouvrirRecherche, fusion, retard, aRattraper, selection, passe, score, pour, D };
+  return { init, ouvrir, fermer, rendre, ouvrirRecherche, fusion, retard, aRattraper, selection, masque, passe, score, pour, D };
 })();
 if (typeof module !== "undefined") module.exports = Mangas;

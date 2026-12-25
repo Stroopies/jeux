@@ -69,6 +69,7 @@ def test_fiche_mal():
     k = f.depuis_mal(MAL[1])
     assert k["t"] == "The Reader" and k["to"] == "Jeonjijeok" and k["ty"] == "manhwa" and k["ch"] is None and k["th"] == ["action", "shounen", "@Ana Li"]
     assert f.depuis_mal(MAL[4])["ch"] == 120 and "th" not in f.depuis_mu(SERIES[2])
+    assert f.depuis_mu(m(9, "X", genres=("Drama", "Yaoi", "Shounen Ai", "School Life")))["g"] == ["Drama", "Boys Love", "School"]
 
 
 def test_robot_entier(monkeypatch, capsys):

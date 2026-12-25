@@ -18,6 +18,9 @@ test("populaires : chapitre sorti dans la période, ses titres compris", () => {
   assert.deepEqual([31, 92, 0].map(j => M.selection(xs, "populaires", false, j).map(x => x.id)), [["m:1"], ["m:1", "m:2"], ["m:1", "m:2", "m:3"]]);
   assert.equal(M.selection(xs.slice(2), "populaires", false, 31).length, 1);   // dates pas encore lues : rien n'est caché
 });
+test("genres masqués", () => {
+  assert.ok(M.masque(k("a", { g: ["Drama", "Boys Love"] })) && !M.masque(k("a")) && M.masque(k("a"), ["Action"]) && !M.masque({ id: "x" }));
+});
 test("numérotation différente : rien à lire, puis compté à partir du décalage", () => {
   const x = o => M.retard({ s: "encours", ch: 598, k: k("m:1", { dc: 235 }), ...o });
   assert.deepEqual([x({}), x({ dec: 363 }), x({ dec: 363, k: k("m:1", { dc: 260 }) })], [0, 0, 25]);

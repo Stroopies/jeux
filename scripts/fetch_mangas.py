@@ -19,6 +19,7 @@ PAUSE_MU = 1.0                        # la limite est de 2 recherches par second
 CHAMPS = "alternative_titles,start_date,mean,num_scoring_users,media_type,num_chapters,genres,status,main_picture,nsfw,synopsis,authors{first_name,last_name}"
 TYPES_MAL = {"manga": "manga", "one_shot": "manga", "manhwa": "manhwa", "manhua": "manhua", "oel": "autre"}
 TYPES_MU = {"Manga": "manga", "Manhwa": "manhwa", "Manhua": "manhua"}
+GENRES_MU = {"Sci-fi": "Sci-Fi", "School Life": "School", "Yaoi": "Boys Love", "Shounen Ai": "Boys Love", "Yuri": "Girls Love", "Shoujo Ai": "Girls Love"}   # noms de MyAnimeList
 HORS_MU = {"Novel", "Artbook", "Doujinshi", "Drama CD"}
 ADULTE = {"Hentai", "Erotica"}
 POIDS = 5000                          # votes fictifs à 7
@@ -104,6 +105,11 @@ def depuis_mal(l):
             "r": texte[:260].rsplit(" ", 1)[0] + "…" if len(texte) > 260 else texte, "th": [g.lower() for g in genres] + ["@" + n for n in noms if n]}
 
 
+def genres_mu(m):
+    """Pour filtrer et masquer seulement, jamais pour les goûts."""
+    return list(dict.fromkeys(GENRES_MU.get(g.get("genre"), g.get("genre")) for g in m.get("genres") or [] if g.get("genre")))
+
+
 def etat_mu(m):
     """D'après le texte « 96 Chapters (Complete) ». `completed` ne veut dire que « entièrement traduit »."""
     t = m.get("status") or ""
@@ -113,7 +119,7 @@ def etat_mu(m):
 def depuis_mu(m):
     """Titre absent de MyAnimeList (webtoon occidental, surtout). Ni goûts ni note prévue : la fiche n'a pas de thèmes."""
     a, n, v = str(m.get("year") or "")[:4], m.get("bayesian_rating"), m.get("rating_votes") or 0
-    return {"id": f"u:{m['series_id']}", "t": m["title"], "a": int(a) if a.isdigit() else None, "ty": TYPES_MU.get(m.get("type"), "autre"), "n": round(n, 2) if n else None, "v": v, "c": round(n, 2) if n else None,
+    return {"id": f"u:{m['series_id']}", "t": m["title"], "a": int(a) if a.isdigit() else None, "ty": TYPES_MU.get(m.get("type"), "autre"), "g": genres_mu(m), "n": round(n, 2) if n else None, "v": v, "c": round(n, 2) if n else None,
             "et": etat_mu(m), "img": ((m.get("image") or {}).get("url") or {}).get("thumb")}
 
 
@@ -337,6 +343,7 @@ def main():
                 cat[i]["de"] = dates.get(str(m["series_id"]), [None])[0]
                 cat[i]["dc"] = max(cat[i].get("dc") or 0, m.get("latest_chapter") or 0)
                 cat[i].setdefault("mu", m.get("url"))
+                cat[i]["g"] = [*cat[i]["g"], *(g for g in genres_mu(m) if g in ("Boys Love", "Girls Love") and g not in cat[i]["g"])]   # parfois absent de MyAnimeList
             if not pop:
                 for i, k in veille.items():
                     if k.get("w"):
