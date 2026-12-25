@@ -22,6 +22,15 @@ const Coffre = (() => {
   };
 })();
 
+// Lecture sûre d'un index de recherche : attend la connexion (la page s'ouvre d'abord sur la copie locale), ne reste jamais suspendue, réessaie une fois
+async function lireIndex(D, nom, delai = 20000) {
+  const pause = ms => new Promise(r => setTimeout(r, ms));
+  for (let t = 0; !D.m; t += 200) { if (t >= delai) throw new Error("connexion trop longue"); await pause(200); }
+  const essai = () => Promise.race([D.m.lirePaquet(nom), pause(delai).then(() => { throw new Error("délai dépassé"); })]);
+  const p = await essai().catch(() => essai()); if (!p) throw new Error("index absent"); return p;
+}
+const attenteIndex = (D, attr) => (D.rate ? `Index de recherche indisponible pour l'instant. <button class="lien" ${attr}="chercher">Réessayer</button>` : "Chargement de l'index…");
+
 const Gouts = (() => {
   const xs = {}, NOM = { serie: "série", anime: "animé", film: "film", manga: "manga", manga18: "webtoon", livre: "livre", bd: "BD" }, VIDES = new Set("television series shows show about set in the of on by and a based works american fiction with programs film films to from for an culture york city state related united states".split(" "));
   let G = null, cle = "", garde = {}, GM = {};   // GM : profils des mangas, à part
@@ -396,12 +405,13 @@ const creerSeries = M => {
     const autres = (D.index || []).filter(i => !vus.has(i[0]) && (lien ? i[0] === lien[0] : ok(i[1]))).slice(0, 20);
     for (const i of autres) if (!D.parId.has(i[0])) { const x = { id: i[0], titre: i[1], k: { id: i[0], t: i[1], a: i[2], n: i[3], v: i[4], c: score(i[3], i[4]) }, dates: null, s: null }; D.parId.set(i[0], x); }
     const li = x => `<li><button class="resu" ${A}="fiche" ${I}="${esc(x.id)}"><span>${esc(x.titre)} <span class="meta">${x.k && x.k.a || ""}</span></span><span class="meta">${x.s ? LIB[x.s] : x.k && x.k.c ? dec(pour(x), x.pv ? 1 : 2) : ""}</span></button></li>`;
-    res.innerHTML = (miennes.length ? `<h4>Mes ${M.mots}</h4><ul class="plain">${miennes.map(li).join("")}</ul>` : "") + (autres.length ? `<h4>${M.e ? "Toutes" : "Tous"} les ${M.mots}</h4><ul class="plain">${autres.map(i => li(D.parId.get(i[0]))).join("")}</ul>` : D.index ? (miennes.length ? "" : vide(`Auc${M.un} trouvé${E}. Tu peux aussi coller un lien IMDb.`)) : vide("Chargement de l'index…"));
+    res.innerHTML = (miennes.length ? `<h4>Mes ${M.mots}</h4><ul class="plain">${miennes.map(li).join("")}</ul>` : "") + (autres.length ? `<h4>${M.e ? "Toutes" : "Tous"} les ${M.mots}</h4><ul class="plain">${autres.map(i => li(D.parId.get(i[0]))).join("")}</ul>` : D.index ? (miennes.length ? "" : vide(`Auc${M.un} trouvé${E}. Tu peux aussi coller un lien IMDb.`)) : vide(attenteIndex(D, A)));
   }
   async function ouvrirRecherche() {
     if (!D.pret) return $("#cloudBtn").click();
-    $("#rechDlg").dataset.m = M.media; $("#rechTxt").placeholder = "Titre ou lien IMDb…"; $("#rechRes").innerHTML = ""; $("#rechDlg").showModal(); $("#rechTxt").focus();
-    if (!D.index) try { D.index = (await D.m.lirePaquet(M.cle + "_index")).donnees; chercher($("#rechTxt").value); } catch { toast("Index de recherche indisponible pour l'instant"); }
+    $("#rechDlg").dataset.m = M.media; $("#rechTxt").placeholder = "Titre ou lien IMDb…"; $("#rechRes").innerHTML = ""; if (!$("#rechDlg").open) $("#rechDlg").showModal(); $("#rechTxt").focus(); D.rate = false;
+    const encore = () => { if ($("#rechDlg").open && $("#rechDlg").dataset.m === M.media) chercher($("#rechTxt").value); }; encore();
+    if (!D.index) { try { const p = await lireIndex(D, M.cle + "_index"); D.index = p.donnees; } catch { D.rate = true; } encore(); }
   }
 
   // ---------- actions ----------
@@ -520,7 +530,7 @@ const creerSeries = M => {
     $("#rechTxt").addEventListener("input", e => { if ($("#rechDlg").dataset.m === M.media) chercher(e.target.value); });
     rendre();
   }
-  return { M, init, ouvrir, fermer, pourEnfants, aRattraper, finSaison, fusion, suite, rangVu, restantes, selection, passe, score, Gouts, D, rendre, ouvrirRecherche, outils: { Coffre, Gouts, LOUPE, dec, ent, dateFr, jour, plat, GENRES, LANGUES, INDE, masquees, masquee, langues } };
+  return { M, init, ouvrir, fermer, pourEnfants, aRattraper, finSaison, fusion, suite, rangVu, restantes, selection, passe, score, Gouts, D, rendre, ouvrirRecherche, outils: { Coffre, lireIndex, attenteIndex, Gouts, LOUPE, dec, ent, dateFr, jour, plat, GENRES, LANGUES, INDE, masquees, masquee, langues } };
 };
 const Series = creerSeries({ cle: "serie", media: "series", cache: "pioche.serie2", act: "sact", id: "sid", corps: "#seriesCorps", accueil: "#accueilSeries", nb: "#nbSuites", r: "",
   un: "une série", mot: "série", mots: "séries", e: "e", le: "la", poids: 5000, garde: k => !(k.g || []).includes("Animation"), officiel: ["https://www.imdb.com/chart/tvmeter/", "classement officiel d'IMDb"] });

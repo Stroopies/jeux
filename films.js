@@ -5,7 +5,7 @@
    Note prévue : `Gouts` (series.js), profil commun aux séries, animés et films ; mesuré sur 52 films notés, 0,17 (public seul) -> 0,31. */
 const Films = (() => {
   const CACHE = "pioche.film1", PAS = 24;
-  const O = (typeof Series !== "undefined" ? Series : require("./series.js")).outils, { Coffre, Gouts, LOUPE, dec, ent, dateFr, jour, plat, LANGUES, INDE } = O;
+  const O = (typeof Series !== "undefined" ? Series : require("./series.js")).outils, { Coffre, lireIndex, attenteIndex, Gouts, LOUPE, dec, ent, dateFr, jour, plat, LANGUES, INDE } = O;
   const GENRES = { ...O.GENRES, Animation: "Animation", Documentary: "Documentaire", Music: "Musique", Musical: "Comédie musicale", Western: "Western", Sport: "Sport" };
   const D = { liste: [], robot: null, etat: {}, cat: [], catMaj: 0, index: null, m: null, pret: false, xs: [], parId: new Map(),
     ecran: "decouvrir", vue: "populaires", mes: "avoir", limite: PAS, filtres: { genres: [], sortie: "", duree: "" }, vus: false, ouvert: false };
@@ -160,12 +160,13 @@ const Films = (() => {
     for (const i of D.index || []) if (autres.length < 60 && !pris.has(i[0]) && (lien ? i[0] === lien : ok(i[1], i[5]))) {
       const x = D.parId.get(i[0]) || { id: i[0], titre: i[1], s: null, k: { id: i[0], t: i[1], tf: i[5], a: i[2], n: i[3], v: i[4], c: score(i[3], i[4]) } }; D.parId.set(i[0], x); autres.push(x); }
     const li = x => `<li><button class="resu" data-fact="fiche" data-fid="${esc(x.id)}"><span>${esc(x.titre)}${x.k && x.k.tf ? ` <span class="muted">(${esc(x.k.tf)})</span>` : ""} <span class="meta">${x.k && x.k.a || ""}</span></span><span class="meta">${x.s ? LIB[x.s] : pour(x) ? chiffre(x) : ""}</span></button></li>`;
-    res.innerHTML = (miens.length ? `<h4>Mes films</h4><ul class="plain">${miens.map(li).join("")}</ul>` : "") + (autres.length ? `<h4>Tous les films</h4><ul class="plain">${autres.slice(0, 20).map(li).join("")}</ul>` : D.index ? (miens.length ? "" : vide("Aucun film trouvé. Tu peux aussi coller un lien IMDb.")) : vide("Chargement de l'index…"));
+    res.innerHTML = (miens.length ? `<h4>Mes films</h4><ul class="plain">${miens.map(li).join("")}</ul>` : "") + (autres.length ? `<h4>Tous les films</h4><ul class="plain">${autres.slice(0, 20).map(li).join("")}</ul>` : D.index ? (miens.length ? "" : vide("Aucun film trouvé. Tu peux aussi coller un lien IMDb.")) : vide(attenteIndex(D, "data-fact")));
   }
   async function ouvrirRecherche() {
     if (!D.pret) return $("#cloudBtn").click();
-    const dlg = $("#rechDlg"); dlg.dataset.m = "films"; $("#rechTxt").placeholder = "Titre français, anglais ou lien IMDb…"; $("#rechRes").innerHTML = ""; dlg.showModal(); $("#rechTxt").focus(); chercher($("#rechTxt").value);
-    if (!D.index) try { D.index = (await D.m.lirePaquet("film_index")).donnees; if (dlg.dataset.m === "films") chercher($("#rechTxt").value); } catch { toast("Index de recherche indisponible pour l'instant"); }
+    const dlg = $("#rechDlg"); dlg.dataset.m = "films"; $("#rechTxt").placeholder = "Titre français, anglais ou lien IMDb…"; $("#rechRes").innerHTML = ""; if (!dlg.open) dlg.showModal(); $("#rechTxt").focus(); D.rate = false;
+    const encore = () => { if (dlg.open && dlg.dataset.m === "films") chercher($("#rechTxt").value); }; encore();
+    if (!D.index) { try { const p = await lireIndex(D, "film_index"); D.index = p.donnees; } catch { D.rate = true; } encore(); }
   }
 
   // ---------- actions ----------

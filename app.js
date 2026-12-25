@@ -727,7 +727,7 @@ const Recherches = (() => {
   function init() {
     const dlg = $("#rechDlg"), txt = $("#rechTxt");
     new MutationObserver(() => { if (dlg.open) { choisi = false; montrer(); } }).observe(dlg, { attributes: true, attributeFilter: ["open"] });
-    dlg.addEventListener("close", () => { if (!choisi && $("#rechRes .resu")) retenir(txt.value); txt.value = ""; $("#rechRes").innerHTML = $("#rechRec").innerHTML = ""; });
+    dlg.addEventListener("close", () => { if (dlg.open) return; if (!choisi && $("#rechRes .resu")) retenir(txt.value); txt.value = ""; $("#rechRes").innerHTML = $("#rechRec").innerHTML = ""; });
     txt.addEventListener("input", () => { choisi = false; montrer(); });
     dlg.addEventListener("click", e => {
       const r = e.target.closest("[data-rec]"), c = e.target.closest(".resu");

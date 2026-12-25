@@ -7,12 +7,12 @@
    `ch` = dernier tome lu. Statuts : envie, encours, pause, arret, fini, non. */
 const Livres = (() => {
   const CACHE = "pioche.livre1", PAS = 24;
-  const O = (typeof Series !== "undefined" ? Series : require("./series.js")).outils, { Coffre, Gouts, LOUPE, dec, ent, dateFr, jour, plat } = O;
+  const O = (typeof Series !== "undefined" ? Series : require("./series.js")).outils, { Coffre, lireIndex, attenteIndex, Gouts, LOUPE, dec, ent, dateFr, jour, plat } = O;
   const GENRES = ["Aventure", "Biographie", "Classique", "Essais", "Fantasy", "Historique", "Horreur", "Humour", "Jeunesse", "Jeunes adultes", "Littérature", "Policier", "Romance", "Science-fiction", "Super-héros", "Thriller", "Western"];
   const TYPES = { "": { "": "Tous", roman: "Romans", essai: "Essais et documents" }, bd: { "": "Tous", fb: "Franco-belge", comics: "Comics", rg: "Romans graphiques" } }, TYPE1 = { roman: "Roman", essai: "Essai", fb: "BD franco-belge", comics: "Comics", rg: "Roman graphique" };
   const LIB = { envie: "À lire", encours: "En cours", pause: "En pause", arret: "Arrêté", fini: "Lu", non: "Pas pour moi" }, LUS = ["encours", "pause", "arret", "fini"];
   const PERIODES = [[92, "3 mois"], [365, "1 an"], [1095, "3 ans"], [0, "Tous"]];
-  const VIDE = () => ({ robot: null, etat: {}, cat: [], catMaj: 0, nb: {}, index: {}, noms: {}, directs: {}, pret: false });
+  const VIDE = () => ({ robot: null, etat: {}, cat: [], catMaj: 0, nb: {}, index: {}, noms: {}, indexMaj: {}, directs: {}, pret: false });
   const D = { ...VIDE(), monde: "", tous: [], m: null, xs: [], parId: new Map(), ecran: "decouvrir", vue: "populaires", mes: "avoir", limite: PAS, filtres: { genres: [], sortie: "", etat: "" }, lus: false, ouvert: false };
 
   // ---------- modèle ----------
@@ -173,14 +173,15 @@ const Livres = (() => {
     const autres = tri((D.index[s] || []).filter(([id]) => !pris.has(id)).map(([id, i]) => ({ id, i0: i, ...Mangas.trouver(q, [i[0], i[4]], noms[id]) })).filter(o => o.r)).slice(0, 20).map(({ id, i0: i, t2 }) => {
       const x = D.parId.get(id) || { id, titre: i[0], s: null, k: { id, t: i[0], a: i[1], n: i[2], v: i[3], to: i[4], ty: i[5], c: i[2] ? (i[3] * i[2] + (bd() ? 228 : 1140)) / (i[3] + (bd() ? 30 : 150)) : null, leger: 1, ...(bd() ? { x: 1 } : {}) } }; D.parId.set(id, x); return { x, t2 }; });
     const li = ({ x, t2 }) => { const autre = t2 || (x.k && x.k.to); return `<li><button class="resu" data-lact="fiche" data-lid="${esc(x.id)}"><span>${esc(x.titre)}${autre ? ` <span class="muted">(${esc(autre)})</span>` : ""} <span class="meta">${x.k && x.k.a || ""}</span></span><span class="meta">${x.s ? LIB[x.s] : pour(x) ? chiffre(x) : ""}</span></button></li>`; };
-    res.innerHTML = (miens.length ? `<h4>${bd() ? "Mes BD" : "Mes livres"}</h4><ul class="plain">${miens.map(li).join("")}</ul>` : "") + (autres.length ? `<h4>Tous les titres</h4><ul class="plain">${autres.map(li).join("")}</ul>` : D.index[s] ? (miens.length ? "" : vide(`Aucun titre trouvé parmi les ${bd() ? "BD" : "livres"}.`, `<button class="lien" data-lact="autreMonde">Chercher parmi les ${bd() ? "livres" : "BD"}</button>`)) : vide("Chargement de l'index…"));
+    res.innerHTML = (miens.length ? `<h4>${bd() ? "Mes BD" : "Mes livres"}</h4><ul class="plain">${miens.map(li).join("")}</ul>` : "") + (autres.length ? `<h4>Tous les titres</h4><ul class="plain">${autres.map(li).join("")}</ul>` : D.index[s] ? (miens.length ? "" : vide(`Aucun titre trouvé parmi les ${bd() ? "BD" : "livres"}.`, `<button class="lien" data-lact="autreMonde">Chercher parmi les ${bd() ? "livres" : "BD"}</button>`)) : vide(attenteIndex(D, "data-lact")));
   }
   async function ouvrirRecherche() {
     if (!D.pret) return $("#cloudBtn").click();
     const dlg = $("#rechDlg"); dlg.dataset.m = "livres"; $("#rechTxt").placeholder = "Titre français, anglais ou titre d'un tome…"; $("#rechRes").innerHTML = ""; if (!dlg.open) dlg.showModal(); $("#rechTxt").focus();
-    const s = sorte(), encore = () => { if (dlg.open && dlg.dataset.m === "livres" && s === sorte()) chercher($("#rechTxt").value); }, lire = n => Promise.all(Array.from({ length: (D.nb[s] || {})[n] || 0 }, (_, i) => D.m.lirePaquet(`${s}_${n}${i}`))).then(l => Object.assign({}, ...l.map(o => o && o.donnees)));
-    encore(); if (D.index[s]) return;
-    try { D.index[s] = Object.entries(await lire("index")).sort((a, b) => b[1][6] - a[1][6]); encore(); } catch { return toast("Index de recherche indisponible pour l'instant"); }
+    const s = sorte(), maj = D.catMaj, encore = () => { if (dlg.open && dlg.dataset.m === "livres" && s === sorte()) chercher($("#rechTxt").value); };
+    D.rate = false; encore(); if (D.index[s] && D.indexMaj[s] === maj) return;   // un index d'hier reste utilisable pendant que le nouveau arrive
+    const lire = n => Promise.all(Array.from({ length: D.nb[s][n] }, (_, i) => lireIndex(D, `${s}_${n}${i}`))).then(l => Object.assign({}, ...l.map(o => o.donnees)));
+    try { const l = Object.entries(await lire("index")).sort((a, b) => b[1][6] - a[1][6]); D.index[s] = l; D.indexMaj[s] = maj; encore(); } catch { D.rate = !D.index[s]; return encore(); }
     lire("noms").then(n => { D.noms[s] = n; encore(); }).catch(() => {});
   }
 
@@ -246,7 +247,7 @@ const Livres = (() => {
       if (p && t) for (const k of p.donnees) k.th = (t.donnees.th[k.id] || []).map(i => t.donnees.noms[i]);
       return p;
     };
-    try { const [p, a] = await Promise.all([lire("livre"), lire("bd")]); if (p) { Object.assign(D, { cat: [...p.donnees, ...(a ? a.donnees : [])], nb: { livre: p.nb, bd: (a || {}).nb }, index: {}, noms: {}, catMaj: p.maj }); lots.clear(); demandes.clear(); cacher(); rendre(); } } catch (e) { toast("Catalogue de livres indisponible : " + (e.message || e)); }
+    try { const [p, a] = await Promise.all([lire("livre"), lire("bd")]); if (p) { Object.assign(D, { cat: [...p.donnees, ...(a ? a.donnees : [])], nb: { livre: p.nb, bd: (a || {}).nb }, catMaj: p.maj }); lots.clear(); demandes.clear(); cacher(); rendre(); } } catch (e) { toast("Catalogue de livres indisponible : " + (e.message || e)); }
   }
   function ouvrir(m) {   // appelé quand l'utilisateur est connecté
     if (D.suivi) return;
