@@ -246,6 +246,24 @@ def relier_bd(wiki, series, seuls):
     return liens
 
 
+# Contrôle à chaque passage, sur des titres connus de tous (rien de Gaylor) : (où ils doivent être, titres)
+TEMOINS = [("bd", ["Watchmen", "Saga", "Batman: Year One", "The Sandman", "Persepolis", "Blacksad", "Heartstopper", "Scott Pilgrim", "Maus", "Bone", "Hellboy", "Invincible", "The Walking Dead", "Calvin and Hobbes", "Sin City", "V for Vendetta", "Y: The Last Man", "Preacher", "Fables", "Locke & Key", "Monstress", "Daredevil", "Ms. Marvel",
+                   "Largo Winch", "Les Tuniques bleues", "Thorgal", "Lanfeust de Troy", "XIII", "Astérix", "Les Aventures de Tintin", "Gaston", "Spirou et Fantasio", "Lucky Luke", "Blake et Mortimer", "L'Arabe du futur", "Les Vieux Fourneaux", "Le Chat du rabbin", "Valérian et Laureline", "Les Schtroumpfs", "L'Incal", "Blueberry"]),
+           ("livre", ["No Longer Human", "Dune", "Harry Potter", "1984", "The Stormlight Archive", "The Hobbit", "Battle Royale", "All You Need Is Kill", "Kafka on the Shore"]),
+           (None, ["Berserk", "Death Note", "Chainsaw Man", "One-Punch Man", "Fullmetal Alchemist", "Spy x Family", "Jujutsu Kaisen", "Vagabond", "Bleach", "Naruto", "One Piece", "Dragon Ball", "Tokyo Ghoul", "My Hero Academia", "Dandadan", "Haikyu!!", "Berserk Deluxe Edition", "Villains Are Destined to Die (Manga)", "Goodnight Punpun", "Gantz", "Vinland Saga", "Slam Dunk", "The Cosmere", "Middle Earth"])]
+
+
+def controle(tous):
+    ou = {}
+    for sorte, l in tous.items():
+        for k in l:
+            for t in (k["t"], k.get("to"), *k["alt"][:3]):
+                ou.setdefault(fs.norm(t), set()).add(sorte)
+    for sorte, titres in TEMOINS:
+        rates = [t for t in titres if (ou.get(fs.norm(t)) if sorte is None else sorte not in ou.get(fs.norm(t), ()))]
+        print(f"Contrôle {sorte or 'absents'} : {len(titres) - len(rates)} sur {len(titres)}" + (f", à revoir : {', '.join(rates)}" if rates else ""))
+
+
 def court(k, garder_tomes):
     return {c: v for c, v in k.items() if v not in (None, "", [], 0) and c not in ("alt", "li", "th", "vues") and (c != "tm" or garder_tomes)}
 
@@ -387,6 +405,7 @@ def main():
             k["w"] = 10 ** 6 - 2 * p - (k["ty"] == "fb")
     print("Univers et numéros à l'unité ignorés :", univers, "· fiches :", {s: len(l) for s, l in tous.items()}, "· BD par type :", {t: sum(k["ty"] == t for k in tous["bd"]) for t in ("fb", "comics", "rg")}, "· franco-belge notées :", sum(k["ty"] == "fb" and bool(k["n"]) for k in tous["bd"]), chrono())
 
+    controle(tous)
     maj = int(time.time() * 1000)
     for sorte, l in tous.items():
         l.sort(key=lambda k: -k["w"])
