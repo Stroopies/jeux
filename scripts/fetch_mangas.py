@@ -87,8 +87,9 @@ def base36(t):
     return int(t, 36) if t and re.fullmatch(r"[0-9a-z]+", t) else None
 
 
-def lire_mb(lignes, siens):
-    """Fiches courtes des titres utiles : les plus populaires, et les siens quel que soit leur rang. siens : ids « m: », « u: », « b: »"""
+def lire_mb(lignes, siens, connus=frozenset()):
+    """Fiches courtes des titres utiles : les plus populaires, et les siens quel que soit leur rang. siens : ids « m: », « u: », « b: ».
+    connus : fiches MyAnimeList, déjà débarrassées de la pornographie ; MangaBaka range Berserk et Vagabond dans « erotica »"""
     try:
         from orjson import loads
     except ImportError:
@@ -106,7 +107,8 @@ def lire_mb(lignes, siens):
         rang = ((d.get("popularity") or {}).get("global") or {}).get("current")
         mal, mu = (s.get("my_anime_list") or {}).get("id"), base36((s.get("manga_updates") or {}).get("id"))
         ids = [f"m:{mal}" if mal else None, f"u:{mu}" if mu else None, f"b:{d['id']}"]
-        if not (rang and rang <= RANG_INDEX and d.get("content_rating") in CONVENABLE) and not siens & set(ids):
+        convenable = d.get("content_rating") in CONVENABLE or d.get("content_rating") == "erotica" and ids[0] in connus
+        if not (rang and rang <= RANG_INDEX and convenable) and not siens & set(ids):
             continue
         titres = [t for t in d.get("titles") or [] if t.get("title")]
         en = next((t["title"] for t in sorted(titres, key=lambda t: not t.get("is_primary")) if t.get("language") == "en"), None)
@@ -115,7 +117,7 @@ def lire_mb(lignes, siens):
         out.append({"b": d["id"], "ids": [i for i in ids if i], "t": en or d["title"], "to": d.get("romanized_title"), "noms": {fs.norm(t["title"]) for t in titres} | {fs.norm(d["title"])} - {""},
                     "ty": TYPES_MB[d["type"]], "a": d.get("year"), "d": dates.get("start_date"), "fin": dates.get("end_date"), "et": ETATS_MB.get(d.get("status")), "dc": int(chap[0]) if chap else None,
                     "g": list(dict.fromkeys(GENRES_MB.get(g, g) for g in d.get("genres") or [])), "n": round(d["rating"] / 10, 2) if d.get("rating") else None, "ap": (s.get("anime_planet") or {}).get("rating"),
-                    "th": [t["name"].lower() for t in d.get("tags_v2") or [] if t.get("weight") in POIDS_TAGS and t.get("name")], "rang": rang or 10 ** 9, "img": (c.get("x250") or {}).get("x1"), "r": d.get("description"), "u": d.get("canonical_url"), "maj": (d.get("last_updated_at") or "")[:10], "convenable": d.get("content_rating") in CONVENABLE})
+                    "th": [t["name"].lower() for t in d.get("tags_v2") or [] if t.get("weight") in POIDS_TAGS and t.get("name")], "rang": rang or 10 ** 9, "img": (c.get("x250") or {}).get("x1"), "r": d.get("description"), "u": d.get("canonical_url"), "maj": (d.get("last_updated_at") or "")[:10], "convenable": convenable})
     print(f"MangaBaka : {vus} œuvres lues, {len(out)} gardées")
     if vus < 50000:
         raise RuntimeError("MangaBaka : fichier incomplet")
@@ -235,7 +237,7 @@ def main():
     lignes, robot = lire_mal(os.environ["MAL_CLIENT_ID"].strip()), db.collection("robot_dig")
     cat = {k["id"]: k for k in map(depuis_mal, lignes.values())}
     print(f"MyAnimeList : {len(cat)} mangas, manhwas et manhuas {chrono()}")
-    mb = lire_mb(lignes_mangabaka(), siens)   # en panne : tout s'arrête ici, les données de la veille restent
+    mb = lire_mb(lignes_mangabaka(), siens, set(cat))   # en panne : tout s'arrête ici, les données de la veille restent
     par = completer(cat, mb, siens)
     print(f"Fiches : {len(cat)} dont {sum(k.get('src') == 'b' for k in cat.values())} hors MyAnimeList {chrono()}")
     pop = [i for i, b in sorted(par.items(), key=lambda x: x[1]["rang"]) if b["convenable"]][:POPULAIRES]

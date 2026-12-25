@@ -35,6 +35,11 @@ def test_lire_mb(monkeypatch):
     assert mb[12]["ids"] == ["u:60735012287", "b:12"] and mb[12]["t"] == "A Webtoon" and mb[12]["dc"] == 77 and mb[12]["n"] == 8.14
 
 
+def test_erotica_gardee_si_connue_de_myanimelist():
+    x = [*lignes([b(20, "Sombre", 2, mal=2, cr="erotica"), b(21, "Autre", 3, mal=99, cr="erotica"), b(22, "Porno", 4, mal=5, cr="pornographic")]), *[b'{"type": "novel"}'] * 50000]
+    assert [y["b"] for y in f.lire_mb(x, set(), {"m:2", "m:5"})] == [20]
+
+
 def test_completer(monkeypatch):
     cat = {k["id"]: k for k in map(f.depuis_mal, MAL)}
     par = f.completer(cat, lire(monkeypatch), {"u:60735012287"})
