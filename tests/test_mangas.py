@@ -136,3 +136,12 @@ def test_titres_alternatifs():
     gros = {f"b:{i}": {"t": "T", "n": 7} for i in range(300)}
     gz, _ = f.paquets_noms(gros, {i: {"alt": [f"Titre {i} {hash(i)}"]} for i in gros}, {}, False, 2500)
     assert len(gz) > 1 and sum(len(json.loads(gzip.decompress(g))) for g in gz) == 300
+
+
+def test_boys_love_dans_les_etiquettes():
+    bl = {"tags_v2": [{"name": "Boys Love", "weight": "defining"}]}
+    detail = {"tags_v2": [{"name": "Yaoi", "weight": "incidental"}]}
+    x, y, z = ({**b(i, f"Titre {i}", i, **({"mal": 1} if i == 42 else {}), genres=("Drama",)), **t} for i, t in ((40, bl), (41, detail), (42, bl)))
+    cat = {"m:1": f.depuis_mal(l(1, "Titre 42"))}
+    f.completer(cat, f.lire_mb([*lignes([x, y, z]), *[b'{"type": "novel"}'] * 50000], set()), set())
+    assert cat["b:40"]["g"] == ["Drama", "Boys Love"] and cat["b:41"]["g"] == ["Drama"] and "Boys Love" not in cat["m:1"]["g"]

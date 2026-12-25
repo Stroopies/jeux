@@ -150,6 +150,12 @@ def paquets_noms(cat, par, lignes, x, limite=900_000):
         n += 1
 
 
+def romance_meme_sexe(d):
+    """Boys love / girls love indiqué seulement dans les étiquettes principales, pas dans les genres (« Biting the Tiger - Side Stories »)."""
+    t = {GENRES_MB.get(t["name"], t["name"]) for t in d.get("tags_v2") or [] if t.get("weight") in POIDS_TAGS and t.get("name")}
+    return [g for g in ("Boys Love", "Girls Love") if g in t]
+
+
 def evoque_mineurs(d):
     t = [*(x.get("name") or "" for x in d.get("tags_v2") or []), *(d.get("genres") or [])]
     if any(MINEURS.search(x) for x in t) or MINEURS_TEXTE.search(d.get("description") or ""):
@@ -195,7 +201,7 @@ def lire_mb(lignes, siens, connus=frozenset(), exclus=None):
         out.append({"b": d["id"], "ids": [i for i in ids if i], "t": en or d["title"], "to": d.get("romanized_title"), "alt": list(dict.fromkeys(t["title"] for t in titres if re.search("[A-Za-z]", t["title"]))), "noms": {fs.norm(t["title"]) for t in titres} | {fs.norm(d["title"])} - {""},
                     "ty": TYPES_MB[d["type"]], "a": d.get("year"), "d": dates.get("start_date"), "fin": dates.get("end_date"), "et": ETATS_MB.get(d.get("status")), "dc": int(chap[0]) if chap else None,
                     "g": list(dict.fromkeys(GENRES_MB.get(g, g) for g in d.get("genres") or [t["name"] for t in d.get("tags_v2") or [] if t.get("is_genre")])), "n": round(d["rating"] / 10, 2) if d.get("rating") else None, "ap": (s.get("anime_planet") or {}).get("rating"),
-                    "th": [t["name"].lower() for t in d.get("tags_v2") or [] if t.get("weight") in POIDS_TAGS and t.get("name")], "tg": codes_etiquettes(d), "rang": rang or 10 ** 9, "img": (c.get("x250") or {}).get("x1"), "r": d.get("description"), "u": d.get("canonical_url"), "maj": (d.get("last_updated_at") or "")[:10], "convenable": convenable, "x": adulte, "sites": sum(bool((v or {}).get("rating")) for v in s.values())})
+                    "th": [t["name"].lower() for t in d.get("tags_v2") or [] if t.get("weight") in POIDS_TAGS and t.get("name")], "tg": codes_etiquettes(d), "gt": romance_meme_sexe(d), "rang": rang or 10 ** 9, "img": (c.get("x250") or {}).get("x1"), "r": d.get("description"), "u": d.get("canonical_url"), "maj": (d.get("last_updated_at") or "")[:10], "convenable": convenable, "x": adulte, "sites": sum(bool((v or {}).get("rating")) for v in s.values())})
     print(f"MangaBaka : {vus} œuvres lues, {len(out)} gardées")
     if vus < 50000:
         raise RuntimeError("MangaBaka : fichier incomplet")
@@ -243,7 +249,8 @@ def completer(cat, mb, siens):
         k = cat.get(i)
         if k is None:   # absent des plus suivis de MyAnimeList : note moyenne de MangaBaka
             to = b["to"] if b["to"] and fs.norm(b["to"]) != fs.norm(b["t"]) else None
-            k = cat[i] = {"id": i, "t": b["t"], "to": to, "a": b["a"], "d": b["d"], "ty": b["ty"], "g": b["g"], "n": b["n"], "v": 0, "c": b["n"], "et": "cours", "img": b["img"], "r": resume(b["r"]), "src": "b"}
+            k = cat[i] = {"id": i, "t": b["t"], "to": to, "a": b["a"], "d": b["d"], "ty": b["ty"], "g": list(dict.fromkeys([*b["g"], *b["gt"]])),   # seulement hors MyAnimeList : ces étiquettes visent aussi xxxHOLiC ou Banana Fish
+                           "n": b["n"], "v": 0, "c": b["n"], "et": "cours", "img": b["img"], "r": resume(b["r"]), "src": "b"}
             if b["x"]:
                 k["x"], k["c"], k["rang"] = 1, score_adulte(b["n"], b["sites"]), b["rang"]
         else:
