@@ -109,7 +109,7 @@ const Livres = (() => {
     return (sec("Suite à lire", "le tome suivant est sorti", cours.filter(aRattraper)) + sec("En cours", "", cours.filter(x => !aRattraper(x))) + sec("Bientôt", "sortie annoncée", av.filter(x => x.s !== "encours")) + sec("En pause", "", D.xs.filter(x => x.s === "pause"))) || vide("Aucune lecture en cours. Touche « Je lis » sur un titre pour le suivre.");
   }
   function mes() {
-    const tri = (a, b) => (b.n ?? -1) - (a.n ?? -1) || pour(b) - pour(a), l = { avoir: D.xs.filter(x => x.s === "envie" || aRattraper(x)).sort((a, b) => (b.s === "envie") - (a.s === "envie") || pour(b) - pour(a)),
+    const tri = (a, b) => (b.n ?? -1) - (a.n ?? -1) || pour(b) - pour(a), l = { avoir: D.xs.filter(x => x.s === "envie" || aRattraper(x)).sort((a, b) => pour(b) - pour(a)),
       cours: D.xs.filter(x => x.s === "encours" || x.s === "pause").sort(tri), lus: D.xs.filter(x => x.s === "fini").sort(tri), ecartes: D.xs.filter(x => x.s === "non" || x.s === "arret") };
     return seg("vueM", [["avoir", `À lire ${l.avoir.length}`], ["cours", `En cours ${l.cours.length}`], ["lus", `Lus ${l.lus.length}`], ["ecartes", `Arrêtés ${l.ecartes.length}`]], D.mes) +
       (l[D.mes].length ? cartes(l[D.mes]) : vide({ avoir: "Ta liste est vide.", cours: "Aucune lecture en cours.", lus: "Aucun titre lu. Cherche ceux que tu as déjà lus pour les noter.", ecartes: "Aucun titre arrêté." }[D.mes], `<button class="lien" data-lact="chercher">Rechercher un titre</button>`));

@@ -134,7 +134,7 @@ const Mangas = (() => {
     return (sec("À rattraper", `${RETARD} chapitres ou plus, ou œuvre terminée`, r) + sec("En cours", "", cours.filter(x => !aRattraper(x))) + sec("En pause", "", D.xs.filter(x => x.s === "pause"))) || vide("Aucune lecture en cours. Touche « Je lis » sur un titre pour le suivre.");
   }
   function mes() {
-    const tri = (a, b) => (b.n ?? -1) - (a.n ?? -1) || pour(b) - pour(a), l = { avoir: D.xs.filter(x => x.s === "envie" || aRattraper(x)).sort((a, b) => (b.s === "envie") - (a.s === "envie") || pour(b) - pour(a)),
+    const tri = (a, b) => (b.n ?? -1) - (a.n ?? -1) || pour(b) - pour(a), l = { avoir: D.xs.filter(x => x.s === "envie" || aRattraper(x)).sort((a, b) => pour(b) - pour(a)),
       cours: D.xs.filter(x => x.s === "encours" || x.s === "pause").sort(tri), lus: D.xs.filter(x => x.s === "fini").sort(tri), ecartes: D.xs.filter(x => x.s === "non" || x.s === "arret") }, doutes = D.xs.filter(x => x.doute && x.s !== "non");
     return seg("vueM", [["avoir", `À lire ${l.avoir.length}`], ["cours", `En cours ${l.cours.length}`], ["lus", `Lus ${l.lus.length}`], ["ecartes", `Arrêtés ${l.ecartes.length}`]], D.mes) +
       (doutes.length ? `<details class="bloc"><summary>${doutes.length} titre(s) à vérifier</summary><ul class="plain">${doutes.map(x => `<li data-mid="${esc(x.id)}"><strong>${esc(x.titre)}</strong><span class="lacts">${x.doute.map(c => bt("choix", `${esc(c.t)} (${c.a || "?"}, ${(TYPE1[c.ty] || "").toLowerCase()})`, false, `data-v="${esc(c.id)}"`)).join("")}${bt("lien", "Coller un lien MyAnimeList")}</span></li>`).join("")}</ul></details>` : "") +
