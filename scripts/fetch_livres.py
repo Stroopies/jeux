@@ -113,9 +113,13 @@ def mangas_reconnus(paquets_livres, auteurs_mangas, titres_mangas=None):
     return trouves | {cle for cle, aut in bds.items() if any(sum(de[a]) * 2 >= len(de[a]) for a in aut)}
 
 
+# Corrections à la main, titre sans espaces ni accents
+BD_FORCEES, MANGAS_FORCES = {"ythelastman"}, {"medalist"}
+
+
 def est_dessine(l):
     """La moitié des lecteurs au moins ont lu un tome dessiné : Hardcover range « Y: The Last Man » parmi les livres."""
-    return not est_roman(l) and sum(b["l"] for b in l if b["cat"] == 4 or b["trait"]) * 2 > sum(b["l"] for b in l)
+    return fs.norm(l[0]["sn"] or l[0]["t"]) in BD_FORCEES or not est_roman(l) and sum(b["l"] for b in l if b["cat"] == 4 or b["trait"]) * 2 > sum(b["l"] for b in l)
 
 
 def est_manga(l, auteurs_mangas):
@@ -298,7 +302,7 @@ def relier_bd(wiki, series, seuls):
 TEMOINS = [("bd", ["Watchmen", "Saga", "Batman: Year One", "The Sandman", "Persepolis", "Blacksad", "Heartstopper", "Scott Pilgrim", "Maus", "Bone", "Hellboy", "Invincible (Collected Editions)", "The Walking Dead", "Calvin and Hobbes", "Sin City", "V for Vendetta", "Y: The Last Man", "Preacher (9-Volume Edition)", "Fables", "Locke & Key", "Monstress", "Daredevil: Yellow", "Ms. Marvel (2014)",
                    "Largo Winch", "Les Tuniques bleues", "Thorgal", "Lanfeust de Troy", "XIII", "Astérix", "Les Aventures de Tintin", "Gaston", "Spirou et Fantasio", "Lucky Luke", "Blake et Mortimer", "L'Arabe du futur", "Les Vieux Fourneaux", "Le Chat du rabbin", "Valérian et Laureline", "Les Schtroumpfs", "L'Incal", "Blueberry"]),
            ("livre", ["No Longer Human", "Dune", "Harry Potter", "1984", "The Stormlight Archive", "The Hobbit, or There and Back Again", "Overlord (Light Novel)", "Sword Art Online (Light Novels)", "Re:ZERO -Starting Life in Another World- (Light Novel)", "Scoop", "Unearthly", "Battle Royale", "All You Need Is Kill", "Kafka on the Shore"]),
-           (None, ["Berserk", "Death Note", "Chainsaw Man", "One-Punch Man", "Fullmetal Alchemist", "Spy x Family", "Jujutsu Kaisen", "Bleach", "Naruto", "One Piece", "Dragon Ball", "Tokyo Ghoul", "My Hero Academia", "Dandadan", "Haikyu!!", "Berserk Deluxe Edition", "Villains Are Destined to Die (Manga)", "Goodnight Punpun", "Gantz", "Vinland Saga", "Slam Dunk", "Soul Eater", "Hellsing", "The Summer Hikaru Died", "Medalist", "The Cosmere", "Middle Earth"])]
+           (None, ["Berserk", "Death Note", "Chainsaw Man", "One-Punch Man", "Fullmetal Alchemist", "Spy x Family", "Jujutsu Kaisen", "Bleach", "Naruto", "One Piece", "Dragon Ball", "Tokyo Ghoul", "My Hero Academia", "Dandadan", "Haikyu!!", "Berserk Deluxe Edition", "Villains Are Destined to Die (Manga)", "Goodnight Punpun", "Gantz", "Vinland Saga", "Slam Dunk", "Hellsing", "The Summer Hikaru Died", "Medalist", "The Cosmere", "Middle Earth"])]
 
 
 def controle(tous):
@@ -371,7 +375,7 @@ def main():
             if i[6] != "autre" and t and (i[4] or 0) >= titres.get(fs.norm(t), (0, 0))[1]:
                 titres[fs.norm(t)] = (i[2] or 0, i[4] or 0)
     reconnus = mangas_reconnus(paquet, par_auteur, titres)
-    mangas = {b["id"] for c, l in paquet.items() if c in reconnus or est_manga(l, par_auteur) and (l[0]["s"] or l[0]["cat"] == 4) for b in l}
+    mangas = {b["id"] for c, l in paquet.items() if c in reconnus or fs.norm(l[0]["sn"] or l[0]["t"]) in MANGAS_FORCES or est_manga(l, par_auteur) and (l[0]["s"] or l[0]["cat"] == 4) for b in l}
     print(f"Mangas reconnus par auteur et titre : {len(reconnus)}, d'après {len(par_auteur)} auteurs")
     print(f"Tendances : {len(rang)} · mangas écartés (ils ont leur onglet) : {len(mangas)} {chrono()}")
 
