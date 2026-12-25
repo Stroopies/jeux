@@ -11,7 +11,7 @@ def l(i, titre, note=8.0, votes=20000, typ="manga", en="", date="2015-03-01", st
 
 def b(i, titre, rang, mal=None, mu=None, typ="manga", chap="50", statut="releasing", en="", genres=("Action",), cr="safe", ap=4.2, maj="2026-12-24T08:00:00Z", fin=None):   # une ligne du fichier MangaBaka
     return {"id": i, "state": "active", "type": typ, "title": titre, "romanized_title": titre, "titles": [{"title": titre, "language": "ko", "is_primary": True}] + ([{"title": en, "language": "en", "is_primary": True}] if en else []),
-            "genres": list(genres), "tags_v2": [{"name": "Dungeon", "weight": "defining"}, {"name": "Cats", "weight": "incidental"}], "rating": 81.4, "status": statut, "total_chapters": chap, "content_rating": cr, "year": 2020, "published": {"start_date": "2020-01-01", "end_date": fin}, "last_updated_at": maj, "description": "Texte. (Source: X)",
+            "genres": list(genres), "tags_v2": [{"name": "Dungeon", "weight": "defining", "name_path": "Locations > Dungeon"}, {"name": "Cats", "weight": "incidental", "is_spoiler": True}], "rating": 81.4, "status": statut, "total_chapters": chap, "content_rating": cr, "year": 2020, "published": {"start_date": "2020-01-01", "end_date": fin}, "last_updated_at": maj, "description": "Texte. (Source: X)",
             "popularity": {"global": {"current": rang}} if rang else None, "cover": {"x250": {"x1": "https://cdn.mangabaka.dev/x"}}, "canonical_url": f"https://mangabaka.org/manga/{i}/x",
             "source": {"my_anime_list": {"id": mal}, "manga_updates": {"id": mu}, "anime_planet": {"id": "x", "rating": ap}}}
 
@@ -107,6 +107,8 @@ def test_robot_entier(monkeypatch, capsys):
     assert f.main() == 0
     lu = lambda n: json.loads(gzip.decompress(dig[n].v["gz"]))
     k, th = {x["id"]: x for x in lu("manga_catalogue")}, lu("manga_themes")
+    tg = lu("manga_tags")
+    assert [(tg["noms"][c >> 3], c & 7, tg["familles"][tg["f"][c >> 3]]) for c in tg["t"]["m:1"]] == [("Dungeon", 0, "Locations"), ("Cats", 5, "")]   # détail (2 * 2) qui dévoile l'intrigue (+ 1)
     assert [th["noms"][n] for n in th["th"]["m:1"]] == ["dungeon", "@Ana Li"] and "th" not in k["m:1"]
     assert k["m:2"]["w"] > k["u:60735012287"]["w"] > k["m:5"]["w"] > k["m:1"]["w"] and k["m:1"]["de"] == "2026-12-20" and k["m:5"]["de"] == "2021-05-01" and k["m:1"]["img"] == "1/1.jpg"
     assert [x["id"] for x in dig["manga"].v["fiches"]] == ["m:1", "u:60735012287"] and len(lu("manga_index")) == 4
@@ -114,3 +116,10 @@ def test_robot_entier(monkeypatch, capsys):
     assert [(k["id"], k["x"]) for k in x] == [("b:16", 1)] and "b:16" not in {k["id"] for k in lu("manga_catalogue")} and [i[0] for i in lu("manga18_index")] == ["b:16"]
     sortie = capsys.readouterr().out
     assert not any(t in sortie for t in ("Mineur", "Webtoon", "Reader", "uid"))
+
+
+def test_etiquettes_trop_grosses():
+    f.ETIQ.clear()
+    par = {str(i): {"tg": f.codes_etiquettes({"tags_v2": [{"name": f"E{i}-{j}", "weight": "core"} for j in range(40)]})} for i in range(40)}
+    gz, titres, _ = f.paquet_etiquettes(par, list(par), 3000)
+    assert len(gz) <= 3000 and 0 < titres < 40 and "0" in json.loads(gzip.decompress(gz))["t"]   # les premiers restent

@@ -25,6 +25,8 @@ ETATS_MB = {"completed": "fini", "cancelled": "fini", "hiatus": "pause", "releas
 GENRES_MB = {"Sci-fi": "Sci-Fi", "School Life": "School", "Yaoi": "Boys Love", "Shounen Ai": "Boys Love", "Yuri": "Girls Love", "Shoujo Ai": "Girls Love"}   # noms de MyAnimeList
 ADULTE = {"Hentai", "Erotica"}
 POIDS_TAGS = {"defining", "core"}      # étiquettes qui définissent l'œuvre ; les autres sont des détails
+POIDS_CODE = {"defining": 0, "core": 0, "recurrent": 1}      # écran Goûts, « Toutes les étiquettes » : 2 = simple détail
+ETIQ = {}                            # {nom d'étiquette: (numéro, famille de MangaBaka)}
 CONVENABLE = {"safe", "suggestive"}   # le reste : partie 18+
 # Partie 18+ : aucun titre dont les étiquettes ou le résumé évoquent des personnages mineurs, sans exception, même dans sa liste.
 # Milieu scolaire : gardé seulement si l'œuvre est étiquetée université
@@ -95,6 +97,38 @@ def base36(t):
     return int(t, 36) if t and re.fullmatch(r"[0-9a-z]+", t) else None
 
 
+def codes_etiquettes(d):
+    """Toutes les étiquettes, compactes : numéro * 8 + poids * 2 + 1 si elle dévoile l'intrigue."""
+    out = {}
+    for t in d.get("tags_v2") or []:
+        if t.get("name"):
+            n = ETIQ.setdefault(t["name"], (len(ETIQ), (t.get("name_path") or "").split(" > ")[0]))[0]
+            out[n] = n * 8 + POIDS_CODE.get(t.get("weight"), 2) * 2 + bool(t.get("is_spoiler"))
+    return list(out.values())
+
+
+def paquet_etiquettes(par, ids, limite=1_000_000):
+    """{noms, familles, f: famille de chaque nom, t: {id: codes}} ; ids par ordre d'importance, les derniers sautent si c'est trop gros."""
+    tout = list(ETIQ.items())
+    while True:
+        num, familles, noms, f, t = {}, {}, [], [], {}
+        for i in ids:
+            l = []
+            for c in par[i]["tg"] if i in par else []:
+                if c >> 3 not in num:
+                    nom, (_, fam) = tout[c >> 3]
+                    num[c >> 3] = len(noms)
+                    noms.append(nom)
+                    f.append(familles.setdefault(fam, len(familles)))
+                l.append(num[c >> 3] * 8 + (c & 7))
+            if l:
+                t[i] = sorted(l)
+        gz = fs.paquet({"noms": noms, "familles": list(familles), "f": f, "t": t})
+        if len(gz) <= limite or len(ids) < 2:
+            return gz, len(t), len(noms)
+        ids = ids[:len(ids) * 3 // 4]
+
+
 def evoque_mineurs(d):
     t = [*(x.get("name") or "" for x in d.get("tags_v2") or []), *(d.get("genres") or [])]
     if any(MINEURS.search(x) for x in t) or MINEURS_TEXTE.search(d.get("description") or ""):
@@ -140,7 +174,7 @@ def lire_mb(lignes, siens, connus=frozenset(), exclus=None):
         out.append({"b": d["id"], "ids": [i for i in ids if i], "t": en or d["title"], "to": d.get("romanized_title"), "noms": {fs.norm(t["title"]) for t in titres} | {fs.norm(d["title"])} - {""},
                     "ty": TYPES_MB[d["type"]], "a": d.get("year"), "d": dates.get("start_date"), "fin": dates.get("end_date"), "et": ETATS_MB.get(d.get("status")), "dc": int(chap[0]) if chap else None,
                     "g": list(dict.fromkeys(GENRES_MB.get(g, g) for g in d.get("genres") or [t["name"] for t in d.get("tags_v2") or [] if t.get("is_genre")])), "n": round(d["rating"] / 10, 2) if d.get("rating") else None, "ap": (s.get("anime_planet") or {}).get("rating"),
-                    "th": [t["name"].lower() for t in d.get("tags_v2") or [] if t.get("weight") in POIDS_TAGS and t.get("name")], "rang": rang or 10 ** 9, "img": (c.get("x250") or {}).get("x1"), "r": d.get("description"), "u": d.get("canonical_url"), "maj": (d.get("last_updated_at") or "")[:10], "convenable": convenable, "x": adulte, "sites": sum(bool((v or {}).get("rating")) for v in s.values())})
+                    "th": [t["name"].lower() for t in d.get("tags_v2") or [] if t.get("weight") in POIDS_TAGS and t.get("name")], "tg": codes_etiquettes(d), "rang": rang or 10 ** 9, "img": (c.get("x250") or {}).get("x1"), "r": d.get("description"), "u": d.get("canonical_url"), "maj": (d.get("last_updated_at") or "")[:10], "convenable": convenable, "x": adulte, "sites": sum(bool((v or {}).get("rating")) for v in s.values())})
     print(f"MangaBaka : {vus} œuvres lues, {len(out)} gardées")
     if vus < 50000:
         raise RuntimeError("MangaBaka : fichier incomplet")
@@ -340,6 +374,9 @@ def main():
             c.document(nom + "_catalogue").set({"maj": maj, "gz": gz})
             c.document(nom + "_themes").set({"maj": maj, "gz": themes})
             c.document(nom + "_index").set({"maj": maj, "gz": index})
+            tags, nb_t, nb_n = paquet_etiquettes(par, sorted(sel, key=lambda i: (i not in suivis, par[i]["rang"] if i in par else 10 ** 9)))
+            c.document(nom + "_tags").set({"maj": maj, "gz": tags})
+            print(f"Toutes les étiquettes {nom} : {nb_n} sur {nb_t} titres, {len(tags) // 1024} Ko")
             print(f"Catalogue {nom} : {len(l)} titres, dont {sum('src' in k for k in l)} hors MyAnimeList, notes Anime-Planet {sum('ap' in k for k in l)}, images {sum('img' in k for k in l)}, {len(gz) // 1024} Ko · étiquettes pour {len(par_th)} titres, {len(themes) // 1024} Ko · index {len(index) // 1024} Ko")
         c.document("manga").set({"maj": maj, "fiches": sorties, "mode": "mangabaka"})
         print("Liens :", json.dumps(comptes, ensure_ascii=False, sort_keys=True), f"· dernier chapitre connu pour {sum(bool(cat[i].get('dc')) for i in suivis if i in cat)} titres suivis sur {len(suivis)}")

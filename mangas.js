@@ -13,7 +13,7 @@ const Mangas = (() => {
   const TYPES = { "": "Tous", manga: "Mangas", manhwa: "Webtoons coréens", manhua: "Chinois", autre: "Autres" }, TYPE1 = { manga: "Manga", manhwa: "Webtoon coréen", manhua: "Manhua chinois", autre: "Webtoon" };
   const LIB = { envie: "À lire", encours: "En cours", pause: "En pause", arret: "Arrêté", fini: "Lu", non: "Pas pour moi" }, LUS = ["encours", "pause", "arret", "fini"];
   const PERIODES = [[7, "1 semaine"], [31, "1 mois"], [92, "3 mois"], [365, "1 an"], [0, "Tous"]];
-  const D = { liste: [], robot: null, etat: {}, cat: [], catMaj: 0, index: null, index18: null, monde: "", tous: [], m: null, pret: false, xs: [], parId: new Map(), directs: {},
+  const D = { liste: [], robot: null, etat: {}, cat: [], catMaj: 0, index: null, index18: null, monde: "", tous: [], m: null, pret: false, xs: [], parId: new Map(), directs: {}, tags: {},
     ecran: "decouvrir", vue: "populaires", mes: "avoir", limite: PAS, filtres: { genres: [], sortie: "", etat: "" }, lus: false, ouvert: false };
 
   // ---------- modèle ----------
@@ -259,6 +259,18 @@ const Mangas = (() => {
     };
     try { const [p, a] = await Promise.all([lire("manga"), lire("manga18").catch(() => null)]); if (p) { D.cat = [...p.donnees, ...(a ? a.donnees : [])]; D.index = D.index18 = null; D.catMaj = p.maj; cacher(); rendre(); } } catch (e) { toast("Catalogue de mangas indisponible : " + (e.message || e)); }
   }
+  // Toutes les étiquettes de MangaBaka (dig/manga_tags, manga18_tags) : lues seulement quand l'écran Goûts les demande. undefined = en cours, null = absentes
+  let lecture = "";
+  function etiquettes(nom) {
+    const maj = (D.robot || {}).maj, t = D.tags;
+    if (t.maj === maj && nom in t) return t[nom];
+    if (D.m && maj && lecture !== nom + maj) {
+      lecture = nom + maj;
+      (async () => { const garde = await Coffre.lire("pioche." + nom + "Tags"); return garde && garde.maj === maj ? garde.d : D.m.lirePaquet(nom + "_tags").then(p => { if (p) Coffre.ecrire("pioche." + nom + "Tags", { maj, d: p.donnees }); return p && p.donnees; }); })()
+        .catch(() => null).then(d => { if (D.tags.maj !== maj) D.tags = { maj }; D.tags[nom] = d; lecture = ""; rendre(); });
+    }
+    return t.maj === maj ? undefined : t[nom] || undefined;   // celles d'avant en attendant
+  }
   function ouvrir(m) {   // appelé quand l'utilisateur est connecté
     if (D.suivi) return;
     D.m = m; const recu = new Set();
@@ -272,7 +284,7 @@ const Mangas = (() => {
       rendre();
     });
   }
-  function fermer() { if (D.suivi) D.suivi(); Gouts.oublier("manga"); Object.assign(D, { suivi: null, liste: [], robot: null, etat: {}, cat: [], catMaj: 0, index: null, index18: null, directs: {}, pret: false }); Coffre.effacer(CACHE); rendre(); }
+  function fermer() { if (D.suivi) D.suivi(); Gouts.oublier("manga"); Object.assign(D, { suivi: null, liste: [], robot: null, etat: {}, cat: [], catMaj: 0, index: null, index18: null, directs: {}, tags: {}, pret: false }); for (const c of [CACHE, "pioche.mangaTags", "pioche.manga18Tags"]) Coffre.effacer(c); rendre(); }
   function init() {
     Coffre.lire(CACHE).then(c => { if (c && !D.suivi) { Object.assign(D, c, { pret: true }); rendre(); } });
     document.addEventListener("click", e => { const b = e.target.closest("[data-mact]"); if (b) action(b); });
@@ -285,6 +297,6 @@ const Mangas = (() => {
     $("#rechTxt").addEventListener("input", e => { if ($("#rechDlg").dataset.m === "mangas") chercher(e.target.value); });
     rendre();
   }
-  return { init, ouvrir, fermer, rendre, ouvrirRecherche, fusion, retard, aRattraper, selection, adulte, depuisMB, masque, passe, score, pour, D };
+  return { init, ouvrir, fermer, rendre, ouvrirRecherche, fusion, retard, aRattraper, selection, adulte, depuisMB, masque, passe, score, pour, etiquettes, D };
 })();
 if (typeof module !== "undefined") module.exports = Mangas;

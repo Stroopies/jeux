@@ -32,8 +32,25 @@ const MesGouts = (() => {
     return { nb, l: l.sort((a, b) => b.gout - a.gout || b.jeux.length - a.jeux.length) };
   }
 
+  // ---------- mangas : toutes les étiquettes de MangaBaka, telles quelles, rangées dans ses propres familles ----------
+  // Une étiquette qui définit l'œuvre compte 1, une récurrente 0,6, un simple détail 0,3. « Dévoile l'intrigue » : cachée tant que le titre n'est pas fini.
+  const TAGS = { Themes: ["💡", "Thèmes"], "Narrative Tropes": ["📖", "Récit"], Tone: ["🌗", "Ton"], Settings: ["🌍", "Univers"], "World Building": ["✨", "Magie et règles du monde"], Locations: ["📍", "Lieux"], "Time Period": ["⏳", "Époque"], "Character Types": ["👤", "Héros et personnages"], "Character Archetype": ["🎭", "Archétypes"], "Character Traits": ["👁", "Traits et apparence"], Relationship: ["🤝", "Relations"], Occupations: ["💼", "Métiers et rôles"], "Species & Creatures": ["🐉", "Espèces et créatures"], Activities: ["⚔", "Activités"], Objects: ["🗡", "Objets"], "Audience Demographics": ["👥", "Public visé"], "Derivative Work": ["🔗", "Adaptations"], "Work Info": ["🎞", "Format et origine"] };
+  const SEXE = "Sexual Content", ECARTES = /child|minor|\bloli|shota|underage|teen|school|\bbaby/i, POIDS = [1, 0.6, 0.3];
+  function calculerTags(xs, t, min = 3) {
+    const l = xs.filter(x => (x.s === "fini" || x.lu) && x.n != null && t.t[x.id]), m = l.reduce((s, x) => s + x.n, 0) / (l.length || 1), out = new Map();
+    for (const x of l) for (const c of t.t[x.id]) {
+      const i = c >> 3, p = POIDS[(c >> 1) & 3]; if (c & 1 && x.s !== "fini") continue;
+      const f = t.familles[t.f[i]] || "Autres"; if (f === SEXE && ECARTES.test(t.noms[i])) continue;
+      const o = out.get(i) || out.set(i, { tag: t.noms[i], cle: "#" + t.noms[i], i, f, jeux: [], envies: [], somme: 0, poids: 0 }).get(i);
+      o.jeux.push({ title: x.titre, note: x.n }); o.somme += p * (x.n - m); o.poids += p;
+    }
+    const r = [...out.values()].filter(o => o.jeux.length >= min);
+    for (const o of r) { o.gout = o.somme / (o.poids + 4); o.moyenne = o.jeux.reduce((s, j) => s + j.note, 0) / o.jeux.length; }
+    return { nb: l.length, l: r.sort((a, b) => b.gout - a.gout || b.jeux.length - a.jeux.length) };
+  }
+
   // ---------- affichage ----------
-  const E = { filtre: "", ouvert: {}, tout: {} };   // thème ouvert et famille dépliée, par écran
+  const E = { filtre: "", ouvert: {}, tout: {}, brut: false, q: "", sexe: false };   // brut : toutes les étiquettes de MangaBaka   // thème ouvert et famille dépliée, par écran
   const MEDIAS = () => ({ serie: { nom: "Séries", xs: Series.D.xs, attr: id => `data-sact="fiche" data-sid="${esc(id)}"` }, film: { nom: "Films", xs: Films.D.xs, attr: id => `data-fact="fiche" data-fid="${esc(id)}"` }, anime: { nom: "Animés", xs: Animes.D.xs, attr: id => `data-nact="fiche" data-nid="${esc(id)}"` } });
   const manga = id => `data-mact="fiche" data-mid="${esc(id)}"`;
   function sources(p) {
@@ -42,42 +59,72 @@ const MesGouts = (() => {
   }
   const nbT = o => `${o.jeux.length} titre${o.jeux.length > 1 ? "s" : ""}, moy. ${fmt(o.moyenne, 1)}`;
   const visible = (x, media) => media === "serie" || media === "anime" ? !Series.outils.masquee(x.k) && !(media === "anime" && Animes.D.enfants.has(x.id)) : media === "film" ? !Series.outils.masquee(x.k) : !Mangas.masque(x.k);
-  function detail(o, src) {
-    const idees = src.flatMap(s => s.xs.filter(x => !x.s && x.k && x.k.c && visible(x, s.media) && !(x.k.d > new Date().toISOString().slice(0, 10)) && themes(x.k).includes(o.cle)).map(x => ({ x, s, v: x.pv ? x.pv.prevu : x.k.c }))).sort((a, b) => b.v - a.v).slice(0, 6);
+  function detail(o, src, a = x => themes(x.k).includes(o.cle)) {
+    const idees = src.flatMap(s => s.xs.filter(x => !x.s && x.k && x.k.c && visible(x, s.media) && !(x.k.d > new Date().toISOString().slice(0, 10)) && a(x)).map(x => ({ x, s, v: x.pv ? x.pv.prevu : x.k.c }))).sort((a, b) => b.v - a.v).slice(0, 6);
     return `<p>${[...o.jeux].sort((a, b) => b.note - a.note).slice(0, 40).map(j => `<span class="puce">${esc(j.title)} <b>${fmt(j.note)}</b></span>`).join("")}${o.jeux.length > 40 ? ` <span class="muted">et ${o.jeux.length - 40} autres</span>` : ""}</p>
       ${idees.length ? `<p class="sub">À découvrir dans ce thème, par note prévue :</p><p>${idees.map(({ x, s, v }) => `<button class="puce idee" ${s.attr(x.id)}>${esc(x.titre)} <b class="noto">${fmt(v, 1)}</b></button>`).join("")}</p>` : ""}`;
   }
   const ligne = (o, max) => `<li><button class="gLigne" data-gm="${esc(o.cle)}"><span class="gTag">${esc(o.tag)}</span><span class="gBarre"><i class="${o.gout < 0 ? "moins" : "plus"}" style="width:${Math.round(50 * Math.abs(o.gout) / max)}%"></i></span><b class="gVal ${o.gout < 0 ? "moins" : "plus"}">${signe1(o.gout)}</b><span class="gNb">${nbT(o)}</span></button></li>`;
-  function html(p) {
-    const src = sources(p), { nb, l } = calculer(src), max = Math.max(0.5, ...l.map(o => Math.abs(o.gout))), on = E.ouvert[p];
-    const chips = p === "ecran" ? `<div class="chips periode"><span class="sub">D'après :</span>${[["", "Tout"], ...Object.entries(MEDIAS()).map(([m, o]) => [m, o.nom])].map(([v, t]) => `<button class="chip${E.filtre === v ? " on" : ""}" data-gmf="${v}">${t}</button>`).join("")}</div>` : "";
-    const quoi = p === "ecran" ? (E.filtre ? MEDIAS()[E.filtre].nom.toLowerCase() : "séries, films et animés") : p === "manga18" ? "mangas et webtoons 18+" : "mangas et webtoons";
-    if (!l.length) return `<div class="goutsM" data-profil="${p}">${chips}<p class="empty">Note d'abord quelques titres pour voir tes goûts.</p></div>`;
-    const fam = Object.entries(FAMILLES).map(([cle, [icone, nom]]) => ({ cle, icone, nom, l: l.filter(o => o.f === cle) })).filter(f => f.l.length);
-    const pic = s => fam.filter(f => !["forme", "auteur"].includes(f.cle)).map(f => { const c = f.l.filter(o => o.jeux.length >= 5); return { f, o: s > 0 ? c[0] : c[c.length - 1] }; }).filter(o => o.o && o.o.gout * s >= 0.1);   // 5 titres au moins
-    const bande = (titre, li) => li.length ? `<div class="portrait"><h3>${titre}</h3><div class="tuiles">${li.map(({ f, o }) => `<button class="tuile" data-gm="${esc(o.cle)}" data-saut="1" style="--t:${teinte(o.gout, max)}"><small>${f.icone} ${f.nom}</small><b>${esc(o.tag)}</b><span>${signe1(o.gout)}</span></button>`).join("")}</div></div>` : "";
-    const puce = o => `<button class="gPuce${on === o.cle ? " on" : ""}" data-gm="${esc(o.cle)}"><i style="background:${teinte(o.gout, max)}"></i>${esc(o.tag)} <b>${signe1(o.gout)}</b></button>`;
-    return `<div class="goutsM" data-profil="${p}">${chips}<p class="meta">${l.length} thèmes · d'après ${nb} ${quoi} notés.${p === "ecran" ? " Ces trois onglets partagent les mêmes goûts." : ""}<br>+1 = tu notes ces titres environ un point au-dessus de ta moyenne. Un thème vu sur peu de titres reste près de 0. Touche un thème pour voir les titres.</p>
-      ${bande("Ton titre idéal", pic(1))}${bande("Ce qui te plaît le moins", pic(-1))}<div class="familles">${fam.map(f => {
-        const plus = f.l.filter(o => o.gout >= 0.05).slice(0, 5), moins = f.l.filter(o => o.gout <= -0.05).slice(-3).reverse(), ouvert = f.l.find(o => o.cle === on), tout = E.tout[p] === f.cle;
-        return `<section class="famille" data-fam="${f.cle}"><h3>${f.icone} ${f.nom} <span class="hint">${f.l.length}</span></h3>${essaim(f.l.map(o => ({ ...o, tag: o.cle, nom: o.tag })), max, nbT, on)}
+  const vues = p => p === "ecran" ? "" : `<div class="chips periode"><span class="sub">Vue :</span>${[["", "Résumé"], ["1", "Toutes les étiquettes"]].map(([v, t]) => `<button class="chip${E.brut === !!v ? " on" : ""}" data-gmv="${v}">${t}</button>`).join("")}</div>`;
+  const bande = (titre, li, max) => li.length ? `<div class="portrait"><h3>${titre}</h3><div class="tuiles">${li.map(({ f, o }) => `<button class="tuile" data-gm="${esc(o.cle)}" data-saut="1" style="--t:${teinte(o.gout, max)}"><small>${f.icone} ${f.nom}</small><b>${esc(o.tag)}</b><span>${signe1(o.gout)}</span></button>`).join("")}</div></div>` : "";
+  const pic = (fam, s) => fam.map(f => { const c = f.l.filter(o => o.jeux.length >= 5); return { f, o: s > 0 ? c[0] : c[c.length - 1] }; }).filter(o => o.o && o.o.gout * s >= 0.1);   // 5 titres au moins
+  const panneau = (o, src, a) => `<div class="gDetail"><h4>${esc(o.tag)} <span class="hint">${signe1(o.gout)} · ${nbT(o)}</span></h4>${detail(o, src, a)}</div>`;
+  function blocs(p, fam, max, src, a = () => undefined, nPlus = 5, nMoins = 3) {
+    const on = E.ouvert[p], puce = o => `<button class="gPuce${on === o.cle ? " on" : ""}" data-gm="${esc(o.cle)}"><i style="background:${teinte(o.gout, max)}"></i>${esc(o.tag)} <b>${signe1(o.gout)}</b></button>`;
+    return `<div class="familles">${fam.map(f => {
+      const plus = f.l.filter(o => o.gout >= 0.05).slice(0, nPlus), moins = f.l.filter(o => o.gout <= -0.05).slice(-nMoins).reverse(), ouvert = f.l.find(o => o.cle === on), tout = E.tout[p] === f.cle;
+      return `<section class="famille" data-fam="${esc(f.cle)}"><h3>${f.icone} ${f.nom} <span class="hint">${f.l.length}</span></h3>${essaim(f.l.map(o => ({ ...o, tag: o.cle, nom: o.tag })), max, nbT, on)}
           <div class="axeG"><span>moins aimé</span><span class="lu"></span><span>préféré</span></div>
           ${plus.length ? `<div class="gPuces">${plus.map(puce).join("")}</div>` : ""}${moins.length ? `<div class="gPuces">${moins.map(puce).join("")}</div>` : ""}
-          ${ouvert ? `<div class="gDetail"><h4>${esc(ouvert.tag)} <span class="hint">${signe1(ouvert.gout)} · ${nbT(ouvert)}</span></h4>${detail(ouvert, src)}</div>` : ""}
-          ${f.l.length > plus.length + moins.length ? `<button class="lien" data-gmt="${f.cle}">${tout ? "Réduire" : `Voir les ${f.l.length}`}</button>` : ""}${tout ? `<ul class="gouts">${f.l.map(o => ligne(o, max)).join("")}</ul>` : ""}</section>`; }).join("")}</div></div>`;
+          ${ouvert ? panneau(ouvert, src, a(ouvert)) : ""}
+          ${f.l.length > plus.length + moins.length ? `<button class="lien" data-gmt="${esc(f.cle)}">${tout ? "Réduire" : `Voir les ${f.l.length}`}</button>` : ""}${tout ? `<ul class="gouts">${f.l.map(o => ligne(o, max)).join("")}</ul>` : ""}</section>`; }).join("")}</div>`;
+  }
+  // Une étiquette de détail ou qui dévoile l'intrigue ne sert pas à proposer un titre
+  const possede = t => o => x => (t.t[x.id] || []).some(c => c >> 3 === o.i && !(c & 1) && ((c >> 1) & 3) < 2);
+  function resultats(p, src, t) {
+    const q = E.q.trim().toLowerCase(), { l } = calculerTags(src[0].xs, t, 1), r = l.filter(o => (E.sexe || o.f !== SEXE) && o.tag.toLowerCase().includes(q)), max = Math.max(0.5, ...l.map(o => Math.abs(o.gout))), on = r.find(o => o.cle === E.ouvert[p]);
+    return `<p class="meta">${r.length} étiquette${r.length > 1 ? "s" : ""}</p>${on ? panneau(on, src, possede(t)(on)) : ""}<ul class="gouts">${r.slice(0, 80).map(o => ligne(o, max)).join("")}</ul>`;
+  }
+  function corpsBrut(p, src, t) {
+    if (E.q.trim()) return resultats(p, src, t);
+    const { l } = calculerTags(src[0].xs, t), max = Math.max(0.5, ...l.map(o => Math.abs(o.gout))), autres = [...new Set(l.map(o => o.f))].filter(f => f !== SEXE && !TAGS[f]);
+    const fam = [...Object.entries(TAGS), ...autres.map(f => [f, ["🏷", esc(f)]])].map(([cle, [icone, nom]]) => ({ cle, icone, nom, l: l.filter(o => o.f === cle) })).filter(f => f.l.length), sexe = l.filter(o => o.f === SEXE);
+    const tri = s => pic(fam, s).sort((a, b) => s * (b.o.gout - a.o.gout)).slice(0, 8);
+    return bande("Ce qui ressort le plus", tri(1), max) + bande("Ce qui te plaît le moins", tri(-1), max) + blocs(p, E.sexe && sexe.length ? [...fam, { cle: SEXE, icone: "🔞", nom: "Contenu sexuel", l: sexe }] : fam, max, src, possede(t), 8, 5) +
+      (sexe.length ? `<p><button class="lien" data-gms="1">${E.sexe ? "Masquer" : "Afficher"} les ${sexe.length} étiquettes de contenu sexuel</button></p>` : "");
+  }
+  function htmlBrut(p) {
+    const src = sources(p), t = Mangas.etiquettes(p);
+    const tete = c => `<div class="goutsM" data-profil="${p}">${vues(p)}${c}</div>`;
+    if (!t) return tete(`<p class="empty">${t === undefined ? "Chargement des étiquettes…" : "Étiquettes indisponibles pour l'instant : le robot des mangas doit repasser."}</p>`);
+    const { nb, l } = calculerTags(src[0].xs, t, 1); if (!l.length) return tete(`<p class="empty">Note d'abord quelques titres pour voir tes goûts.</p>`);
+    return tete(`<p class="meta">${ent(l.length)} étiquettes MangaBaka (en anglais) · d'après ${nb} titres notés. Les familles montrent celles présentes sur 3 titres au moins ; la recherche les montre toutes.<br>Une étiquette qui n'est qu'un détail du titre compte moins.</p>
+      <input class="gCherche" type="search" placeholder="Chercher une étiquette…" value="${esc(E.q)}" aria-label="Chercher une étiquette"><div class="gCorps">${corpsBrut(p, src, t)}</div>`);
+  }
+  const ent = n => n.toLocaleString("fr-FR");
+  function html(p) {
+    if (E.brut && p !== "ecran") return htmlBrut(p);
+    const src = sources(p), { nb, l } = calculer(src), max = Math.max(0.5, ...l.map(o => Math.abs(o.gout)));
+    const chips = p === "ecran" ? `<div class="chips periode"><span class="sub">D'après :</span>${[["", "Tout"], ...Object.entries(MEDIAS()).map(([m, o]) => [m, o.nom])].map(([v, t]) => `<button class="chip${E.filtre === v ? " on" : ""}" data-gmf="${v}">${t}</button>`).join("")}</div>` : vues(p);
+    const quoi = p === "ecran" ? (E.filtre ? MEDIAS()[E.filtre].nom.toLowerCase() : "séries, films et animés") : p === "manga18" ? "mangas et webtoons 18+" : "mangas et webtoons";
+    if (!l.length) return `<div class="goutsM" data-profil="${p}">${chips}<p class="empty">Note d'abord quelques titres pour voir tes goûts.</p></div>`;
+    const fam = Object.entries(FAMILLES).map(([cle, [icone, nom]]) => ({ cle, icone, nom, l: l.filter(o => o.f === cle) })).filter(f => f.l.length), tuiles = fam.filter(f => !["forme", "auteur"].includes(f.cle));
+    return `<div class="goutsM" data-profil="${p}">${chips}<p class="meta">${l.length} thèmes · d'après ${nb} ${quoi} notés.${p === "ecran" ? " Ces trois onglets partagent les mêmes goûts." : ""}<br>+1 = tu notes ces titres environ un point au-dessus de ta moyenne. Un thème vu sur peu de titres reste près de 0. Touche un thème pour voir les titres.</p>
+      ${bande("Ton titre idéal", pic(tuiles, 1), max)}${bande("Ce qui te plaît le moins", pic(tuiles, -1), max)}${blocs(p, fam, max, src)}</div>`;
   }
   function init() {
     document.addEventListener("click", e => {
       const z = e.target.closest(".goutsM"); if (!z) return;
-      const p = z.dataset.profil, t = e.target.closest("[data-gm],[data-gtag]"), f = e.target.closest("[data-gmf]"), tt = e.target.closest("[data-gmt]"); if (!t && !f && !tt) return;
-      if (f) E.filtre = f.dataset.gmf; else if (tt) E.tout[p] = E.tout[p] === tt.dataset.gmt ? "" : tt.dataset.gmt;
+      const p = z.dataset.profil, t = e.target.closest("[data-gm],[data-gtag]"), f = e.target.closest("[data-gmf]"), tt = e.target.closest("[data-gmt]"), v = e.target.closest("[data-gmv]"), sx = e.target.closest("[data-gms]"); if (!t && !f && !tt && !v && !sx) return;
+      if (f) E.filtre = f.dataset.gmf; else if (v) E.brut = !!v.dataset.gmv; else if (sx) E.sexe = !E.sexe; else if (tt) E.tout[p] = E.tout[p] === tt.dataset.gmt ? "" : tt.dataset.gmt;
       else { const v = t.dataset.gm || t.dataset.gtag; E.ouvert[p] = E.ouvert[p] === v ? "" : v; }
       const saut = t && t.dataset.saut && E.ouvert[p];
       document.querySelectorAll(`.goutsM[data-profil="${p}"]`).forEach(x => { x.outerHTML = html(p); });
-      if (saut) { const d = [...document.querySelectorAll(".goutsM .gDetail")].find(x => x.offsetParent); if (d) d.closest(".famille").scrollIntoView({ block: "center", behavior: "smooth" }); }
+      if (saut) { const d = [...document.querySelectorAll(".goutsM .gDetail")].find(x => x.offsetParent); if (d) (d.closest(".famille") || d).scrollIntoView({ block: "center", behavior: "smooth" }); }
     });
+    document.addEventListener("input", e => { if (!e.target.classList.contains("gCherche")) return; const z = e.target.closest(".goutsM"), p = z.dataset.profil, t = Mangas.etiquettes(p); E.q = e.target.value; if (t) z.querySelector(".gCorps").innerHTML = corpsBrut(p, sources(p), t); });
     document.addEventListener("pointerover", e => { const c = e.target.closest && e.target.closest(".goutsM circle"), s = e.target.closest && e.target.closest(".goutsM .famille"); if (s) s.querySelector(".lu").textContent = c ? c.dataset.lu : ""; });
   }
-  return { init, html, themes, calculer };
+  return { init, html, themes, calculer, calculerTags };
 })();
 if (typeof module !== "undefined") module.exports = MesGouts;

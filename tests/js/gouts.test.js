@@ -14,3 +14,11 @@ test("goûts : écart à la moyenne du média, 3 titres au moins", () => {
   assert.equal(r.nb, 8); assert.deepEqual(r.l.map(o => o.tag), ["Braquage", "Western"]);
   assert.ok(r.l[0].gout > 0.5 && Math.abs(r.l[1].gout) < 1e-9);   // il note toutes ses séries 4 : le western n'y est ni aimé ni évité
 });
+test("toutes les étiquettes : poids, divulgâchage, mineurs écartés du contenu sexuel", () => {
+  const t = { noms: ["Magic", "Cats", "Twist", "Child X", "Nudity"], familles: ["World Building", "Sexual Content"], f: [0, 0, 0, 1, 1], t: {} }, xs = [];
+  for (let i = 0; i < 6; i++) { xs.push({ id: "m:" + i, titre: "T" + i, s: i ? "fini" : "encours", lu: true, n: i < 3 ? 9 : 5, k: {} }); t.t["m:" + i] = i < 3 ? [0, 8 + 4, 16 + 1, 24, 32] : [32]; }
+  const { nb, l } = G.calculerTags(xs, t), g = n => l.find(o => o.tag === n);
+  assert.equal(nb, 6); assert.ok(g("Magic").gout > g("Cats").gout && g("Cats").gout > 0);   // un détail compte moins
+  assert.ok(!g("Twist") && !g("Child X") && g("Nudity").f === "Sexual Content");   // Twist : caché pour le titre en cours, il n'en reste que 2
+  assert.equal(G.calculerTags(xs, t, 1).l.find(o => o.tag === "Twist").jeux.length, 2);
+});
