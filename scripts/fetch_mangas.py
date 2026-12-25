@@ -150,6 +150,23 @@ def paquets_noms(cat, par, lignes, x, limite=900_000):
         n += 1
 
 
+def cle_auteur(n):
+    """« Kentaro Miura » et « MIURA, Kentarou » : prénom et nom dans n'importe quel ordre, voyelles longues réunies."""
+    return "".join(sorted(re.sub(r"ou|oo", "o", re.sub(r"uu", "u", fs.norm(m))) for m in re.split(r"[\s,.]+", n or "") if fs.norm(m)))
+
+
+def mangakas(mb):
+    """{auteur: [titres]} des mangas, manhwas et manhuas : le robot des livres s'en sert pour ne pas les ranger parmi les BD. Un « manga » sans fiche MyAnimeList est souvent un comics mal classé."""
+    out = {}
+    for b in mb:
+        if b["ty"] == "autre" or b["ty"] == "manga" and not b["ids"][0].startswith("m:"):
+            continue
+        for a in b["au"]:
+            if cle_auteur(a):
+                out.setdefault(cle_auteur(a), set()).update(t for t in (fs.norm(b["t"]), fs.norm(b["to"])) if len(t) > 2)
+    return {a: sorted(t) for a, t in out.items() if t}
+
+
 def romance_meme_sexe(d):
     """Boys love / girls love indiqué seulement dans les étiquettes principales, pas dans les genres (« Biting the Tiger - Side Stories »)."""
     t = {GENRES_MB.get(t["name"], t["name"]) for t in d.get("tags_v2") or [] if t.get("weight") in POIDS_TAGS and t.get("name")}
@@ -201,7 +218,7 @@ def lire_mb(lignes, siens, connus=frozenset(), exclus=None):
         out.append({"b": d["id"], "ids": [i for i in ids if i], "t": en or d["title"], "to": d.get("romanized_title"), "alt": list(dict.fromkeys(t["title"] for t in titres if re.search("[A-Za-z]", t["title"]))), "noms": {fs.norm(t["title"]) for t in titres} | {fs.norm(d["title"])} - {""},
                     "ty": TYPES_MB[d["type"]], "a": d.get("year"), "d": dates.get("start_date"), "fin": dates.get("end_date"), "et": ETATS_MB.get(d.get("status")), "dc": int(chap[0]) if chap else None,
                     "g": list(dict.fromkeys(GENRES_MB.get(g, g) for g in d.get("genres") or [t["name"] for t in d.get("tags_v2") or [] if t.get("is_genre")])), "n": round(d["rating"] / 10, 2) if d.get("rating") else None, "ap": (s.get("anime_planet") or {}).get("rating"),
-                    "th": [t["name"].lower() for t in d.get("tags_v2") or [] if t.get("weight") in POIDS_TAGS and t.get("name")], "tg": codes_etiquettes(d), "gt": romance_meme_sexe(d), "rang": rang or 10 ** 9, "img": (c.get("x250") or {}).get("x1"), "r": d.get("description"), "u": d.get("canonical_url"), "maj": (d.get("last_updated_at") or "")[:10], "convenable": convenable, "x": adulte, "sites": sum(bool((v or {}).get("rating")) for v in s.values())})
+                    "th": [t["name"].lower() for t in d.get("tags_v2") or [] if t.get("weight") in POIDS_TAGS and t.get("name")], "tg": codes_etiquettes(d), "gt": romance_meme_sexe(d), "au": [a for a in [*(d.get("authors") or []), *(d.get("artists") or [])] if isinstance(a, str)], "rang": rang or 10 ** 9, "img": (c.get("x250") or {}).get("x1"), "r": d.get("description"), "u": d.get("canonical_url"), "maj": (d.get("last_updated_at") or "")[:10], "convenable": convenable, "x": adulte, "sites": sum(bool((v or {}).get("rating")) for v in s.values())})
     print(f"MangaBaka : {vus} œuvres lues, {len(out)} gardées")
     if vus < 50000:
         raise RuntimeError("MangaBaka : fichier incomplet")
@@ -336,6 +353,9 @@ def main():
     exclus = {}
     mb = lire_mb(lignes_mangabaka(), siens, set(cat), exclus)   # en panne : tout s'arrête ici, les données de la veille restent
     par = completer(cat, mb, siens)
+    m = mangakas(mb)
+    robot.document("mangakas").set({"gz": fs.paquet(m)})
+    print(f"Auteurs de mangas, pour le robot des livres : {len(m)}")
     print(f"Fiches : {len(cat)} dont {sum(k.get('src') == 'b' for k in cat.values())} hors MyAnimeList {chrono()}")
     pop = [i for i, b in sorted(par.items(), key=lambda x: x[1]["rang"]) if b["convenable"]][:POPULAIRES]
     x18 = [i for i, b in sorted(par.items(), key=lambda x: x[1]["rang"]) if b["x"]]

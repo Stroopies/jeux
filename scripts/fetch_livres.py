@@ -13,6 +13,7 @@ import zlib
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
+import fetch_mangas as fm  # noqa: E402
 import fetch_series as fs  # noqa: E402
 
 URL, AGENT = "https://api.hardcover.app/v1/graphql", {"User-Agent": "Dig (appli perso, github.com/Stroopies/jeux)"}
@@ -77,6 +78,28 @@ def date(t):
     return t if re.match(r"1[4-9]\d\d|20\d\d", t or "") else ""   # « 0010-01-01 » : date fausse
 
 
+def mangas_reconnus(paquets_livres, auteurs_mangas):
+    """Clés des séries et livres qui sont des mangas : même auteur ET même titre que sur MangaBaka (Hardcover étiquette mal les plus connus).
+    Puis tout le reste des dessinateurs dont la moitié au moins des BD sont ainsi reconnues. Un roman (Dazai, « light novels ») n'est écarté que s'il porte aussi une étiquette de bande dessinée."""
+    trouves, bds, de = set(), {}, {}
+    for cle, l in paquets_livres.items():
+        nom, lecteurs = l[0]["sn"] or l[0]["t"], sum(b["l"] for b in l) or 1
+        dessin = sum(b["l"] for b in l if b["cat"] == 4) * 2 > lecteurs
+        roman = re.search(r"novel(?!la)", re.sub(r"graphic novel", "", nom, flags=re.I), re.I) or sum(b["cat"] == 10 for b in l) * 2 > len(l)
+        aut = {a for b in l[:3] for a in map(fm.cle_auteur, b["au"])}
+        titres = {fs.norm(x) for x in (nom, *(b["t"] for b in l[:2]), *re.findall(r"\[([^\]]+)\]", nom)) if fs.norm(x)}
+        if dessin:
+            bds[cle] = aut
+        if roman or not (dessin or sum(b["l"] for b in l if b["bulle"]) >= 0.2 * lecteurs):
+            continue
+        if any(t == x or len(x) > 3 and (t.startswith(x) or t.endswith(x)) for a in aut for x in auteurs_mangas.get(a, ()) for t in titres):
+            trouves.add(cle)
+    for cle, aut in bds.items():
+        for a in aut:
+            de.setdefault(a, []).append(cle in trouves)
+    return trouves | {cle for cle, aut in bds.items() if any(sum(de[a]) * 2 >= len(de[a]) for a in aut)}
+
+
 def est_manga(l):
     """Livres d'une même série : un manga si une part notable de ses lecteurs a un tome étiqueté ainsi. Les romans (« light novels ») restent."""
     if any(re.search(r"\(manga\)", b["sn"] or b["t"], re.I) for b in l[:1]):
@@ -95,7 +118,7 @@ def alleger(b):
     brut = [t["tag"].lower() for c in ("Genre", "Tag") for t in tags.get(c) or [] if t.get("tag")]
     return {"id": b["id"], "t": b["title"], "slug": b.get("slug"), "d": date(b.get("release_date")), "n": float(b.get("rating") or 0), "v": b.get("ratings_count") or 0, "l": b.get("users_count") or 0, "cat": b.get("book_category_id"),
             "essai": b.get("literary_type_id") == 2, "recueil": bool(b.get("compilation")), "img": b["cached_image"] if isinstance(b.get("cached_image"), str) else None, "g": prend("Genre", 9), "m": [t for t in prend("Mood", 5) if t in AMBIANCES],
-            "manga": any(re.search(r"\bmanga\b|manhwa|manhua|webtoon", t) for t in brut), "au": auteurs(b.get("cached_contributors")), "alt": [t for t in b.get("alternative_titles") or [] if isinstance(t, str)],
+            "manga": any(re.search(r"\bmanga\b|manhwa|manhua|webtoon", t) for t in brut), "bulle": any(re.search(r"manga|manhwa|manhua|webtoon|comic|graphic novel", t) for t in brut), "au": auteurs(b.get("cached_contributors")), "alt": [t for t in b.get("alternative_titles") or [] if isinstance(t, str)],
             "r": r if len(r) <= 260 else r[:260].rsplit(" ", 1)[0] + "…", "fr": titre_fr(((b.get("editions") or [{}])[0]).get("title")),
             "s": s.get("id") if f.get("position") is not None and (s.get("primary_books_count") or 0) >= 2 else None, "sn": s.get("name")}
 
@@ -275,7 +298,10 @@ def main():
     paquet = {}
     for b in sorted(par.values(), key=lambda b: -b["l"]):
         paquet.setdefault(b["s"] or f"l{b['id']}", []).append(b)
-    mangas = {b["id"] for l in paquet.values() if est_manga(l) and (l[0]["s"] or l[0]["cat"] == 4) for b in l}
+    par_auteur = fm.lire_gz(db.collection("robot_dig").document("mangakas"), {})
+    reconnus = mangas_reconnus(paquet, par_auteur)
+    mangas = {b["id"] for c, l in paquet.items() if c in reconnus or est_manga(l) and (l[0]["s"] or l[0]["cat"] == 4) for b in l}
+    print(f"Mangas reconnus par auteur et titre : {len(reconnus)}, d'après {len(par_auteur)} auteurs")
     print(f"Tendances : {len(rang)} · mangas écartés (ils ont leur onglet) : {len(mangas)} {chrono()}")
 
     # 2. BD franco-belge : Wikidata, vues de Wikipédia en français

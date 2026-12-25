@@ -145,3 +145,9 @@ def test_boys_love_dans_les_etiquettes():
     cat = {"m:1": f.depuis_mal(l(1, "Titre 42"))}
     f.completer(cat, f.lire_mb([*lignes([x, y, z]), *[b'{"type": "novel"}'] * 50000], set()), set())
     assert cat["b:40"]["g"] == ["Drama", "Boys Love"] and cat["b:41"]["g"] == ["Drama"] and "Boys Love" not in cat["m:1"]["g"]
+
+
+def test_mangakas():
+    x = lambda t, ty, ids, *au: {"t": t, "to": None, "ty": ty, "ids": ids, "au": list(au)}
+    m = f.mangakas([x("Berserk", "manga", ["m:2", "b:1"], "MIURA Kentarou"), x("Fangs", "manga", ["b:3"], "Sarah Andersen"), x("Heartstopper", "autre", ["m:4"], "Alice Oseman")])
+    assert m == {f.cle_auteur("Kentaro Miura"): ["berserk"]}

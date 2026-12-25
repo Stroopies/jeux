@@ -51,7 +51,7 @@ def test_robot_entier(monkeypatch, capsys):
     class Col(dict):
         def document(s, n): return s.setdefault(n, Doc())
     dig = Col(serie_liste=Doc({}), livre_etat=Doc({"series": {"l:1": {"s": "encours", "ch": 1, "titre": "Secret"}}}))
-    monkeypatch.setattr(f.fs, "connexion", lambda: type("Db", (), {"collection": lambda s, n: type("U", (), {"list_documents": lambda s: [type("V", (), {"collection": lambda s, n: dig})()]})()})())
+    monkeypatch.setattr(f.fs, "connexion", lambda: type("Db", (), {"collection": lambda s, n: Col() if n == "robot_dig" else type("U", (), {"list_documents": lambda s: [type("V", (), {"collection": lambda s, n: dig})()]})()})())
     monkeypatch.setenv("FIREBASE_SERVICE_ACCOUNT", "x"); monkeypatch.setenv("HARDCOVER_TOKEN", "x")
     romans, bds = [b(1, "Secret", 500, serie=5, pos=1, fr="Le Secret"), b(2, "Seul", 90, d="2026-11-01", alt=["Alone"])], [b(3, "Watch", 300, cat=4), b(4, "Naru", 900, cat=4, genre="Manga")]
     wd = {"Q1": {"fr": "Lanfeust", "en": None, "art": "Lanfeust", "au": ["Didier Tarquin"], "g": ["fantasy comics"], "d": "1994-01-01", "fin": ""}, "Q2": {"fr": "Inconnue", "en": None, "art": "Inconnue", "au": [], "g": [], "d": "", "fin": ""}}
@@ -84,6 +84,13 @@ def test_mangas_dates_albums():
         if "DISTINCT" in q: return {"results": {"bindings": [v(s=u + "Q1"), v(s=u + "Q2")]}}
         return {"results": {"bindings": [v(s=u + "Q1", fr="Thorgal", d="1977-01-01T00"), v(s=u + "Q2", fr="Alinoë")] if "?mul" in q else [v(s=u + "Q1", c="au", t="Jean Van Hamme", x=u + "Q9"), v(s=u + "Q2", c="serie", x=u + "Q1")]}}
     assert f.series_bd(appel) == {"Q1": {"fr": "Thorgal", "en": "", "art": "", "au": ["Jean Van Hamme"], "g": [], "d": "1977-01-01", "fin": ""}}
+
+
+def test_mangas_par_auteur():
+    A = {f.fm.cle_auteur("MIURA Kentarou"): ["berserk"], f.fm.cle_auteur("Stan Lee"): ["ultimo"], f.fm.cle_auteur("Osamu Dazai"): ["nolongerhuman"]}
+    m = lambda titre, auteur, cat=4, bulle=True: [{"t": titre, "sn": None, "cat": cat, "bulle": bulle, "l": 10, "au": [auteur]}]
+    p = {1: m("Berserk Deluxe Edition", "Kentaro Miura"), 2: m("Autre dessin", "Kentaro Miura"), 3: m("Ultimo", "Stan Lee"), 4: m("Spider", "Stan Lee"), 5: m("Hulk", "Stan Lee"), 6: m("No Longer Human", "Osamu Dazai", 1, False), 7: m("Berserk (Light Novel)", "Kentaro Miura", 1)}
+    assert f.mangas_reconnus(p, A) == {1, 2, 3}   # un auteur de comics qui a signé un manga garde ses comics ; un roman adapté reste un roman
 
 
 def test_univers_ignore(monkeypatch):
