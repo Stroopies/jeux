@@ -1,4 +1,4 @@
-"""Essai : que contient Hardcover ? (couverture BD, séries, tendances). Données publiques de l'API, rien de personnel."""
+"""Essai de la source : que contient Hardcover ? (couverture BD, séries, tendances). Données publiques de l'API, rien de personnel."""
 import json, os, sys, time
 import requests
 
