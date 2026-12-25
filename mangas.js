@@ -2,9 +2,10 @@
    dig/manga_liste = import du sheet ; dig/manga, manga_catalogue, manga_themes, manga_index = robot (MangaBaka, MyAnimeList) ; dig/manga_etat = actions.
    Fiche courte k : {id « m:… » MyAnimeList ou, sinon, « u:… » MangaUpdates, « b:… » MangaBaka,t titre,to titre original,a année,d début,ty manga|manhwa|manhua|autre,g genres,n note,v votes,c score,
    dc dernier chapitre sorti,et cours|fini|pause,w popularité (MangaBaka),ap note Anime-Planet sur 5,src « b » = note de MangaBaka,de date du dernier chapitre (populaires),img,r résumé,u lien MangaBaka,th thèmes}.
+   Titres 18+ (k.x = 1, documents manga18_*) : bascule « Normal / 18+ », tout est séparé (listes, recherche, notes prévues) ; l'accueil et les pastilles les ignorent.
    `ch` d'un titre = dernier chapitre lu. Statuts : envie, encours, pause, arret, fini, non. Les notes comptent aussi pour une lecture en cours. */
 const Mangas = (() => {
-  const CACHE = "pioche.manga2", PAS = 24, RETARD = 20;   // « Lire 20+ » dans son sheet : à rattraper à partir de 20 chapitres
+  const CACHE = "pioche.manga3", PAS = 24, RETARD = 20;   // « Lire 20+ » dans son sheet : à rattraper à partir de 20 chapitres
   const O = (typeof Series !== "undefined" ? Series : require("./series.js")).outils, { Coffre, Gouts, LOUPE, dec, ent, dateFr, jour, plat } = O;
   const GENRES = { Action: "Action", Adventure: "Aventure", Comedy: "Comédie", Drama: "Drame", Fantasy: "Fantastique", Horror: "Horreur", Isekai: "Isekai", Mystery: "Mystère", Romance: "Romance", School: "École", "Sci-Fi": "Science-fiction", "Slice of Life": "Tranche de vie", Sports: "Sport", Supernatural: "Surnaturel", Suspense: "Suspense", "Boys Love": "Boys love", "Girls Love": "Girls love" };
   const AUTRES = { Ecchi: "Ecchi", Harem: "Harem", Shoujo: "Shoujo", Josei: "Josei", Shounen: "Shounen", Seinen: "Seinen", Historical: "Historique", "Martial Arts": "Arts martiaux", Psychological: "Psychologique", Mecha: "Mecha", Gore: "Gore", Military: "Militaire", Music: "Musique", "Award Winning": "Primé", Reincarnation: "Réincarnation", "Adult Cast": "Personnages adultes", Parody: "Parodie", Vampire: "Vampires", Tragedy: "Tragédie", "Gender Bender": "Changement de sexe", Smut: "Érotique", Mature: "Public averti", Mythology: "Mythologie", Survival: "Survie", Villainess: "Méchante", "Super Power": "Super-pouvoirs", "Time Travel": "Voyage dans le temps", Workplace: "Travail", Gourmet: "Cuisine" };
@@ -12,18 +13,19 @@ const Mangas = (() => {
   const TYPES = { "": "Tous", manga: "Mangas", manhwa: "Webtoons coréens", manhua: "Chinois", autre: "Autres" }, TYPE1 = { manga: "Manga", manhwa: "Webtoon coréen", manhua: "Manhua chinois", autre: "Webtoon" };
   const LIB = { envie: "À lire", encours: "En cours", pause: "En pause", arret: "Arrêté", fini: "Lu", non: "Pas pour moi" }, LUS = ["encours", "pause", "arret", "fini"];
   const PERIODES = [[7, "1 semaine"], [31, "1 mois"], [92, "3 mois"], [365, "1 an"], [0, "Tous"]];
-  const D = { liste: [], robot: null, etat: {}, cat: [], catMaj: 0, index: null, m: null, pret: false, xs: [], parId: new Map(), directs: {},
+  const D = { liste: [], robot: null, etat: {}, cat: [], catMaj: 0, index: null, index18: null, monde: "", tous: [], m: null, pret: false, xs: [], parId: new Map(), directs: {},
     ecran: "decouvrir", vue: "populaires", mes: "avoir", limite: PAS, filtres: { genres: [], sortie: "", etat: "" }, lus: false, ouvert: false };
 
   // ---------- modèle ----------
+  const adulte = x => !!(x.x || (x.k || {}).x), x18 = () => D.monde === "x";
   const score = (n, v) => (v * n + 35000) / (v + 5000);
   function fusion(liste, robot, etat, cat) {
     const parCle = new Map(((robot || {}).fiches || []).map(f => [f.cle, f])), fiches = new Map((cat || []).map(k => [k.id, k])), out = new Map();
     const net = e => Object.fromEntries(Object.entries(e || {}).filter(([, v]) => v !== undefined));
     for (const t of liste) {
       const f = parCle.get(t.cle) || {}, lie = f.id && f.confiance !== "doute" && fiches.has(f.id), id = lie ? f.id : "c:" + t.cle, k = lie ? fiches.get(id) : null;
-      if (out.has(id)) continue;
-      out.set(id, { id, cle: t.cle, titre: k ? k.t : t.t, k, s: t.s, n: t.n, ch: t.ch, doute: lie ? null : [f.id, ...(f.autres || [])].map(i => fiches.get(i)).filter(Boolean), ...net(etat[id]) });
+      if (out.has(id) || f.confiance === "exclu") continue;
+      out.set(id, { id, cle: t.cle, titre: k ? k.t : t.t, k, s: t.s, n: t.n, ch: t.ch, x: t.x, hl: t.hl, doute: lie ? null : [f.id, ...(f.autres || [])].map(i => fiches.get(i)).filter(Boolean), ...net(etat[id]) });
     }
     for (const k of fiches.values()) if (!out.has(k.id)) out.set(k.id, { id: k.id, titre: k.t, k, s: null, ...net(etat[k.id]) });
     for (const [id, e] of Object.entries(etat)) if (!out.has(id) && e.titre && e.s) out.set(id, { id, k: e.fiche || null, ...e });
@@ -37,8 +39,8 @@ const Mangas = (() => {
   function depuisMB(d, k) {
     const s = d.source || {}, tags = d.tags_v2 || [], gs = (d.genres || []).length ? d.genres : tags.filter(t => t.is_genre).map(t => t.name), t = String(d.description || "").replace(/<[^>]+>|\(Source:[^)]*\)/g, "").replace(/\s+/g, " ").trim(), n = d.rating ? Math.round(d.rating * 10) / 100 : null;
     const f = { ty: TYPES_MB[d.type] || "autre", a: d.year, d: (d.published || {}).start_date, et: ETATS[d.status] || "cours", dc: parseInt(d.total_chapters, 10) || null, ap: (s.anime_planet || {}).rating, u: d.canonical_url, img: ((d.cover || {}).x250 || {}).x1,
-      g: [...new Set(gs.map(g => GENRES_MB[g.toLowerCase()] || titreG(g)))], th: [...tags.filter(t => ["defining", "core"].includes(t.weight)).map(t => t.name.toLowerCase()), ...(d.authors || []).map(a => "@" + a)], r: t.length > 260 ? t.slice(0, 260).replace(/ \S*$/, "…") : t };
-    return { ...k, ...Object.fromEntries(Object.entries(f).filter(([, v]) => v != null && v !== "")), ...(k.src && n ? { n, c: n } : {}) };
+      g: [...new Set(gs.map(g => g.replace(/_/g, " ")).map(g => GENRES_MB[g.toLowerCase()] || titreG(g)))], th: [...tags.filter(t => ["defining", "core"].includes(t.weight)).map(t => t.name.toLowerCase()), ...(d.authors || []).map(a => "@" + a)], r: t.length > 260 ? t.slice(0, 260).replace(/ \S*$/, "…") : t };
+    return { ...k, ...Object.fromEntries(Object.entries(f).filter(([, v]) => v != null && v !== "")), ...(k.src && n ? { n, c: k.x ? (r => (r * n + 14.2) / (r + 2))(Object.values(s).filter(v => v && v.rating).length) : n } : {}) };   // 18+ : même resserrement que le robot
   }
   const demandes = new Set(), legere = x => x.k && !x.k.u && /^[mub]:\d+$/.test(x.id) && !demandes.has(x.id);
   async function completer(x) {
@@ -65,7 +67,7 @@ const Mangas = (() => {
   // « Populaires » : strict, seulement les titres dont un chapitre est sorti depuis moins de `jours` jours (0 = tous), comme les séries. « Meilleurs » : ses titres à lire et à rattraper y sont toujours. « Moins d'un an » : seuil plus souple
   function selection(xs, vue, recents, jours = 0) {
     const min = jours && xs.some(x => x.k && x.k.de) ? new Date(Date.now() - jours * 864e5).toISOString().slice(0, 10) : "";
-    const ok = vue === "populaires" ? x => x.k.w > 0 && (x.k.de || "") >= min : x => (recents ? x.k.n >= 7 && x.k.v >= 150 : x.k.c >= 7.5 && !x.k.src) || x.s === "envie" || aRattraper(x);
+    const ok = vue === "populaires" ? x => x.k.w > 0 && (x.k.de || "") >= min : x => (recents ? x.k.n >= 7 && (x.k.x || x.k.v >= 150) : x.k.x ? x.k.c >= 7.2 : x.k.c >= 7.5 && !x.k.src) || x.s === "envie" || aRattraper(x);
     return xs.filter(x => x.k && x.s !== "non" && ok(x)).sort(vue === "populaires" ? (a, b) => b.k.w - a.k.w : (a, b) => pour(b) - pour(a));
   }
 
@@ -74,7 +76,7 @@ const Mangas = (() => {
   const regler = (c, v) => { S.etat.reglages[c] = v; S.etat.reglages.maj = Date.now(); sauver(); rendre(); };
   const type = () => reg().typeM || "", triPop = () => reg().triPopM || "vues", periode = () => reg().periodeM ?? 31;
   // Genres masqués (demande de Gaylor) : absents de Découvrir et de l'accueil, jamais de ses listes ni de la recherche. Boys love masqué au départ
-  const masques = () => reg().genresMasquesM || ["Boys Love"], masque = (k, l = masques()) => (k.g || []).some(g => l.includes(g));
+  const cleG = () => "genresMasquesM" + (x18() ? "18" : ""), masques = () => reg()[cleG()] || ["Boys Love"], masque = (k, l = masques()) => (k.g || []).some(g => l.includes(g));
   const cachee = x => masque(x.k) && (D.vue === "populaires" || !(x.s === "envie" || aRattraper(x)));   // « Meilleurs » garde ses titres
   const img = k => (/^https:/.test(k.img) ? k.img : "https://cdn.myanimelist.net/images/manga/" + k.img);
   const affiche = x => `<div class="affiche">${x.k && x.k.img ? `<img loading="lazy" referrerpolicy="no-referrer" src="${esc(img(x.k))}" alt="" onerror="this.remove()">` : ""}<span>${esc(x.titre)}</span></div>`;
@@ -118,7 +120,7 @@ const Mangas = (() => {
     const pop = D.vue === "populaires", tout = selection(D.xs, D.vue, D.filtres.sortie === "an", periode()).filter(x => !cachee(x) && passe(x.k, D.filtres) && (!type() || x.k.ty === type()));
     if (pop && triPop() === "score") tout.sort((a, b) => pour(b) - pour(a));
     const deja = tout.filter(x => x.lu && !aRattraper(x)), l = D.lus ? tout : tout.filter(x => !deja.includes(x));
-    const aide = pop ? `Les plus populaires d'après <a href="https://mangabaka.org" target="_blank" rel="noopener">MangaBaka</a>, parmi ceux qui ont un chapitre récent.` : D.gouts ? `Les mieux notés de MyAnimeList, classés par note prévue d'après tes ${D.gouts.N} notes (mangas, animés, séries et films).` : "Les mieux notés de MyAnimeList, note tirée vers 7 quand il y a peu de votes.";
+    const aide = pop ? `Les plus populaires d'après <a href="https://mangabaka.org" target="_blank" rel="noopener">MangaBaka</a>, parmi ceux qui ont un chapitre récent.` : x18() ? `Les mieux notés de MangaBaka${D.gouts ? `, classés par note prévue d'après tes ${D.gouts.N} notes 18+` : ""}.` : D.gouts ? `Les mieux notés de MyAnimeList, classés par note prévue d'après tes ${D.gouts.N} notes (mangas, animés, séries et films).` : "Les mieux notés de MyAnimeList, note tirée vers 7 quand il y a peu de votes.";
     return `<div class="decouvrir"><aside>${panneau()}</aside><div>${seg("vueD", [["populaires", "Populaires"], ["meilleurs", "Meilleurs"]], D.vue)}
       <div class="chips periode"><span class="sub">Type :</span>${Object.entries(TYPES).map(([v, t]) => puce("type", v, t, type() === v)).join("")}</div>
       ${pop ? `<div class="chips periode"><span class="sub">Dernier chapitre sorti depuis :</span>${PERIODES.map(([v, t]) => puce("periode", String(v), t, periode() === v)).join("")}</div><div class="chips periode"><span class="sub">Trier par :</span>${[["vues", "Popularité"], ["score", "Score"]].map(([v, t]) => puce("triPop", v, t, triPop() === v)).join("")}</div>` : ""}
@@ -145,11 +147,13 @@ const Mangas = (() => {
       const co = D.m && D.m.NU.user; accueil.innerHTML = nbEl.innerHTML = "";
       el.innerHTML = vide(!co && !D.pret ? `Tes mangas sont privés : <button class="lien" data-mact="connexion">connecte-toi</button> pour les voir.` : D.pret ? "Le robot prépare le catalogue de mangas. Reviens dans une vingtaine de minutes." : "Chargement de tes mangas…"); return;
     }
-    const ids = new Set(D.cat.map(k => k.id)); D.xs = fusion(D.liste, D.robot, D.etat, [...D.cat, ...Object.values(D.directs || {}).filter(k => !ids.has(k.id) && D.etat[k.id])]); D.gouts = Gouts.predire("manga", D.xs); D.parId = new Map(D.xs.map(x => [x.id, x]));
-    const nb = D.xs.filter(aRattraper).length, past = nb ? ` <span class="pastille">${nb}</span>` : "", rail = selection(D.xs, "populaires", false, periode()).filter(x => !x.s && !masque(x.k) && (!type() || x.k.ty === type())).slice(0, 14);
-    nbEl.innerHTML = past; D.xs.filter(x => x.s && legere(x)).slice(0, 5).forEach(completer);
+    const ids = new Set(D.cat.map(k => k.id)); D.xs = fusion(D.liste, D.robot, D.etat, [...D.cat, ...Object.values(D.directs || {}).filter(k => !ids.has(k.id) && D.etat[k.id])]); D.tous = D.xs; D.parId = new Map(D.tous.map(x => [x.id, x]));
+    const normaux = D.tous.filter(x => !adulte(x)), adultes = D.tous.filter(adulte), g = Gouts.predire("manga", normaux), g18 = Gouts.predire("manga18", adultes);
+    D.xs = x18() ? adultes : normaux; D.gouts = x18() ? g18 : g;
+    const past = (n => n ? ` <span class="pastille">${n}</span>` : "")(D.xs.filter(aRattraper).length), nbN = normaux.filter(aRattraper).length, rail = selection(normaux, "populaires", false, periode()).filter(x => !x.s && !masque(x.k, reg().genresMasquesM || ["Boys Love"]) && (!type() || x.k.ty === type())).slice(0, 14);
+    nbEl.innerHTML = nbN ? ` <span class="pastille">${nbN}</span>` : ""; D.tous.filter(x => x.s && legere(x)).slice(0, 5).forEach(completer);
     accueil.innerHTML = rail.length ? `<h2 class="gap">Mangas et webtoons populaires <button class="lien" data-mact="allerD">Tout voir</button></h2><div class="rail">${rail.map(x => `<button class="vign" data-mact="fiche" data-mid="${esc(x.id)}">${affiche(x)}<span class="sub"><b class="noto">${pour(x) ? chiffre(x) : ""}</b> · ${x.k.a || ""}</span></button>`).join("")}</div>` : "";
-    el.innerHTML = `<nav class="sousnav">${[["decouvrir", "Découvrir"], ["suivi", "Suivi" + past], ["mes", "Mes mangas"]].map(([v, t]) => `<button data-mact="ecran" data-v="${v}" class="${v === D.ecran ? "on" : ""}">${t}</button>`).join("")}</nav><button class="champ" data-mact="chercher">${LOUPE} Rechercher un manga ou un webtoon…</button>` +
+    el.innerHTML = `<div class="chips" role="group" aria-label="Type de lectures">${puce("monde", "", "Normal", !x18())}${puce("monde", "x", "18+", x18())}</div><nav class="sousnav">${[["decouvrir", "Découvrir"], ["suivi", "Suivi" + past], ["mes", "Mes mangas"]].map(([v, t]) => `<button data-mact="ecran" data-v="${v}" class="${v === D.ecran ? "on" : ""}">${t}</button>`).join("")}</nav><button class="champ" data-mact="chercher">${LOUPE} Rechercher un manga ou un webtoon…</button>` +
       { decouvrir, suivi, mes }[D.ecran]() +
       `<p class="meta pied">Popularité, chapitres et étiquettes : <a href="https://mangabaka.org" target="_blank" rel="noopener">MangaBaka</a> et ses sources, dont <a href="https://www.anime-planet.com" target="_blank" rel="noopener">Anime-Planet</a>. Notes, images et résumés : <a href="https://myanimelist.net" target="_blank" rel="noopener">MyAnimeList</a> (API officielle). Certaines dates : <a href="https://www.mangaupdates.com" target="_blank" rel="noopener">MangaUpdates</a>. Mis à jour le ${new Date(D.robot.maj).toLocaleString("fr-FR", { dateStyle: "long", timeStyle: "short" })}.</p>`;
   }
@@ -163,8 +167,8 @@ const Mangas = (() => {
     const liens = [id[0] === "m" ? `<a href="https://myanimelist.net/manga/${esc(id.slice(2))}" target="_blank" rel="noopener">Voir sur MyAnimeList</a>` : "", /^https:\/\/mangabaka\.org\//.test(k.u || "") ? `<a href="${esc(k.u)}" target="_blank" rel="noopener">MangaBaka</a>` : ""].filter(Boolean).join(" · ");
     $("#ficheCorps").innerHTML = `<div class="ficheS" data-mid="${esc(id)}"><div class="haut">${affiche(x)}<div><div class="tete"><h3>${esc(x.titre)}</h3>${blocScore(x)}</div>
         ${k.to ? `<div class="sub">${esc(k.to)}</div>` : ""}<div class="sub">${esc([infos(k), genres(k)].filter(Boolean).join(" · "))}</div>${auteurs ? `<div class="sub">De ${esc(auteurs)}</div>` : ""}${source(k)}${x.s ? `<span class="badge st">${LIB[x.s]}</span>` : ""}</div></div>
-      ${x.pv ? Gouts.expliquer(x, "manga") : ""}${k.r ? `<p><span class="badge gray">EN</span> ${esc(k.r)}</p>` : ""}
-      ${x.lu && x.s !== "fini" ? `<p class="sub">${retardTxt(x)}</p><div class="actsS">${chapitre(x)}</div>` : ""}<div class="actsS">${acts}</div><p class="sub">${liens}</p></div>`;
+      ${x.pv ? Gouts.expliquer(x, adulte(x) ? "manga18" : "manga") : ""}${k.r ? `<p><span class="badge gray">EN</span> ${esc(k.r)}</p>` : ""}
+      ${x.hl ? `<p class="sub">Chapitres marqués : ${esc(x.hl)}</p>` : ""}${x.lu && x.s !== "fini" ? `<p class="sub">${retardTxt(x)}</p><div class="actsS">${chapitre(x)}</div>` : ""}<div class="actsS">${acts}</div><p class="sub">${liens}</p></div>`;
     if (!dlg.open) dlg.showModal();
     completer(x);
   }
@@ -174,15 +178,16 @@ const Mangas = (() => {
     const m = plat(q).split(" ").filter(Boolean), res = $("#rechRes"); if (!m.join("").length) return void (res.innerHTML = "");
     const ok = (...l) => l.some(t => { const p = " " + plat(t || ""); return m.every(w => p.includes(" " + w)); }), n = (q.match(/myanimelist\.net\/manga\/(\d+)/) || [])[1], lien = n && "m:" + n;
     const miens = D.xs.filter(x => x.s && x.s !== "non" && ok(x.titre, x.k && x.k.to)).slice(0, 8), pris = new Set(miens.map(x => x.id)), autres = [];
-    for (const i of D.index || []) if (autres.length < 20 && !pris.has(i[0]) && (lien ? i[0] === lien : ok(i[1], i[5]))) {
-      const x = D.parId.get(i[0]) || { id: i[0], titre: i[1], s: null, k: { id: i[0], t: i[1], to: i[5], a: i[2], n: i[3], v: i[4], ty: i[6], ...(i[7] ? { src: "b", c: i[3] } : { c: score(i[3], i[4]) }) } }; D.parId.set(i[0], x); autres.push(x); }
+    for (const i of (x18() ? D.index18 : D.index) || []) if (autres.length < 20 && !pris.has(i[0]) && (lien ? i[0] === lien : ok(i[1], i[5]))) {
+      const x = D.parId.get(i[0]) || { id: i[0], titre: i[1], s: null, k: { id: i[0], t: i[1], to: i[5], a: i[2], n: i[3], v: i[4], ty: i[6], ...(x18() ? { x: 1 } : {}), ...(i[7] ? { src: "b", c: i[3] } : { c: score(i[3], i[4]) }) } }; D.parId.set(i[0], x); autres.push(x); }
     const li = x => `<li><button class="resu" data-mact="fiche" data-mid="${esc(x.id)}"><span>${esc(x.titre)}${x.k && x.k.to ? ` <span class="muted">(${esc(x.k.to)})</span>` : ""} <span class="meta">${x.k && x.k.a || ""}</span></span><span class="meta">${x.s ? LIB[x.s] : pour(x) ? chiffre(x) : ""}</span></button></li>`;
-    res.innerHTML = (miens.length ? `<h4>Mes mangas</h4><ul class="plain">${miens.map(li).join("")}</ul>` : "") + (autres.length ? `<h4>Tous les titres</h4><ul class="plain">${autres.map(li).join("")}</ul>` : D.index ? (miens.length ? "" : vide("Aucun titre trouvé. Tu peux aussi coller un lien MyAnimeList.")) : vide("Chargement de l'index…"));
+    res.innerHTML = (miens.length ? `<h4>Mes mangas</h4><ul class="plain">${miens.map(li).join("")}</ul>` : "") + (autres.length ? `<h4>Tous les titres</h4><ul class="plain">${autres.map(li).join("")}</ul>` : (x18() ? D.index18 : D.index) ? (miens.length ? "" : vide("Aucun titre trouvé. Tu peux aussi coller un lien MyAnimeList.")) : vide("Chargement de l'index…"));
   }
   async function ouvrirRecherche() {
     if (!D.pret) return $("#cloudBtn").click();
     const dlg = $("#rechDlg"); dlg.dataset.m = "mangas"; $("#rechTxt").placeholder = "Titre anglais, original ou lien MyAnimeList…"; $("#rechRes").innerHTML = ""; dlg.showModal(); $("#rechTxt").focus(); chercher($("#rechTxt").value);
-    if (!D.index) try { D.index = (await D.m.lirePaquet("manga_index")).donnees; if (dlg.dataset.m === "mangas") chercher($("#rechTxt").value); } catch { toast("Index de recherche indisponible pour l'instant"); }
+    const cle = x18() ? "index18" : "index";
+    if (!D[cle]) try { D[cle] = (await D.m.lirePaquet(x18() ? "manga18_index" : "manga_index")).donnees; if (dlg.dataset.m === "mangas") chercher($("#rechTxt").value); } catch { toast("Index de recherche indisponible pour l'instant"); }
   }
 
   // ---------- actions ----------
@@ -213,14 +218,15 @@ const Mangas = (() => {
     const fin = x.k && x.k.et === "fini" && dernier(x) && ch >= dernier(x);
     maj(x, { ch, s: fin ? "fini" : x.s }, `${x.titre} : ${fin ? "terminé" : `chapitre ${ch}`}`);
   }
-  function masquer(l) { D.filtres.genres = D.filtres.genres.filter(g => !l.includes(g)); regler("genresMasquesM", l); }
+  function masquer(l) { D.filtres.genres = D.filtres.genres.filter(g => !l.includes(g)); regler(cleG(), l); }
   const vers = (c, v) => { D[c] = v; D.limite = PAS; rendre(); };
   const NAV = {
+    monde: v => { D.monde = v; D.filtres = { genres: [], sortie: "", etat: "" }; vers("limite", PAS); scrollTo(0, 0); },
     connexion: () => $("#cloudBtn").click(), plus: () => { D.limite += PAS; rendre(); }, ecran: v => { vers("ecran", v); scrollTo(0, 0); }, vueD: v => vers("vue", v), vueM: v => vers("mes", v),
     dejaLus: () => { D.lus = !D.lus; rendre(); }, panneau: () => { D.ouvert = !D.ouvert; rendre(); }, chercher: () => ouvrirRecherche(),
     genre: v => { const g = D.filtres.genres, i = g.indexOf(v); i < 0 ? g.push(v) : g.splice(i, 1); rendre(); }, sortie: v => { D.filtres.sortie = v; rendre(); }, etat: v => { D.filtres.etat = v; rendre(); },
     type: v => regler("typeM", v), periode: v => regler("periodeM", +v), demasquer: v => masquer(masques().filter(g => g !== v)), triPop: v => regler("triPopM", v), effacer: () => { D.filtres = { genres: [], sortie: "", etat: "" }; type() ? regler("typeM", "") : rendre(); },
-    allerD: () => { D.vue = "populaires"; vers("ecran", "decouvrir"); choisirMedia("mangas"); },
+    allerD: () => { D.monde = ""; D.vue = "populaires"; vers("ecran", "decouvrir"); choisirMedia("mangas"); },
   };
   function action(b) {
     const act = b.dataset.mact, v = b.dataset.v;
@@ -246,7 +252,12 @@ const Mangas = (() => {
   function cacher() { return Coffre.ecrire(CACHE, { liste: D.liste, robot: D.robot, etat: D.etat, cat: D.cat, catMaj: D.catMaj, directs: D.directs }); }
   async function catalogue() {
     if (!D.robot || D.catMaj === D.robot.maj) return;
-    try { const [p, t] = await Promise.all([D.m.lirePaquet("manga_catalogue"), D.m.lirePaquet("manga_themes").catch(() => null)]); if (p) { if (t) for (const k of p.donnees) k.th = (t.donnees.th[k.id] || []).map(i => t.donnees.noms[i]); D.cat = p.donnees; D.catMaj = p.maj; cacher(); rendre(); } } catch (e) { toast("Catalogue de mangas indisponible : " + (e.message || e)); }
+    const lire = async nom => {
+      const [p, t] = await Promise.all([D.m.lirePaquet(nom + "_catalogue"), D.m.lirePaquet(nom + "_themes").catch(() => null)]);
+      if (p && t) for (const k of p.donnees) k.th = (t.donnees.th[k.id] || []).map(i => t.donnees.noms[i]);
+      return p;
+    };
+    try { const [p, a] = await Promise.all([lire("manga"), lire("manga18").catch(() => null)]); if (p) { D.cat = [...p.donnees, ...(a ? a.donnees : [])]; D.index = D.index18 = null; D.catMaj = p.maj; cacher(); rendre(); } } catch (e) { toast("Catalogue de mangas indisponible : " + (e.message || e)); }
   }
   function ouvrir(m) {   // appelé quand l'utilisateur est connecté
     if (D.suivi) return;
@@ -261,7 +272,7 @@ const Mangas = (() => {
       rendre();
     });
   }
-  function fermer() { if (D.suivi) D.suivi(); Gouts.oublier("manga"); Object.assign(D, { suivi: null, liste: [], robot: null, etat: {}, cat: [], catMaj: 0, index: null, directs: {}, pret: false }); Coffre.effacer(CACHE); rendre(); }
+  function fermer() { if (D.suivi) D.suivi(); Gouts.oublier("manga"); Object.assign(D, { suivi: null, liste: [], robot: null, etat: {}, cat: [], catMaj: 0, index: null, index18: null, directs: {}, pret: false }); Coffre.effacer(CACHE); rendre(); }
   function init() {
     Coffre.lire(CACHE).then(c => { if (c && !D.suivi) { Object.assign(D, c, { pret: true }); rendre(); } });
     document.addEventListener("click", e => { const b = e.target.closest("[data-mact]"); if (b) action(b); });
@@ -274,6 +285,6 @@ const Mangas = (() => {
     $("#rechTxt").addEventListener("input", e => { if ($("#rechDlg").dataset.m === "mangas") chercher(e.target.value); });
     rendre();
   }
-  return { init, ouvrir, fermer, rendre, ouvrirRecherche, fusion, retard, aRattraper, selection, depuisMB, masque, passe, score, pour, D };
+  return { init, ouvrir, fermer, rendre, ouvrirRecherche, fusion, retard, aRattraper, selection, adulte, depuisMB, masque, passe, score, pour, D };
 })();
 if (typeof module !== "undefined") module.exports = Mangas;

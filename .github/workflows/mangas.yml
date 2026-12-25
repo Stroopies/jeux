@@ -13,7 +13,7 @@ concurrency:
 jobs:
   mangas:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 45
     env:
       PYTHONUNBUFFERED: "1"
     steps:

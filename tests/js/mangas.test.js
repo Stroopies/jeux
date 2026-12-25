@@ -24,6 +24,13 @@ test("fiche en direct de MangaBaka : mêmes champs que le robot, note MyAnimeLis
   assert.deepEqual([x.dc, x.et, x.ty, x.ap, x.g, x.th, x.n, x.t], [134, "cours", "autre", 4.4, ["School"], ["school life", "@Li"], 8.33, "Hand"]);
   assert.equal(M.depuisMB(d, { id: "m:1", n: 7.5, c: 7.4 }).c, 7.4);
 });
+test("18+ : séparés, écartés ou reliés selon le robot, meilleurs à partir de 7,2", () => {
+  const liste = [{ cle: "x-a", t: "A", s: "encours", ch: 3, x: 1, hl: "2+" }, { cle: "x-b", t: "B", s: "fini", x: 1 }, { cle: "x-c", t: "C", s: "fini", x: 1 }];
+  const robot = { fiches: [{ cle: "x-a", confiance: "sur", id: "b:1" }, { cle: "x-b", confiance: "exclu", id: null }, { cle: "x-c", confiance: "introuvable", id: null }] };
+  const m = M.fusion(liste, robot, {}, [k("b:1", { x: 1, src: "b", c: 7.3 }), k("b:2", { x: 1, src: "b", c: 7 }), k("m:1")]);
+  assert.deepEqual(m.map(x => [x.id, M.adulte(x), x.hl]), [["b:1", true, "2+"], ["c:x-c", true, undefined], ["b:2", true, undefined], ["m:1", false, undefined]]);
+  assert.deepEqual(M.selection(m, "meilleurs").map(x => x.id).sort(), ["b:1", "m:1"]);
+});
 test("genres masqués", () => {
   assert.ok(M.masque(k("a", { g: ["Drama", "Boys Love"] })) && !M.masque(k("a")) && M.masque(k("a"), ["Action"]) && !M.masque({ id: "x" }));
 });

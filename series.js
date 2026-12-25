@@ -23,8 +23,8 @@ const Coffre = (() => {
 })();
 
 const Gouts = (() => {
-  const xs = {}, NOM = { serie: "série", anime: "animé", film: "film", manga: "manga" }, VIDES = new Set("television series shows show about set in the of on by and a based works american fiction with programs film films to from for an culture york city state related united states".split(" "));
-  let G = null, cle = "", garde = {}, GM = null, cleM = "", gardeM = new Map();   // GM : profil des mangas, à part
+  const xs = {}, NOM = { serie: "série", anime: "animé", film: "film", manga: "manga", manga18: "webtoon" }, VIDES = new Set("television series shows show about set in the of on by and a based works american fiction with programs film films to from for an culture york city state related united states".split(" "));
+  let G = null, cle = "", garde = {}, GM = {};   // GM : profils des mangas, à part
   const vu = x => x.s === "fini" || x.lu;   // lu : un manga compte dès qu'il est commencé
   const dec = (n, k = 1) => Number(n).toFixed(k).replace(".", ",");
   const mots = th => [...new Set(th.filter(t => t[0] !== "@").join(" ").replace(/\d{4}s?/g, " ").split(/[^a-zà-ÿ-]+/).filter(m => m.length > 2 && !VIDES.has(m)))].map(m => "·" + m);
@@ -53,7 +53,7 @@ const Gouts = (() => {
   }
   // Appelé à chaque affichage d'un média : ne recalcule que si une note ou un catalogue a changé, et prévient alors les autres onglets
   function predire(media, l) {
-    if (media === "manga") return predireMangas(l);
+    if (media === "manga" || media === "manga18") return predireMangas(media, l);
     xs[media] = l;
     const c = JSON.stringify(Object.entries(xs).map(([m, l]) => [m, l.length, l.reduce((t, x) => t + ((x.k || {}).th || []).length, 0), l.filter(x => x.s === "fini").map(x => [x.id, x.n ?? null])]));
     if (c !== cle) {
@@ -66,11 +66,12 @@ const Gouts = (() => {
   }
   // Mangas : leurs notes et celles des autres médias, dans un profil séparé, pour que les séries, animés et films ne changent pas.
   // Mesuré sur 35 notes : 0,17 avec les étiquettes MangaBaka (public seul 0,16 ; genres seuls -0,15). À remesurer vers 60 notes
-  function predireMangas(l) {
-    const c = cle + JSON.stringify([l.length, l.filter(vu).map(x => [x.id, x.n ?? null])]);
-    if (c !== cleM) { cleM = c; GM = apprendre({ ...xs, manga: l }); gardeM = new Map(); }
-    for (const x of l) { const c1 = (x.k || {}).c; if (!gardeM.has(x.id) || gardeM.get(x.id).c !== c1) gardeM.set(x.id, { c: c1, p: prevoir(x, GM, "manga") }); x.pv = gardeM.get(x.id).p; }
-    return GM;
+  // Les 18+ ont leur propre profil, appris de leurs seules notes (« manga18 »), comme les jeux
+  function predireMangas(media, l) {
+    const p = GM[media] || (GM[media] = {}), c = (media === "manga" ? cle : "") + JSON.stringify([l.length, l.filter(vu).map(x => [x.id, x.n ?? null])]);
+    if (c !== p.cle) Object.assign(p, { cle: c, G: apprendre(media === "manga" ? { ...xs, manga: l } : { [media]: l }), garde: new Map() });
+    for (const x of l) { const c1 = (x.k || {}).c; if (!p.garde.has(x.id) || p.garde.get(x.id).c !== c1) p.garde.set(x.id, { c: c1, p: prevoir(x, p.G, media) }); x.pv = p.garde.get(x.id).p; }
+    return p.G;
   }
   // Pourquoi l'avis du public n'est pas la note affichée par IMDb ou MyAnimeList (question de Gaylor)
   function publicTxt(k, p, manga) {
@@ -81,19 +82,19 @@ const Gouts = (() => {
   }
   function expliquer(x, media) {
     const p = x.pv; if (!p) return "";
-    const G = media === "manga" ? GM : G0();
+    const G = media ? (GM[media] || {}).G : G0();
     const pc = Math.round(p.part * 100), sg = v => (v >= 0 ? "+" : "−") + dec(Math.abs(v), 2), { a } = p, base = G.m.base, g = { tags: etiquettes(x.k) }, quoi = v => ` <span class="muted">(${NOM[G.media.get(G.m.tous[v.i].id)]})</span>`;
     const cites = [...a.plus, ...a.moins].filter(v => Math.abs(v.apport) >= 0.03).sort((v, w) => w.s - v.s), seul = G.Sc.pilier(a), autres = a.jeux - cites.reduce((s, v) => s + v.apport, 0);
     const malus = p.malus < -0.03 ? `<li><b class="moins">${sg(p.malus)}</b> très mauvaises notes du public</li>` : "";
     const li = (v, t) => `<li><b class="${v >= 0 ? "plus" : "moins"}">${sg(v)}</b> ${t}</li>`, tags = i => G.Sc.communs(g, i, G.m).filter(t => t[0] !== "·").slice(0, 4).map(t => `<span class="tag">${esc(t.replace("@", "de "))}</span>`).join(" ");
     return `<details class="explS"><summary>Pourquoi ${dec(p.prevu)} ?</summary><div class="expl"><p><b>${pc} %</b> tes goûts (<b>${dec(p.gouts)}</b>) + <b>${100 - pc} %</b> avis du public (<b>${dec(p.public)}</b>)</p><div class="partBarre"><i style="width:${pc}%"></i></div>
-      <p class="sub">${publicTxt(x.k, p, media === "manga")}</p>
+      <p class="sub">${publicTxt(x.k, p, !!media)}</p>
       <p>${a.proche ? `Le titre noté le plus proche est ${esc(a.proche.title)}${quoi(a.proche)}, qui lui ressemble à ${Math.round(a.connu * 100)} %.` : "Rien de ce que tu as noté ne lui ressemble : seul le public compte."}</p>
       ${seul ? `<p>Cette note repose surtout sur <b>${esc(seul.title)}</b> : à prendre avec prudence.</p>` : ""}
       ${cites.length || malus ? `<p>Tes goûts : ${dec(base)} (ta moyenne), puis</p><ul>${malus}${cites.map(v => li(v.apport, `${esc(v.title)}${quoi(v)} : <b>${fmt(v.note)}/10</b>, ressemble à ${Math.round(v.s * 100)} %${v.garde < 0.9 ? ` <span class="muted">(compte à ${Math.round(v.garde * 100)} % : public ${v.apport > 0 ? "nettement meilleur" : "nettement moins bon"})</span>` : ""} ${tags(v.i)}`)).join("")}${Math.abs(autres) >= 0.03 ? li(autres, "tes autres notes") : ""}</ul>` : ""}</div></details>`;
   }
   const G0 = () => G;
-  const oublier = media => { if (media === "manga") { GM = null; cleM = ""; gardeM = new Map(); } delete xs[media]; delete garde[media]; };   // déconnexion
+  const oublier = media => { if (media === "manga") GM = {}; delete xs[media]; delete garde[media]; };   // déconnexion
   return { etiquettes, apprendre, prevoir, predire, expliquer, oublier };
 })();
 

@@ -18,7 +18,7 @@ def b(i, titre, rang, mal=None, mu=None, typ="manga", chap="50", statut="releasi
 
 MAL = [l(1, "Le Mineur"), l(2, "Jeonjijeok", typ="manhwa", en="The Reader"), l(5, "Fini", statut="finished", votes=90000, note=9)]
 FICHIER = [b(10, "Le Mineur", 40, mal=1, mu="a", chap="130"), b(11, "Jeonjijeok", 3, mal=2, mu="b", typ="manhwa", chap="240", genres=("Drama", "Yaoi")), b(12, "Un Webtoon", 7, mu="rwg23en", typ="oel", en="A Webtoon", chap="77"),
-           b(13, "Le Roman", 1, typ="novel"), b(14, "Fini", 9, mal=5, statut="completed", chap="120", fin="2021-05-01"), b(15, "Obscur", 90000, chap="7"), b(16, "Coquin", 5, cr="pornographic"), b(17, "Sans rang", None)]
+           b(13, "Le Roman", 1, typ="novel"), b(14, "Fini", 9, mal=5, statut="completed", chap="120", fin="2021-05-01"), b(15, "Obscur", 90000, chap="7"), b(16, "Coquin", 5, cr="pornographic", typ="manhwa", genres=("Drama",)), b(17, "Sans rang", None)]
 lignes = lambda x=FICHIER: [json.dumps(d).encode() + b"\n" for d in x]
 JOUR = f.dt.date(2026, 12, 25)
 
@@ -31,22 +31,35 @@ def lire(monkeypatch, siens=frozenset()):
 
 def test_lire_mb(monkeypatch):
     mb = {x["b"]: x for x in lire(monkeypatch, {"b:15"})}
-    assert set(mb) == {10, 11, 12, 14, 15}   # ni roman, ni 18+, ni titre sans lecteurs ; un titre à lui reste quel que soit son rang
+    assert set(mb) == {10, 11, 12, 14, 15, 16} and [i for i, x in mb.items() if x["x"]] == [16]   # ni roman, ni titre sans lecteurs ; un titre à lui reste quel que soit son rang
     assert mb[12]["ids"] == ["u:60735012287", "b:12"] and mb[12]["t"] == "A Webtoon" and mb[12]["dc"] == 77 and mb[12]["n"] == 8.14
 
 
 def test_erotica_gardee_si_connue_de_myanimelist():
     x = [*lignes([b(20, "Sombre", 2, mal=2, cr="erotica"), b(21, "Autre", 3, mal=99, cr="erotica"), b(22, "Porno", 4, mal=5, cr="pornographic")]), *[b'{"type": "novel"}'] * 50000]
-    assert [y["b"] for y in f.lire_mb(x, set(), {"m:2", "m:5"})] == [20]
+    assert [(y["b"], y["x"]) for y in f.lire_mb(x, set(), {"m:2", "m:5"})] == [(20, False), (21, True), (22, True)]
 
 
 def test_completer(monkeypatch):
     cat = {k["id"]: k for k in map(f.depuis_mal, MAL)}
     par = f.completer(cat, lire(monkeypatch), {"u:60735012287"})
-    assert list(par) == ["m:2", "u:60735012287", "m:5", "m:1"]   # par popularité, ses titres gardent leur identifiant
+    assert list(par) == ["m:2", "b:16", "u:60735012287", "m:5", "m:1"]   # par popularité, ses titres gardent leur identifiant
     assert cat["m:1"]["dc"] == 130 and cat["m:1"]["ap"] == 4.2 and cat["m:2"]["g"] == ["Action", "Shounen", "Boys Love"] and cat["m:2"]["th"] == ["dungeon", "@Ana Li"]
     k = cat["u:60735012287"]
     assert k["src"] == "b" and k["c"] == 8.14 and k["th"] == ["dungeon"] and k["to"] == "Un Webtoon" and k["r"] == "Texte."
+
+
+def test_18_plus_jamais_de_mineurs():
+    t = lambda *n, texte="": f.evoque_mineurs({"tags_v2": [{"name": x} for x in n], "genres": ["Drama"], "description": texte})
+    assert t("Primarily Teen Cast") and t("School Life") and t("High School", "College") and t("Romance", texte="A 16-year-old student") and t("Shota Protagonist")
+    assert not t("Romance", "Office Workers") and not t("School Life", "University")
+    exclus = set()
+    d = {**b(30, "Interdit", 5, cr="pornographic"), "tags_v2": [{"name": "School Girl", "weight": "core"}]}
+    assert f.lire_mb([*lignes([d]), *[b'{"type": "novel"}'] * 50000], {"b:30"}, frozenset(), exclus) == [] and "interdit" in exclus   # même dans sa liste
+    cat = {"b:1": {"ty": "manga", "x": 1, "v": 0}, "b:2": {"ty": "manhwa", "x": 1, "v": 0}, "b:3": {"ty": "manhwa", "v": 0}}
+    r = lambda t: f.relier({"t": t, "x": 1}, {}, {"meme": ["b:3", "b:1", "b:2"]}, cat, None, exclus)[:2]
+    assert r("Même") == ("b:2", "sur") and r("Interdit") == (None, "exclu") and r("Rien") == (None, "introuvable")
+    assert f.relier({"t": "Même"}, {}, {"meme": ["b:1", "b:3"]}, cat, None)[0] == "b:3"   # un titre normal n'est jamais relié à un 18+
 
 
 def test_dates_chapitres(monkeypatch):
@@ -93,5 +106,7 @@ def test_robot_entier(monkeypatch, capsys):
     assert [th["noms"][n] for n in th["th"]["m:1"]] == ["dungeon", "@Ana Li"] and "th" not in k["m:1"]
     assert k["m:2"]["w"] > k["u:60735012287"]["w"] > k["m:5"]["w"] > k["m:1"]["w"] and k["m:1"]["de"] == "2026-12-20" and k["m:5"]["de"] == "2021-05-01" and k["m:1"]["img"] == "1/1.jpg"
     assert [x["id"] for x in dig["manga"].v["fiches"]] == ["m:1", "u:60735012287"] and len(lu("manga_index")) == 4
+    x = lu("manga18_catalogue")
+    assert [(k["id"], k["x"]) for k in x] == [("b:16", 1)] and "b:16" not in {k["id"] for k in lu("manga_catalogue")} and [i[0] for i in lu("manga18_index")] == ["b:16"]
     sortie = capsys.readouterr().out
     assert not any(t in sortie for t in ("Mineur", "Webtoon", "Reader", "uid"))
