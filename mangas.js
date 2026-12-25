@@ -228,14 +228,15 @@ const Mangas = (() => {
     demanderNote(x.id, false, { titre: x.titre, note: x.n, notes: autres, ok: n => maj(x, { ...chgt, n }, `${x.titre} : ${n}/10`) });
   }
   // « Je le lis » : demande tout de suite le chapitre (demande de Gaylor). Vide = pas encore commencé
-  let ouvreChap = null;
-  function demanderChapitre(x) {
-    ouvreChap = x; const max = dernier(x), i = $("#chapNb");
-    $("#chapTitre").textContent = x.titre; i.value = x.ch || ""; $("#chapMax").textContent = max ? `/ ${ent(max)}` : "";
+  let demande = null;   // aussi utilisé par livres.js (tomes)
+  const demanderChapitre = x => demanderNombre({ titre: x.titre, question: "À quel chapitre en es-tu ?", valeur: x.ch, max: dernier(x), ok: ch => commencer(x, ch) });
+  function repondre(n) { const d = demande; demande = null; $("#chapDlg").close(); if (d) d.ok(n); }
+  function demanderNombre(d) {
+    demande = d; const max = d.max, i = $("#chapNb");
+    $("#chapTitre").textContent = d.titre; $("#chapQ").textContent = d.question; i.value = d.valeur || ""; $("#chapMax").textContent = max ? `/ ${ent(max)}` : "";
     $("#chapJour").hidden = !max; $("#chapDlg").showModal(); i.focus(); i.select();
   }
-  function commencer(ch) {
-    const x = ouvreChap; ouvreChap = null; $("#chapDlg").close(); if (!x) return;
+  function commencer(x, ch) {
     const fin = x.s !== "fini" && ch > 0 && x.k && x.k.et === "fini" && dernier(x) && ch >= dernier(x);
     maj(x, { s: fin ? "fini" : "encours", ch }, `${x.titre} : ${fin ? "terminé" : ch ? `en cours, chapitre ${ch}` : "en cours"}`);
   }
@@ -320,12 +321,12 @@ const Mangas = (() => {
       const id = e.target.closest("[data-mid]").dataset.mid, x = D.parId.get(id), v = e.target.value.trim(); if (!x) return;
       lireChapitre(x, v === "" ? NaN : +v); if ($("#ficheDlg").open) fiche(id);
     });
-    $("#chapDlg form").addEventListener("submit", e => { e.preventDefault(); commencer(parseInt($("#chapNb").value, 10) || 0); });
-    $("#chapJour").addEventListener("click", () => commencer(dernier(ouvreChap)));
+    $("#chapDlg form").addEventListener("submit", e => { e.preventDefault(); repondre(parseInt($("#chapNb").value, 10) || 0); });
+    $("#chapJour").addEventListener("click", () => repondre(demande ? demande.max : 0));
     $("#chapNon").addEventListener("click", () => $("#chapDlg").close());
     $("#rechTxt").addEventListener("input", e => { if ($("#rechDlg").dataset.m === "mangas") chercher(e.target.value); });
     rendre();
   }
-  return { init, ouvrir, fermer, rendre, ouvrirRecherche, fusion, retard, aRattraper, selection, adulte, depuisMB, masque, passe, score, pour, etiquettes, trouver, D };
+  return { init, ouvrir, fermer, rendre, ouvrirRecherche, fusion, retard, aRattraper, selection, adulte, depuisMB, masque, passe, score, pour, etiquettes, trouver, demanderNombre, D };
 })();
 if (typeof module !== "undefined") module.exports = Mangas;

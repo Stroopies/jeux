@@ -23,7 +23,7 @@ const Coffre = (() => {
 })();
 
 const Gouts = (() => {
-  const xs = {}, NOM = { serie: "série", anime: "animé", film: "film", manga: "manga", manga18: "webtoon" }, VIDES = new Set("television series shows show about set in the of on by and a based works american fiction with programs film films to from for an culture york city state related united states".split(" "));
+  const xs = {}, NOM = { serie: "série", anime: "animé", film: "film", manga: "manga", manga18: "webtoon", livre: "livre", bd: "BD" }, VIDES = new Set("television series shows show about set in the of on by and a based works american fiction with programs film films to from for an culture york city state related united states".split(" "));
   let G = null, cle = "", garde = {}, GM = {};   // GM : profils des mangas, à part
   const vu = x => x.s === "fini" || x.lu;   // lu : un manga compte dès qu'il est commencé
   const dec = (n, k = 1) => Number(n).toFixed(k).replace(".", ",");
@@ -53,7 +53,7 @@ const Gouts = (() => {
   }
   // Appelé à chaque affichage d'un média : ne recalcule que si une note ou un catalogue a changé, et prévient alors les autres onglets
   function predire(media, l) {
-    if (media === "manga" || media === "manga18") return predireMangas(media, l);
+    if (["manga", "manga18", "livre", "bd"].includes(media)) return predireMangas(media, l);
     xs[media] = l;
     const c = JSON.stringify(Object.entries(xs).map(([m, l]) => [m, l.length, l.reduce((t, x) => t + ((x.k || {}).th || []).length, 0), l.filter(x => x.s === "fini").map(x => [x.id, x.n ?? null])]));
     if (c !== cle) {
@@ -66,10 +66,11 @@ const Gouts = (() => {
   }
   // Mangas : leurs notes et celles des autres médias, dans un profil séparé, pour que les séries, animés et films ne changent pas.
   // Mesuré sur 35 notes : 0,17 avec les étiquettes MangaBaka (public seul 0,16 ; genres seuls -0,15). À remesurer vers 60 notes
+  // Livres et BD : même principe, chacun le sien ; sans 5 titres lus dans le média, pas de note prévue (score public)
   // Les 18+ ont leur propre profil, appris de leurs seules notes (« manga18 »), comme les jeux
   function predireMangas(media, l) {
-    const p = GM[media] || (GM[media] = {}), c = (media === "manga" ? cle : "") + JSON.stringify([l.length, l.filter(vu).map(x => [x.id, x.n ?? null])]);
-    if (c !== p.cle) Object.assign(p, { cle: c, G: apprendre(media === "manga" ? { ...xs, manga: l } : { [media]: l }), garde: new Map() });
+    const p = GM[media] || (GM[media] = {}), c = (media !== "manga18" ? cle : "") + JSON.stringify([l.length, l.filter(vu).map(x => [x.id, x.n ?? null])]);
+    if (c !== p.cle) Object.assign(p, { cle: c, G: apprendre(media !== "manga18" ? { ...xs, [media]: l } : { [media]: l }), garde: new Map() });
     for (const x of l) { const c1 = (x.k || {}).c; if (!p.garde.has(x.id) || p.garde.get(x.id).c !== c1) p.garde.set(x.id, { c: c1, p: prevoir(x, p.G, media) }); x.pv = p.garde.get(x.id).p; }
     return p.G;
   }
@@ -77,6 +78,7 @@ const Gouts = (() => {
   function publicTxt(k, p, manga) {
     const mal = !!(k.se && k.mn), brute = mal ? k.mn : k.nr || k.n, votes = mal ? k.mv : k.v, suite = mal ? k.ct && Math.abs(k.ct - k.c) > 0.001 : !!k.nr;
     if (!brute) return "";
+    if (/^[slw]:/.test(k.id)) return `Avis du public : Hardcover ${dec(brute / 2, 2)}/5${suite ? " pour les tomes qu'il te reste à lire" : ""} → ${dec(k.c, 2)} sur 10 en tenant compte du nombre de notes → ${dec(p.public)} sur ton échelle de notes.`;
     if (k.src) return `Avis du public : MangaBaka ${dec(brute, 2)} → ${dec(p.public)} sur ton échelle de notes.`;
     return `Avis du public : ${mal || manga ? "MyAnimeList" : "IMDb"} ${dec(brute, 2)}${suite ? " pour ce qu'il te reste à voir" : ""} → ${dec(k.c, 2)} en tenant compte du nombre de votes (${Number(votes || 0).toLocaleString("fr-FR")}) → ${dec(p.public)} sur ton échelle de notes.`;
   }
@@ -94,7 +96,7 @@ const Gouts = (() => {
       ${cites.length || malus ? `<p>Tes goûts : ${dec(base)} (ta moyenne), puis</p><ul>${malus}${cites.map(v => li(v.apport, `${esc(v.title)}${quoi(v)} : <b>${fmt(v.note)}/10</b>, ressemble à ${Math.round(v.s * 100)} %${v.garde < 0.9 ? ` <span class="muted">(compte à ${Math.round(v.garde * 100)} % : public ${v.apport > 0 ? "nettement meilleur" : "nettement moins bon"})</span>` : ""} ${tags(v.i)}`)).join("")}${Math.abs(autres) >= 0.03 ? li(autres, "tes autres notes") : ""}</ul>` : ""}</div></details>`;
   }
   const G0 = () => G;
-  const oublier = media => { if (media === "manga") GM = {}; delete xs[media]; delete garde[media]; };   // déconnexion
+  const oublier = media => { if (media === "manga") GM = {}; delete GM[media]; delete xs[media]; delete garde[media]; };   // déconnexion
   return { etiquettes, apprendre, prevoir, predire, expliquer, oublier };
 })();
 
