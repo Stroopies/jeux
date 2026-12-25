@@ -78,14 +78,23 @@ def date(t):
     return t if re.match(r"1[4-9]\d\d|20\d\d", t or "") else ""   # « 0010-01-01 » : date fausse
 
 
-def mangas_reconnus(paquets_livres, auteurs_mangas):
+def est_roman(l):
+    """« Light novels » et romans tirés d'une BD : toujours dans Livres, même quand Hardcover les range avec les BD."""
+    motif = r"\b(light|web)[ -]novels?\b|\(novels?\)|:? novels$"
+    noms = [l[0]["sn"] or l[0]["t"], *(b["t"] for b in l[:3])]
+    if re.search(r"\((manga|comic|manhwa|manhua)\)", noms[0], re.I):
+        return False
+    return any(re.search(motif, re.sub(r"graphic novels?", "", n, flags=re.I), re.I) for n in noms) or sum(b["cat"] == 10 for b in l) * 2 > len(l) or l[0]["ln"]
+
+
+def mangas_reconnus(paquets_livres, auteurs_mangas, titres_mangas=None):
     """Clés des séries et livres qui sont des mangas : même auteur ET même titre que sur MangaBaka (Hardcover étiquette mal les plus connus).
     Puis tout le reste des dessinateurs dont la moitié au moins des BD sont ainsi reconnues. Un roman (Dazai, « light novels ») n'est écarté que s'il porte aussi une étiquette de bande dessinée."""
     trouves, bds, de = set(), {}, {}
     for cle, l in paquets_livres.items():
         nom, lecteurs = l[0]["sn"] or l[0]["t"], sum(b["l"] for b in l) or 1
         dessin = sum(b["l"] for b in l if b["cat"] == 4) * 2 > lecteurs
-        roman = re.search(r"novel(?!la)", re.sub(r"graphic novel", "", nom, flags=re.I), re.I) or sum(b["cat"] == 10 for b in l) * 2 > len(l)
+        roman = est_roman(l)
         aut = {a for b in l[:3] for a in map(fm.cle_auteur, b["au"])}
         titres = {fs.norm(x) for x in (nom, *(b["t"] for b in l[:2]), *re.findall(r"\[([^\]]+)\]", nom)) if fs.norm(x)}
         if dessin:
@@ -94,6 +103,10 @@ def mangas_reconnus(paquets_livres, auteurs_mangas):
             continue
         if any(t == x or len(x) > 3 and (t.startswith(x) or t.endswith(x)) for a in aut for x in auteurs_mangas.get(a, ()) for t in titres):
             trouves.add(cle)
+        elif dessin and " " in nom:   # auteur écrit autrement : titre exact de plusieurs mots, connu, même année
+            annee, votes = (titres_mangas or {}).get(fs.norm(re.sub(r"\s*\(.*?\)$", "", nom)), (0, 0))
+            if votes >= 1000 and any(b["d"] and abs(int(b["d"][:4]) - annee) <= 1 for b in l):
+                trouves.add(cle)
     for cle, aut in bds.items():
         for a in aut:
             de.setdefault(a, []).append(cle in trouves)
@@ -102,22 +115,22 @@ def mangas_reconnus(paquets_livres, auteurs_mangas):
 
 def est_dessine(l):
     """La moitié des lecteurs au moins ont lu un tome dessiné : Hardcover range « Y: The Last Man » parmi les livres."""
-    return sum(b["l"] for b in l if b["cat"] == 4 or b["bulle"]) * 2 > sum(b["l"] for b in l)
+    return not est_roman(l) and sum(b["l"] for b in l if b["cat"] == 4 or b["trait"]) * 2 > sum(b["l"] for b in l)
 
 
 def est_manga(l, auteurs_mangas):
     """Livres d'une même série : un manga si une part notable de ses lecteurs a un tome étiqueté ainsi. Les romans (« light novels ») restent."""
     if any(re.search(r"\(manga\)", b["sn"] or b["t"], re.I) for b in l[:1]):
         return True
-    if re.search(r"novel", l[0]["sn"] or l[0]["t"], re.I) or sum(b["cat"] == 10 for b in l) * 2 > len(l):
+    if est_roman(l):
         return False
     return any(a in auteurs_mangas for b in l[:3] for a in map(fm.cle_auteur, b["au"])) and sum(b["l"] for b in l if b["manga"]) >= 0.2 * sum(b["l"] for b in l)   # « Scott Pilgrim » et « Monstress » portent aussi l'étiquette
 
 
-def part_dessin(tags):
+def part_dessin(tags, mini=1):
     """Poids de « comics », « graphic novel »… face au genre le plus cité : une étiquette isolée ne fait pas une BD."""
     g = [t for t in tags.get("Genre") or [] if t.get("tag")]
-    return max((t.get("count") or 1 for t in g if re.search(r"manga|manhwa|manhua|webtoon|comic|graphic novel", t["tag"], re.I)), default=0) / max([t.get("count") or 1 for t in g] or [1])
+    return max((t.get("count") or 1 for t in g if re.search(r"manga|manhwa|manhua|webtoon|comic|graphic novel", t["tag"], re.I) and (t.get("count") or 1) >= mini), default=0) / max([t.get("count") or 1 for t in g] or [1])
 
 
 def alleger(b):
@@ -129,7 +142,7 @@ def alleger(b):
     brut = [t["tag"].lower() for c in ("Genre", "Tag") for t in tags.get(c) or [] if t.get("tag")]
     return {"id": b["id"], "t": b["title"], "slug": b.get("slug"), "d": date(b.get("release_date")), "n": float(b.get("rating") or 0), "v": b.get("ratings_count") or 0, "l": b.get("users_count") or 0, "cat": b.get("book_category_id"),
             "essai": b.get("literary_type_id") == 2, "recueil": bool(b.get("compilation")), "img": b["cached_image"] if isinstance(b.get("cached_image"), str) else None, "g": prend("Genre", 9), "m": [t for t in prend("Mood", 5) if t in AMBIANCES],
-            "manga": any(re.search(r"\bmanga\b|manhwa|manhua|webtoon", t) for t in brut), "bulle": part_dessin(tags) >= 0.3, "au": auteurs(b.get("cached_contributors")), "alt": [t for t in b.get("alternative_titles") or [] if isinstance(t, str)],
+            "manga": any(re.search(r"\bmanga\b|manhwa|manhua|webtoon", t) for t in brut), "bulle": part_dessin(tags) >= 0.3, "trait": part_dessin(tags, 3) >= 0.5, "ln": any("light novel" in t for t in brut[:12]), "au": auteurs(b.get("cached_contributors")), "alt": [t for t in b.get("alternative_titles") or [] if isinstance(t, str)],
             "r": r if len(r) <= 260 else r[:260].rsplit(" ", 1)[0] + "…", "fr": titre_fr(((b.get("editions") or [{}])[0]).get("title")),
             "s": s.get("id") if f.get("position") is not None and (s.get("primary_books_count") or 0) >= 2 else None, "sn": s.get("name")}
 
@@ -284,8 +297,8 @@ def relier_bd(wiki, series, seuls):
 # Contrôle à chaque passage, sur des titres connus de tous (rien de Gaylor) : (où ils doivent être, titres)
 TEMOINS = [("bd", ["Watchmen", "Saga", "Batman: Year One", "The Sandman", "Persepolis", "Blacksad", "Heartstopper", "Scott Pilgrim", "Maus", "Bone", "Hellboy", "Invincible (Collected Editions)", "The Walking Dead", "Calvin and Hobbes", "Sin City", "V for Vendetta", "Y: The Last Man", "Preacher (9-Volume Edition)", "Fables", "Locke & Key", "Monstress", "Daredevil: Yellow", "Ms. Marvel (2014)",
                    "Largo Winch", "Les Tuniques bleues", "Thorgal", "Lanfeust de Troy", "XIII", "Astérix", "Les Aventures de Tintin", "Gaston", "Spirou et Fantasio", "Lucky Luke", "Blake et Mortimer", "L'Arabe du futur", "Les Vieux Fourneaux", "Le Chat du rabbin", "Valérian et Laureline", "Les Schtroumpfs", "L'Incal", "Blueberry"]),
-           ("livre", ["No Longer Human", "Dune", "Harry Potter", "1984", "The Stormlight Archive", "The Hobbit, or There and Back Again", "Battle Royale", "All You Need Is Kill", "Kafka on the Shore"]),
-           (None, ["Berserk", "Death Note", "Chainsaw Man", "One-Punch Man", "Fullmetal Alchemist", "Spy x Family", "Jujutsu Kaisen", "Bleach", "Naruto", "One Piece", "Dragon Ball", "Tokyo Ghoul", "My Hero Academia", "Dandadan", "Haikyu!!", "Berserk Deluxe Edition", "Villains Are Destined to Die (Manga)", "Goodnight Punpun", "Gantz", "Vinland Saga", "Slam Dunk", "The Cosmere", "Middle Earth"])]
+           ("livre", ["No Longer Human", "Dune", "Harry Potter", "1984", "The Stormlight Archive", "The Hobbit, or There and Back Again", "Overlord (Light Novel)", "Sword Art Online (Light Novels)", "Re:ZERO -Starting Life in Another World- (Light Novel)", "Scoop", "Unearthly", "Battle Royale", "All You Need Is Kill", "Kafka on the Shore"]),
+           (None, ["Berserk", "Death Note", "Chainsaw Man", "One-Punch Man", "Fullmetal Alchemist", "Spy x Family", "Jujutsu Kaisen", "Bleach", "Naruto", "One Piece", "Dragon Ball", "Tokyo Ghoul", "My Hero Academia", "Dandadan", "Haikyu!!", "Berserk Deluxe Edition", "Villains Are Destined to Die (Manga)", "Goodnight Punpun", "Gantz", "Vinland Saga", "Slam Dunk", "Soul Eater", "Hellsing", "The Summer Hikaru Died", "Medalist", "The Cosmere", "Middle Earth"])]
 
 
 def controle(tous):
@@ -295,7 +308,7 @@ def controle(tous):
             for t in (k["t"], k.get("to"), *k["alt"][:3]):
                 ou.setdefault(fs.norm(t), set()).add(sorte)
     for sorte, titres in TEMOINS:
-        rates = [t for t in titres if (ou.get(fs.norm(t)) if sorte is None else sorte not in ou.get(fs.norm(t), ()))]
+        rates = [t for t in titres if (ou.get(fs.norm(t)) if sorte is None else (sorte not in ou.get(fs.norm(t), ()) or "(Light" in t and "bd" in ou[fs.norm(t)]))]
         print(f"Contrôle {sorte or 'absents'} : {len(titres) - len(rates)} sur {len(titres)}" + (f", à revoir : {', '.join(rates)}" if rates else ""))
 
 
@@ -352,7 +365,12 @@ def main():
     for b in sorted(par.values(), key=lambda b: -b["l"]):
         paquet.setdefault(b["s"] or f"l{b['id']}", []).append(b)
     par_auteur = fm.lire_gz(db.collection("robot_dig").document("mangakas"), {})
-    reconnus = mangas_reconnus(paquet, par_auteur)
+    titres = {}
+    for i in fm.lire_gz(comptes[0].document("manga_index"), []) if comptes else []:   # [id, titre, année, note, votes, original, type]
+        for t in (i[1], i[5]):
+            if i[6] != "autre" and t and (i[4] or 0) >= titres.get(fs.norm(t), (0, 0))[1]:
+                titres[fs.norm(t)] = (i[2] or 0, i[4] or 0)
+    reconnus = mangas_reconnus(paquet, par_auteur, titres)
     mangas = {b["id"] for c, l in paquet.items() if c in reconnus or est_manga(l, par_auteur) and (l[0]["s"] or l[0]["cat"] == 4) for b in l}
     print(f"Mangas reconnus par auteur et titre : {len(reconnus)}, d'après {len(par_auteur)} auteurs")
     print(f"Tendances : {len(rang)} · mangas écartés (ils ont leur onglet) : {len(mangas)} {chrono()}")

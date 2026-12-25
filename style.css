@@ -197,3 +197,4 @@ header{position:relative}
 
 .tomes li{display:flex;justify-content:space-between;gap:.8rem;padding:.35rem 0}@media (max-width:420px){#medias button{font-size:.68rem;padding:.3rem .1rem}}
 #ficheCorps{outline:0}#ficheCorps .chap{flex-direction:row;align-items:center}#ficheCorps .actsS{align-items:center}
+.scoreS{flex:none}.tete h3,.tete .titreS{min-width:0;overflow-wrap:anywhere}

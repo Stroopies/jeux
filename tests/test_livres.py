@@ -73,7 +73,7 @@ def test_robot_entier(monkeypatch, capsys):
 
 
 def test_mangas_dates_albums():
-    m = lambda i, cat, manga, lecteurs=100, nom=None: {"id": i, "t": "T", "sn": nom, "cat": cat, "manga": manga, "l": lecteurs, "s": 1, "au": ["Ana Li"]}
+    m = lambda i, cat, manga, lecteurs=100, nom=None: {"id": i, "t": "T", "sn": nom, "cat": cat, "manga": manga, "l": lecteurs, "s": 1, "ln": False, "trait": False, "au": ["Ana Li"]}
     A = {f.fm.cle_auteur("Ana Li"): ["x"]}
     assert f.est_manga([m(1, 1, False, 300), m(2, 4, True, 100)], A) and not f.est_manga([m(1, 1, False, 900), m(2, 1, True, 100)], A) and not f.est_manga([m(1, 4, True)], {})
     assert f.est_manga([m(1, 4, False, nom="Apothecary (Manga)")], {}) and not f.est_manga([m(1, 1, True, nom="Heaven (Novel)")], A)
@@ -92,10 +92,20 @@ def test_mangas_dates_albums():
 
 def test_mangas_par_auteur():
     A = {f.fm.cle_auteur("MIURA Kentarou"): ["berserk"], f.fm.cle_auteur("Stan Lee"): ["ultimo"], f.fm.cle_auteur("Osamu Dazai"): ["nolongerhuman"]}
-    m = lambda titre, auteur, cat=4, bulle=True: [{"t": titre, "s": None, "sn": None, "cat": cat, "bulle": bulle, "l": 10, "au": [auteur]}]
+    m = lambda titre, auteur, cat=4, bulle=True: [{"t": titre, "s": None, "sn": None, "cat": cat, "bulle": bulle, "trait": bulle, "ln": False, "d": "2021-01-01", "l": 10, "au": [auteur]}]
     p = {1: m("Berserk Deluxe Edition", "Kentaro Miura"), 2: m("Autre dessin", "Kentaro Miura"), 3: m("Ultimo", "Stan Lee"), 4: m("Spider", "Stan Lee"), 5: m("Hulk", "Stan Lee"), 6: m("No Longer Human", "Osamu Dazai", 1, False), 7: m("Berserk (Light Novel)", "Kentaro Miura", 1)}
     assert f.mangas_reconnus(p, A) == {1, 2, 3}   # un auteur de comics qui a signé un manga garde ses comics ; un roman adapté reste un roman
 
 
 def test_univers_ignore(monkeypatch):
     assert f.fiche_livre(f.alleger(b(1, "Futur", 9, d="2027-01-01")), "livre", J)["de"] == ""
+
+
+def test_light_novels_dans_livres():
+    x = lambda nom, cat=4, **k: [{"sn": nom, "t": "Tome", "cat": cat, "trait": True, "ln": False, "l": 9, **k}]
+    assert f.est_roman(x("Re:ZERO (Light Novel)")) and f.est_roman(x("Omniscient Reader (Web Novel)")) and f.est_roman(x("The Walking Dead: Novels")) and f.est_roman(x("Log Horizon", ln=True))
+    assert not any(f.est_roman(x(n)) for n in ("The Acme Novelty Library", "Spent: A Comic Novel", "Dune: The Graphic Novel", "Overlord (Manga)"))
+    assert not f.est_dessine(x("Re:ZERO (Light Novel)")) and f.est_dessine(x("Watchmen")) and f.part_dessin({"Genre": [{"tag": "Comics", "count": 1}, {"tag": "War", "count": 1}]}, 3) == 0
+    m = [{"t": "The Summer Hikaru Died", "s": 1, "sn": None, "cat": 4, "bulle": False, "ln": False, "l": 9, "d": "2022-01-01", "au": ["Mokumokuren"]}]
+    assert f.mangas_reconnus({1: m}, {}, {"summerhikarudied": (2021, 18000)}) == {1} and not f.mangas_reconnus({1: m}, {}, {"summerhikarudied": (2014, 18000)})
+    assert f.fm.cle_auteur("Kohta Hirano") == f.fm.cle_auteur("HIRANO Kouta") and f.fm.cle_auteur("Yuhki Kamatani") == f.fm.cle_auteur("KAMATANI Yuuki")

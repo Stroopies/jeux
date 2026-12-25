@@ -152,7 +152,7 @@ def paquets_noms(cat, par, lignes, x, limite=900_000):
 
 def cle_auteur(n):
     """« Kentaro Miura » et « MIURA, Kentarou » : prénom et nom dans n'importe quel ordre, voyelles longues réunies."""
-    return "".join(sorted(re.sub(r"ou|oo", "o", re.sub(r"uu", "u", fs.norm(m))) for m in re.split(r"[\s,.]+", n or "") if fs.norm(m)))
+    return "".join(sorted(re.sub(r"ou|oo|oh(?![aeiou])", "o", re.sub(r"uu|uh(?![aeiou])", "u", fs.norm(m))) for m in re.split(r"[\s,.]+", n or "") if fs.norm(m)))
 
 
 def mangakas(mb):
