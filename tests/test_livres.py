@@ -1,0 +1,72 @@
+import gzip, json, sys
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).parent.parent / "scripts"))
+import fetch_livres as f
+
+J = "2026-12-25"
+
+
+def b(i, titre, lecteurs, cat=1, note=4.0, votes=100, d="2020-01-01", serie=None, pos=None, genre="Fantasy", fr="", auteur="Ana Li", alt=()):
+    return {"id": i, "title": titre, "slug": f"x{i}", "release_date": d, "rating": note, "ratings_count": votes, "users_count": lecteurs, "book_category_id": cat, "literary_type_id": 1, "compilation": False, "cached_image": f"{f.IMAGES}{i}.jpg",
+            "cached_tags": {"Genre": [{"tag": genre}, {"tag": "General"}], "Mood": [{"tag": "dark"}, {"tag": "17358"}]}, "cached_contributors": [{"author": {"name": auteur}, "contribution": "Author"}, {"author": {"name": "Voix"}, "contribution": "Narrator"}],
+            "alternative_titles": list(alt), "description": "<p>Texte.</p>", "canonical_id": None, "featured_book_series": {"position": pos, "series": {"id": serie, "name": f"Série {serie}", "primary_books_count": 3}} if serie else None, "editions": [{"title": fr}] if fr else []}
+
+
+t = lambda p, i, d="2020-01-01", l=10, n=4.0, v=10, **k: {"position": p, "book": {"id": i, "title": f"Tome {p}", "release_date": d, "rating": n, "ratings_count": v, "users_count": l, "canonical_id": None, "compilation": False, **k}}
+
+
+def test_alleger():
+    x = f.alleger(b(1, "Harry", 9, serie=5, pos=1, fr="Harry à l'école (Livre audio)"))
+    assert x["g"] == ["fantasy"] and x["m"] == ["dark"] and x["au"] == ["Ana Li"] and x["s"] == 5 and x["fr"] == "Harry à l'école" and x["r"] == "Texte."
+
+
+def test_tomes_et_serie():
+    s = {"id": 5, "name": "Saga", "slug": "saga", "is_completed": False, "book_series": [t(1, 1, "2019-01-01", 50, 5.0, 30), t(1, 9, l=2), t(1.5, 8), t(2, 2, "2020-05-01", v=10), t(3, 3, "2027-03-01", 5), t(1963, 7), {**t(4, 4), "book": {**t(4, 4)["book"], "compilation": True}}]}
+    k = f.fiche_serie(s, [f.alleger(b(1, "Tome 1", 50, serie=5, pos=1))], "livre", J)
+    assert [x[0] for x in k["tm"]] == [1, 2, 3] and k["dc"] == 2 and k["de"] == "2020-05-01" and k["av"] == [3, "Tome 3", "2027-03-01"] and k["et"] == "cours" and k["n"] == 9.5 and k["g"] == ["Fantasy"]
+
+
+def test_relier_bd():
+    wiki = {"Q1": {"fr": "Les Tuniques bleues", "en": None, "au": ["Raoul Cauvin"]}, "Q2": {"fr": "Le Départ", "en": None, "au": ["Autre Nom"]}}
+    s = {"id": 1, "name": "Les Tuniques Bleues", "au": ["Raoul Cauvin"], "book_series": []}
+    assert list(f.relier_bd(wiki, [s, {"id": 2, "name": "Le Départ", "au": ["Ana Li"], "book_series": []}], [])) == ["Q1"]   # même nom sans auteur commun : refusé
+    assert "Tuniques Bleues" in f.variantes("Les Tuniques bleues")
+
+
+def test_paquets():
+    d = {f"l:{i}": f"titre {i}" * 5 for i in range(500)}
+    p = f.paquets(d, 2500)
+    lus = [json.loads(gzip.decompress(x)) for x in p]
+    assert len(p) > 1 and sum(map(len, lus)) == 500 and all(f.zlib.crc32(i.encode()) % len(p) == n for n, x in enumerate(lus) for i in x)
+
+
+def test_robot_entier(monkeypatch, capsys):
+    class Doc:
+        def __init__(s, v=None): s.v = v
+        def get(s): return s
+        @property
+        def exists(s): return s.v is not None
+        def to_dict(s): return s.v
+        def set(s, v): s.v = v
+    class Col(dict):
+        def document(s, n): return s.setdefault(n, Doc())
+    dig = Col(serie_liste=Doc({}), livre_etat=Doc({"series": {"l:1": {"s": "encours", "ch": 1, "titre": "Secret"}}}))
+    monkeypatch.setattr(f.fs, "connexion", lambda: type("Db", (), {"collection": lambda s, n: type("U", (), {"list_documents": lambda s: [type("V", (), {"collection": lambda s, n: dig})()]})()})())
+    monkeypatch.setenv("FIREBASE_SERVICE_ACCOUNT", "x"); monkeypatch.setenv("HARDCOVER_TOKEN", "x")
+    romans, bds = [b(1, "Secret", 500, serie=5, pos=1, fr="Le Secret"), b(2, "Seul", 90, d="2026-11-01", alt=["Alone"])], [b(3, "Watch", 300, cat=4), b(4, "Naru", 900, cat=4, genre="Manga")]
+    wd = {"Q1": {"fr": "Lanfeust", "en": None, "art": "Lanfeust", "au": ["Didier Tarquin"], "g": ["fantasy comics"], "d": "1994-01-01", "fin": ""}, "Q2": {"fr": "Inconnue", "en": None, "art": "Inconnue", "au": [], "g": [], "d": "", "fin": ""}}
+    def hc(q, **v):
+        if "books_trending" in q: return {"books_trending": {"ids": [2, 1] if not v["o"] else []}}
+        if "{name:" in q: return {"series": [{"id": 8, "name": "Lanfeust", "slug": "l", "is_completed": None, "book_series": [t(1, 80, "1994-01-01", 18, 4.0, 7, cached_contributors=[{"author": {"name": "Didier Tarquin"}, "contribution": None}], cached_image=f.IMAGES + "z.jpg")]}]}
+        if "series(where" in q: return {"series": [{"id": 5, "name": "Saga", "slug": "saga", "is_completed": True, "book_series": [t(1, 1, l=500), t(2, 20)]}]}
+        c = v["w"].get("book_category_id") or {}
+        return {"books": bds if c.get("_eq") == 4 else romans if c.get("_in") and "release_date" not in v["w"] else []}
+    monkeypatch.setattr(f, "hc", hc)
+    monkeypatch.setattr(f.fs, "appel_wikimedia", lambda: None); monkeypatch.setattr(f, "series_bd", lambda a: wd); monkeypatch.setattr(f, "vues_fr", lambda a, t: {"Lanfeust": 40, "Inconnue": 5})
+    assert f.main() == 0
+    lu = lambda n: json.loads(gzip.decompress(dig[n].v["gz"]))
+    k, bd = {x["id"]: x for x in lu("livre_catalogue")}, {x["id"]: x for x in lu("bd_catalogue")}
+    assert set(k) == {"s:5", "l:2"} and k["s:5"]["tm"] and k["l:2"]["w"] > k["s:5"]["w"] and dig["livre"].v["alias"] == {"l:1": "s:5"}
+    assert set(bd) == {"l:3", "w:Q1", "w:Q2"} and bd["w:Q1"]["img"] == "z.jpg" and bd["w:Q1"]["ty"] == "fb" and bd["w:Q1"]["n"] == 8 and "n" not in bd["w:Q2"]
+    assert lu("livre_noms0") == {"s:5": "Secret|Le Secret|Tome 1|Tome 2", "l:2": "Alone"} and lu("bd_fiches0")["w:Q1"]["th"][0] == "fantasy comics"
+    assert "Secret" not in capsys.readouterr().out.replace("Secret FIREBASE", "")

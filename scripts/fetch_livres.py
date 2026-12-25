@@ -1,54 +1,369 @@
-"""Essai de la source : que contient Hardcover ? (couverture BD, séries, tendances). Données publiques de l'API, rien de personnel."""
-import json, os, sys, time
-import requests
+"""Robot des livres et des BD (Dig). Hardcover (API officielle, clé en secret HARDCOVER_TOKEN, usage personnel, 5 000 requêtes par jour) = notes, lecteurs,
+tendances, étiquettes, tomes ; Wikidata et les vues de Wikipédia en français = séries franco-belges, que Hardcover range parmi les livres et que peu de gens y notent.
+Une fiche = une série entière (« s:… »), un livre seul (« l:… ») ou une BD franco-belge (« w:Q… », identifiant Wikidata, avec ou sans fiche Hardcover).
+Écrit utilisateurs/{uid}/dig/livre, puis pour « livre » et « bd » : _catalogue, _themes, _index0…, _noms0… (titres alternatifs), _fiches0… (fiches complètes de tout
+l'index, lues à l'ouverture d'une fiche : le navigateur n'a pas le droit d'interroger Hardcover). Ne journalise que des comptes."""
+import datetime as dt
+import json
+import os
+import re
+import sys
+import time
+import zlib
+from pathlib import Path
 
-cle = (os.environ.get("HARDCOVER_TOKEN") or "").strip()
-if not cle:
-    sys.exit("Secret HARDCOVER_TOKEN absent")
-cle = cle if cle.lower().startswith("bearer ") else "Bearer " + cle
+sys.path.insert(0, str(Path(__file__).parent))
+import fetch_series as fs  # noqa: E402
+
+URL, AGENT = "https://api.hardcover.app/v1/graphql", {"User-Agent": "Dig (appli perso, github.com/Stroopies/jeux)"}
+IMAGES = "https://assets.hardcover.app/"
+LECTEURS_LIVRE, LECTEURS_BD, LECTEURS_NEUF = 50, 3, 15      # minimum pour entrer dans la recherche ; livres sortis depuis moins de NEUF jours : LECTEURS_NEUF
+NEUF, TENDANCES, TAILLE = 400, 10, 500
+MOYENNE, POIDS = 7.6, {"livre": 150, "bd": 30}              # peu de votes : note tirée vers la moyenne
+POPULAIRES, MEILLEURS = 900, {"livre": 1200, "bd": 700}
+LIMITE = 900_000
+CATEGORIES = [1, 2, 4, 7, 8, 9, 10]                         # ni nouvelles isolées, ni fan fictions, ni articles
+CHAMPS = """id title slug release_date rating ratings_count users_count book_category_id literary_type_id compilation cached_image(path:"url") cached_tags cached_contributors
+ alternative_titles description canonical_id featured_book_series{position series{id name primary_books_count}}
+ editions(where:{language:{code2:{_eq:"fr"}}}, order_by:{users_count:desc}, limit:1){title}"""
+TOMES = "book_series(where:{position:{_is_null:false}}, order_by:{position:asc}){position book{id title release_date rating ratings_count users_count canonical_id compilation%s}}"
+GENRES = [("Fantasy", r"fantasy|romantasy|magic\b|dragons"), ("Science-fiction", r"science fiction|sci-fi|space opera|dystopia|cyberpunk|aliens"), ("Romance", r"romance|romantasy|love stories"), ("Policier", r"mystery|crime|detective"),
+          ("Thriller", r"thriller|suspense"), ("Horreur", r"horror"), ("Historique", r"historical|^history$|\bwar\b"), ("Aventure", r"adventure"), ("Humour", r"humou?r|comedy|satire"), ("Classique", r"classics?$"), ("Littérature", r"literary|literature$|magical realism"),
+          ("Jeunesse", r"juvenile|children|middle grade|picture books"), ("Jeunes adultes", r"young adult|teen"), ("Super-héros", r"superhero"), ("Biographie", r"biograph|memoir"), ("Essais", r"business|self-help|psychology|philosophy|science$|economics|politic|essays|health|sociology"), ("Western", r"western")]
+AMBIANCES = {"adventurous", "dark", "emotional", "tense", "mysterious", "reflective", "funny", "challenging", "sad", "lighthearted", "hopeful", "inspiring", "informative", "relaxing", "scary"}
+SANS_INTERET = re.compile(r"^(general|fiction|literature & fiction|literature|nonfiction|women|\d+|.*fiction / general)$|[\[\]\"]|general$|comics? & graphic|graphic novels?|^comics$", re.I)
+_dernier = [0.0]
+APPELS = [0]
 
 
-def q(texte, **v):
-    time.sleep(1.1)
-    r = requests.post("https://api.hardcover.app/v1/graphql", json={"query": texte, "variables": v}, headers={"Authorization": cle, "User-Agent": "Dig (appli perso, github.com/Stroopies/jeux)"}, timeout=60)
-    j = r.json() if r.headers.get("content-type", "").startswith("application/json") else {}
-    if r.status_code != 200 or j.get("errors") or j.get("error"):
-        print("  échec", r.status_code, json.dumps(j.get("errors") or j.get("error") or "")[:300])
-    return j.get("data") or {}
+def hc(texte, **v):
+    """Une question à Hardcover, une par seconde ; trois essais."""
+    import requests
+    cle = os.environ["HARDCOVER_TOKEN"].strip()
+    for essai in range(4):
+        time.sleep(max(0, _dernier[0] + 1.05 - time.time()))
+        _dernier[0] = time.time()
+        APPELS[0] += 1
+        try:
+            r = requests.post(URL, json={"query": texte, "variables": v}, headers={**AGENT, "Authorization": cle if cle.lower().startswith("bearer ") else "Bearer " + cle}, timeout=60)
+            j = r.json()
+            if r.status_code == 200 and j.get("data") and not j.get("errors"):
+                return j["data"]
+            erreur = f"{r.status_code} {json.dumps(j.get('errors') or j.get('error'))[:160]}"
+            if r.status_code == 401:
+                raise SystemExit("Hardcover refuse la clé : en créer une nouvelle (secret HARDCOVER_TOKEN)")
+        except (requests.RequestException, ValueError) as e:
+            erreur = type(e).__name__
+        time.sleep(5 * (essai + 1) ** 2)
+    raise RuntimeError(f"Hardcover : {erreur}")
 
 
-F = "id title slug release_date release_year rating ratings_count users_count book_category_id literary_type_id compilation cached_image(path:\"url\") cached_tags cached_contributors alternative_titles description canonical_id featured_book_series{position series{id name slug primary_books_count books_count is_completed}}"
-FR = " editions(where:{language:{code2:{_eq:\"fr\"}}}, order_by:{users_count:desc}, limit:1){title release_date}"
-for n, champs, nom in ((500, F, "complet"), (500, F + FR, "avec titre francais"), (1000, F, "complet")):
-    a = time.time()
-    b = q("query($n:Int!){books(where:{users_count:{_gte:50},canonical_id:{_is_null:true}}, order_by:{users_count:desc}, limit:$n){%s}}" % champs, n=n).get("books") or []
-    print("Lot", n, nom, "->", len(b), f"{time.time() - a:.1f} s, {len(json.dumps(b)) // 1024} Ko")
-    if b and "editions" in b[0]:
-        print("  titres francais :", sum(bool(x["editions"]) for x in b), [(x["title"], x["editions"][0]["title"]) for x in b[:12] if x["editions"]])
-if b:
-    print("Image :", b[0]["cached_image"], "| alternatifs :", str(b[3]["alternative_titles"])[:300])
-    print("Contrib :", str(b[0]["cached_contributors"])[:300])
-    print("Serie :", [x["featured_book_series"] for x in b[:6]])
-    from collections import Counter
-    print("Avec serie :", sum(bool(x["featured_book_series"]) for x in b), "| note moyenne :", round(sum(float(x["rating"] or 0) for x in b) / len(b), 2))
-    print("Genres :", Counter(t["tag"] for x in b for t in (x["cached_tags"] or {}).get("Genre", [])[:6]).most_common(60))
-    print("Ambiances :", Counter(t["tag"] for x in b for t in (x["cached_tags"] or {}).get("Mood", [])[:4]).most_common(30))
-for u in (0, 2, 5, 20):
-    d = q("query($w: books_bool_exp!){books_aggregate(where:$w){aggregate{count}}}", w={"users_count": {"_gte": u}, "book_category_id": {"_eq": 4}, "canonical_id": {"_is_null": True}, "editions": {"language": {"code2": {"_eq": "fr"}}}})
-    print("Romans graphiques avec edition francaise, >=", u, ":", ((d.get("books_aggregate") or {}).get("aggregate") or {}).get("count"))
-for nom in ("Largo Winch", "Thorgal", "XIII", "Blake et Mortimer", "Les Tuniques bleues", "Lanfeust de Troy"):
-    d = q("query($n:String!){series(where:{name:{_eq:$n}}, order_by:{books_count:desc}, limit:2){id name books_count primary_books_count is_completed book_series(limit:40, order_by:{position:asc}){position book{title users_count ratings_count book_category_id release_year canonical_id}}}}", n=nom)
-    for s1 in d.get("series") or []:
-        l = [x for x in s1["book_series"] if x["book"] and not x["book"]["canonical_id"]]
-        print("Serie", nom, s1["books_count"], s1["primary_books_count"], s1["is_completed"], "| categories", dict(__import__("collections").Counter(x["book"]["book_category_id"] for x in l)), "| lecteurs", [x["book"]["users_count"] for x in l][:20], "| positions", [x["position"] for x in l][:20])
-for duree in ("month",):
-    for o in (100, 400, 900):
-        d = q("query{books_trending(duration:%s, limit:100, offset:%d){ids error}}" % (duree, o))
-        print("Tendances", duree, o, len((d.get("books_trending") or {}).get("ids") or []))
-A = {"User-Agent": "Dig (appli perso, github.com/Stroopies/jeux)", "Accept": "application/sparql-results+json"}
-for nom, corps in (("series BD France/Belgique/Suisse", "?s wdt:P31/wdt:P279* wd:Q14406742. ?s wdt:P495|wdt:P17 ?c. VALUES ?c {wd:Q142 wd:Q31 wd:Q39}"), ("genre franco-belge", "?s wdt:P136|wdt:P31 wd:Q1760610. ?s wdt:P407|wdt:P364 wd:Q150"), ("bande dessinee en francais", "?s wdt:P31/wdt:P279* wd:Q1004. ?s wdt:P407|wdt:P364 wd:Q150"), ("series en francais", "?s wdt:P31/wdt:P279* wd:Q14406742. ?s wdt:P407|wdt:P364 wd:Q150")):
-    r = requests.get("https://query.wikidata.org/sparql", params={"query": "SELECT (COUNT(DISTINCT ?s) AS ?n) (COUNT(DISTINCT ?a) AS ?w) WHERE {%s OPTIONAL {?a schema:about ?s; schema:isPartOf <https://fr.wikipedia.org/>}}" % corps}, headers=A, timeout=70)
-    print("Wikidata", nom, ":", {k: v["value"] for k, v in r.json()["results"]["bindings"][0].items()} if r.ok else r.status_code)
-    time.sleep(2)
-r = requests.get("https://fr.wikipedia.org/w/api.php", params={"action": "query", "format": "json", "prop": "categoryinfo", "titles": "Catégorie:Série de bande dessinée française|Catégorie:Série de bande dessinée belge|Catégorie:Série de bande dessinée|Catégorie:Album de bande dessinée sorti en 2026|Catégorie:Série Glénat|Catégorie:Série Dargaud|Catégorie:Série Dupuis"}, headers=A, timeout=60)
-print("Categories fr :", {p["title"]: (p.get("categoryinfo") or {}).get("size") for p in r.json()["query"]["pages"].values()})
+def livres(ou, maxi=10 ** 6):
+    out = []
+    while len(out) < maxi:
+        l = hc("query($w:books_bool_exp!,$n:Int!,$o:Int!){books(where:$w, order_by:[{users_count:desc},{id:asc}], limit:$n, offset:$o){%s}}" % CHAMPS, w={"canonical_id": {"_is_null": True}, **ou}, n=TAILLE, o=len(out))["books"]
+        out += [alleger(b) for b in l]
+        if len(l) < TAILLE:
+            break
+    return out
+
+
+def titre_fr(t):
+    t = re.sub(r"\s*[\(\[][^)\]]*[\)\]]\s*$|\s+-?\s*livre audio.*$|\s*:\s*roman$", "", t or "", flags=re.I).strip()
+    return t[:1].upper() + t[1:]
+
+
+def alleger(b):
+    """Garde le nécessaire : la réponse complète pèse 7 Ko par livre."""
+    tags = b.get("cached_tags") or {}
+    prend = lambda c, n: [t["tag"].strip().lower() for t in tags.get(c) or [] if t.get("tag") and not SANS_INTERET.search(t["tag"])][:n]
+    f, r = b.get("featured_book_series") or {}, re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", b.get("description") or "")).strip()
+    s = f.get("series") or {}
+    brut = [t["tag"].lower() for c in ("Genre", "Tag") for t in tags.get(c) or [] if t.get("tag")]
+    return {"id": b["id"], "t": b["title"], "slug": b.get("slug"), "d": b.get("release_date") or "", "n": float(b.get("rating") or 0), "v": b.get("ratings_count") or 0, "l": b.get("users_count") or 0, "cat": b.get("book_category_id"),
+            "essai": b.get("literary_type_id") == 2, "recueil": bool(b.get("compilation")), "img": b["cached_image"] if isinstance(b.get("cached_image"), str) else None, "g": prend("Genre", 9), "m": [t for t in prend("Mood", 5) if t in AMBIANCES],
+            "manga": any(re.search(r"\bmanga\b|manhwa|manhua|webtoon", t) for t in brut), "au": auteurs(b.get("cached_contributors")), "alt": [t for t in b.get("alternative_titles") or [] if isinstance(t, str)],
+            "r": r if len(r) <= 260 else r[:260].rsplit(" ", 1)[0] + "…", "fr": titre_fr(((b.get("editions") or [{}])[0]).get("title")),
+            "s": s.get("id") if f.get("position") is not None and (s.get("primary_books_count") or 0) >= 2 else None, "sn": s.get("name")}
+
+
+def auteurs(l):
+    out = [a["author"]["name"] for a in l or [] if (a.get("author") or {}).get("name") and a.get("contribution") in (None, "", "Author", "Writer", "Illustrator", "Artist")]
+    return list(dict.fromkeys(out))[:4]
+
+
+def note(n, v, sorte):
+    return round((v * n + POIDS[sorte] * MOYENNE) / (v + POIDS[sorte]), 2) if v else None
+
+
+def tomes(l, j):
+    """[numéro, titre, date, note sur 10, votes, lecteurs, id] : un livre par numéro entier, le plus lu ; ni intégrales, ni doublons."""
+    par = {}
+    for x in l or []:
+        b, p = x.get("book") or {}, x.get("position")
+        if not b or b.get("canonical_id") or b.get("compilation") or p is None or p != int(p) or p < 1:
+            continue
+        if int(p) not in par or (b.get("users_count") or 0) > (par[int(p)].get("users_count") or 0):
+            par[int(p)] = b
+    out = [[p, b["title"], b.get("release_date") or "", round(2 * float(b.get("rating") or 0), 2), b.get("ratings_count") or 0, b.get("users_count") or 0, b["id"]] for p, b in sorted(par.items())]
+    return [t for i, t in enumerate(out) if t[0] <= 3 * (i + 1) + 5]   # « tome 1963 » : une année, pas un numéro
+
+
+def genres(l, essai=False):
+    t = "|".join(l)
+    out = [n for n, r in GENRES if any(re.search(r, x) for x in l)] if t else []
+    if not essai and "Essais" in out:
+        out.remove("Essais")
+    return out[:6] or (["Essais"] if essai else [])
+
+
+def fiche_livre(b, sorte):
+    return {"id": f"l:{b['id']}", "t": b["t"], "to": b["fr"] if b["fr"] and fs.norm(b["fr"]) != fs.norm(b["t"]) else None, "a": int(b["d"][:4]) if b["d"] else None, "d": b["d"], "de": b["d"], "et": "fini", "n": round(2 * b["n"], 2) or None, "v": b["v"], "c": note(2 * b["n"], b["v"], sorte),
+            "l": b["l"], "img": b["img"], "r": b["r"], "u": f"https://hardcover.app/books/{b['slug']}" if b["slug"] else None, "g": genres(b["g"], b["essai"]), "ty": "rg" if sorte == "bd" else "essai" if b["essai"] else "roman",
+            "th": [*b["g"], *b["m"], *("@" + a for a in b["au"])], "alt": [b["fr"], *b["alt"]], "x": 1 if sorte == "bd" else None, "li": [b["id"]]}
+
+
+def fiche_serie(s, connus, sorte, j):
+    """connus : ses livres déjà lus dans le catalogue, du plus au moins connu."""
+    tm = tomes(s.get("book_series"), j)
+    sortis, avenir = [t for t in tm if t[2] and t[2] <= j or not t[2] and t[5] > 1], [t for t in tm if t[2] > j]
+    if not sortis:
+        return None
+    v, premier = sum(t[4] for t in sortis), next((b for t in sortis for b in connus if b["id"] == t[6]), connus[0] if connus else None)
+    n = sum(t[3] * t[4] for t in sortis) / v if v else 0
+    compte = {}
+    for b in connus:
+        for rang, g in enumerate([*b["g"], *b["m"]]):
+            compte[g] = compte.get(g, 0) + 1 / (rang + 2)
+    th = [g for g, _ in sorted(compte.items(), key=lambda x: -x[1])][:13]
+    au = list(dict.fromkeys(a for b in connus[:3] for a in b["au"]))[:4]
+    essai = bool(connus) and all(b["essai"] for b in connus)
+    dates = [t[2] for t in sortis if t[2]]
+    return {"id": f"s:{s['id']}", "t": s["name"], "a": int(min(dates)[:4]) if dates else None, "d": min(dates, default=""), "de": max(dates, default=""), "dc": max(t[0] for t in sortis), "et": "fini" if s.get("is_completed") else "cours",
+            "av": [avenir[0][0], avenir[0][1], avenir[0][2]] if avenir else None, "n": round(n, 2) or None, "v": v, "c": note(n, v, sorte), "l": max([t[5] for t in sortis] + [b["l"] for b in connus]), "img": (premier or {}).get("img"), "r": (premier or {}).get("r"),
+            "u": f"https://hardcover.app/series/{s['slug']}" if s.get("slug") else None, "g": genres(th, essai), "ty": "comics" if sorte == "bd" else "essai" if essai else "roman", "th": [*th, *("@" + a for a in au)],
+            "tm": [[t[0], t[1], t[2][:10], t[3], t[4]] for t in tm], "alt": [x for b in connus for x in (b["t"], b["fr"], *b["alt"])] + [t[1] for t in tm], "x": 1 if sorte == "bd" else None, "li": [t[6] for t in tm] + [b["id"] for b in connus]}
+
+
+def series_bd(appel_wiki):
+    """Séries et romans graphiques en français d'après Wikidata, sans les albums isolés d'une série. {Q: {fr, en, art, au, d, fin, g}}"""
+    base = "{ ?s wdt:P31/wdt:P279* wd:Q1004 . ?s wdt:P407|wdt:P364 wd:Q150 } UNION { ?s wdt:P31/wdt:P279* wd:Q14406742 . VALUES ?c { wd:Q142 wd:Q31 wd:Q39 } ?s wdt:P495|wdt:P17 ?c }"
+    lire = lambda q: appel_wiki("POST", "https://query.wikidata.org/sparql", data={"query": q, "format": "json"})["results"]["bindings"]
+    val = lambda l, c: (l.get(c) or {}).get("value")
+    out = {}
+    for l in lire("SELECT DISTINCT ?s ?fr ?en ?art ?d ?fin WHERE { { SELECT DISTINCT ?s WHERE { %s MINUS { ?s wdt:P31 wd:Q2831984 . ?s wdt:P179 ?x } MINUS { ?s wdt:P31/wdt:P279* wd:Q21198342 } } } OPTIONAL { ?s rdfs:label ?f1 FILTER(LANG(?f1) = \"fr\") } OPTIONAL { ?s rdfs:label ?f2 FILTER(LANG(?f2) = \"mul\") } BIND(COALESCE(?f1, ?f2) AS ?fr) OPTIONAL { ?s rdfs:label ?en FILTER(LANG(?en) = \"en\") } OPTIONAL { ?a schema:about ?s ; schema:isPartOf <https://fr.wikipedia.org/> ; schema:name ?art } OPTIONAL { ?s wdt:P577|wdt:P571|wdt:P580 ?d } OPTIONAL { ?s wdt:P582|wdt:P576 ?fin } }" % base):
+        q = val(l, "s").rsplit("/", 1)[1]
+        o = out.setdefault(q, {"fr": val(l, "fr") or val(l, "en"), "en": val(l, "en"), "art": val(l, "art"), "au": [], "g": [], "d": "", "fin": ""})
+        d = (val(l, "d") or "")[:10]
+        o["d"] = min(filter(None, (o["d"], d)), default="")
+        o["fin"] = o["fin"] or (val(l, "fin") or "")[:10]
+    for c, prop in (("au", "wdt:P50|wdt:P58|wdt:P110|wdt:P170"), ("g", "wdt:P136")):
+        for l in lire("SELECT DISTINCT ?s ?t WHERE { { SELECT DISTINCT ?s WHERE { %s } } ?s %s ?x . ?x rdfs:label ?t FILTER(LANG(?t) = \"%s\") }" % (base, prop, "en" if c == "g" else "fr")):
+            o = out.get(val(l, "s").rsplit("/", 1)[1])
+            if o and val(l, "t") not in o[c]:
+                o[c].append(val(l, "t"))
+    return {q: o for q, o in out.items() if o["fr"]}
+
+
+def vues_fr(appel_wiki, titres):
+    out = {}
+    for k in range(0, len(titres), 50):
+        suite, base = {}, {"action": "query", "format": "json", "formatversion": 2, "prop": "pageviews", "pvipdays": 30, "maxlag": 5, "titles": "|".join(titres[k:k + 50])}
+        for _ in range(60):
+            d = appel_wiki("POST", "https://fr.wikipedia.org/w/api.php", data={**base, **suite})
+            for p in (d.get("query") or {}).get("pages", []):
+                l = [x for x in (p.get("pageviews") or {}).values() if x is not None]
+                if l:
+                    out[p["title"]] = sum(l) / len(l)
+            suite = d.get("continue")
+            if not suite:
+                break
+    return out
+
+
+def variantes(t):
+    """Écritures possibles d'un nom de série : Hardcover ne cherche qu'à l'identique."""
+    t = re.sub(r"\s*\((bande dessinée|série|BD)[^)]*\)$", "", t, flags=re.I).strip()
+    sans = re.sub(r"^(les?|la|l['’]|the|une?)\s*", "", t, flags=re.I)
+    l = [t, t.replace("’", "'"), t.replace("'", "’"), t.title(), sans, sans[:1].upper() + sans[1:], sans.title()]
+    return [x for x in dict.fromkeys(l) if len(x) > 1]
+
+
+famille = lambda noms: {fs.norm(n.split()[-1]) for n in noms if n.split()} - {""}
+
+
+def relier_bd(wiki, series, seuls):
+    """{Q: série Hardcover ou livre seul} : même nom ET un auteur en commun."""
+    par, liens = {}, {}
+    for s in series:
+        par.setdefault(fs.norm(s["name"]), []).append(s)
+    for b in seuls:
+        for t in {fs.norm(b["t"]), fs.norm(b["fr"])} - {""}:
+            par.setdefault(t, []).append(b)
+    for q, o in wiki.items():
+        au = famille(o["au"])
+        cand = [c for t in dict.fromkeys(fs.norm(v) for n in (o["fr"], o["en"]) if n for v in variantes(n)) for c in par.get(t, []) if au & famille(c["au"])]
+        if cand:
+            liens[q] = max(cand, key=lambda c: ("book_series" in c, c.get("l") or 0))
+    return liens
+
+
+def court(k, garder_tomes):
+    return {c: v for c, v in k.items() if v not in (None, "", [], 0) and c not in ("alt", "li", "th", "vues") and (c != "tm" or garder_tomes)}
+
+
+def paquets(d, limite=LIMITE):
+    """{id: valeur} en autant de documents qu'il faut ; la place d'un id se retrouve avec crc32(id) % nombre."""
+    n = 1
+    while True:
+        gz = [fs.paquet({i: v for i, v in d.items() if zlib.crc32(i.encode()) % n == p}) for p in range(n)]
+        if max(map(len, gz)) <= limite:
+            return gz
+        n += 1
+
+
+def noms_alt(k):
+    vus, l = {fs.norm(k["t"]), fs.norm(k.get("to")), ""}, []
+    for t in k["alt"]:
+        if t and re.search("[A-Za-z]", t) and fs.norm(t) not in vus and len(l) < 40:
+            vus.add(fs.norm(t))
+            l.append(t.replace("|", " "))
+    return "|".join(l)
+
+
+def main():
+    for v in ("FIREBASE_SERVICE_ACCOUNT", "HARDCOVER_TOKEN"):
+        if not os.environ.get(v):
+            print(f"Secret {v} absent : rien à faire")
+            return 0
+    debut, aujourdhui = time.time(), dt.date.today()
+    chrono, j, jours = lambda: f"({(time.time() - debut) / 60:.1f} min, {APPELS[0]} questions)", aujourdhui.isoformat(), lambda n: (aujourdhui - dt.timedelta(days=n)).isoformat()
+    db = fs.connexion()
+    comptes = [c for u in db.collection("utilisateurs").list_documents() for c in [u.collection("dig")] if c.document("serie_liste").get().exists]
+    etats = [((c.document("livre_etat").get().to_dict() or {}).get("series") or {}) for c in comptes]
+    suivis = {i for e in etats for i, v in e.items() if v.get("s") and v["s"] != "non"}
+
+    # 1. Hardcover : livres, romans graphiques, sorties récentes, tendances, titres suivis
+    par = {}
+    for ou in ({"users_count": {"_gte": LECTEURS_LIVRE}, "book_category_id": {"_in": [c for c in CATEGORIES if c != 4]}}, {"users_count": {"_gte": LECTEURS_BD}, "book_category_id": {"_eq": 4}},
+               {"users_count": {"_gte": LECTEURS_NEUF, "_lt": LECTEURS_LIVRE}, "book_category_id": {"_in": [1, 2, 10]}, "release_date": {"_gte": jours(NEUF), "_lte": j}}):
+        l = livres(ou)
+        par.update({b["id"]: b for b in l})
+        print(f"Hardcover : {len(l)} livres lus {chrono()}")
+    tendances = []
+    for k in range(TENDANCES):
+        tendances += (hc("query($o:Int!){books_trending(duration:month, limit:100, offset:$o){ids}}", o=k * 100)["books_trending"] or {}).get("ids") or []
+    rang = {i: r for r, i in enumerate(dict.fromkeys(tendances))}
+    manquants = [i for i in [*rang, *(int(i[2:]) for i in suivis if i[:2] == "l:")] if i not in par]
+    for k in range(0, len(manquants), TAILLE):
+        par.update({b["id"]: b for b in livres({"id": {"_in": manquants[k:k + TAILLE]}}, TAILLE)})
+    mangas = {b["id"] for b in par.values() if b["manga"] and b["cat"] in (4, 10)}
+    print(f"Tendances : {len(rang)} · mangas écartés (ils ont leur onglet) : {len(mangas)} {chrono()}")
+
+    # 2. BD franco-belge : Wikidata, vues de Wikipédia en français
+    wiki, vues = {}, {}
+    try:
+        appel_wiki = fs.appel_wikimedia()
+        wiki = series_bd(appel_wiki)
+        vues = vues_fr(appel_wiki, sorted({o["art"] for o in wiki.values() if o["art"]}))
+    except Exception as e:   # étape non bloquante
+        print("Wikidata indisponible :", type(e).__name__)
+    noms = sorted({v for o in wiki.values() for t in (o["fr"], o["en"]) if t for v in variantes(t)})
+    print(f"Wikidata : {len(wiki)} BD en français, {len(vues)} articles lus {chrono()}")
+    trouvees = {}
+    for k in range(0, len(noms), 400):
+        for s in hc("query($n:[String!]!){series(where:{name:{_in:$n}, canonical_id:{_is_null:true}, books_count:{_gt:0}}){id name slug is_completed %s}}" % (TOMES % " cached_contributors cached_image(path:\"url\")"), n=noms[k:k + 400])["series"]:
+            s["au"] = list(dict.fromkeys(a for x in s["book_series"] if x.get("book") for a in auteurs(x["book"].get("cached_contributors"))))
+            s["l"] = max((x["book"]["users_count"] or 0 for x in s["book_series"] if x.get("book")), default=0)
+            trouvees[s["id"]] = s
+    liens = relier_bd(wiki, trouvees.values(), [b for b in par.values() if not b["s"] and b["id"] not in mangas])
+    bd_series = {s["id"] for s in liens.values() if "book_series" in s}
+    print(f"BD reliées à Hardcover : {len(liens)} dont {len(bd_series)} séries, parmi {len(trouvees)} séries de même nom {chrono()}")
+
+    # 3. Séries : tous leurs tomes
+    groupes = {}
+    for b in sorted(par.values(), key=lambda b: -b["l"]):
+        if b["s"] and b["id"] not in mangas:
+            groupes.setdefault(b["s"], []).append(b)
+    voulues = [i for i in dict.fromkeys([*groupes, *(int(i[2:]) for i in suivis if i[:2] == "s:")]) if i not in bd_series]
+    series = {}
+    for k in range(0, len(voulues), 60):
+        for s in hc("query($i:[Int!]!){series(where:{id:{_in:$i}}){id name slug is_completed %s}}" % (TOMES % ""), i=voulues[k:k + 60])["series"]:
+            series[s["id"]] = s
+    print(f"Séries : {len(series)} lues sur {len(voulues)} {chrono()}")
+
+    # 4. Fiches
+    cat, pris = {}, set()
+    for q, o in wiki.items():
+        h = liens.get(q)
+        g = [x.lower() for x in o["g"]]
+        if h and "book_series" in h:
+            k = fiche_serie(h, groupes.get(h["id"], []), "bd", j)
+            if k and not k["img"]:
+                k["img"] = next((x["book"]["cached_image"] for x in h["book_series"] if x.get("book") and isinstance(x["book"].get("cached_image"), str)), None)
+        else:
+            k = fiche_livre(h, "bd") if h else None
+        k = k or {"a": None, "d": "", "n": None, "v": 0, "c": None, "l": 0, "g": [], "th": [], "alt": [], "li": [], "x": 1}
+        pris.update(k["li"])
+        k.update({"id": "w:" + q, "t": o["fr"], "to": o["en"] if o["en"] and fs.norm(o["en"]) != fs.norm(o["fr"]) else None, "ty": "fb", "vues": vues.get(o["art"], 0), "a": int(o["d"][:4]) if o["d"][:4].isdigit() else k["a"], "d": o["d"] or k["d"],
+                  "g": list(dict.fromkeys([*k["g"], *genres(g)]))[:6], "th": list(dict.fromkeys([*g, *k["th"], *("@" + a for a in o["au"][:4])])), "alt": [k.get("t"), *k["alt"]]})
+        k["et"] = "fini" if o["fin"] or k.get("et") == "fini" else "cours"
+        if o["art"]:
+            k["wp"] = o["art"]
+        if h or k["vues"]:
+            cat[k["id"]] = k
+    for i, s in series.items():
+        l = groupes.get(i, [])
+        bd = sum(b["l"] for b in l if b["cat"] == 4) * 2 > sum(b["l"] for b in l) if l else False
+        k = fiche_serie(s, l, "bd" if bd else "livre", j)
+        if k and not (set(k["li"][:1]) & pris):
+            pris.update(k["li"])
+            cat[k["id"]] = k
+    for b in par.values():
+        if b["id"] not in pris and b["id"] not in mangas and not (b["recueil"] and b["s"]):
+            cat[f"l:{b['id']}"] = fiche_livre(b, "bd" if b["cat"] == 4 else "livre")
+    alias = {f"l:{b}": i for i, k in cat.items() for b in k["li"] if f"l:{b}" in suivis and i != f"l:{b}"}   # un livre seul devenu série
+    alias.update({f"s:{s['id']}": f"w:{q}" for q, s in liens.items() if "book_series" in s and f"s:{s['id']}" in suivis})
+    suivis = {alias.get(i, i) for i in suivis}
+
+    # 5. Popularité : tendances du mois, puis nombre de lecteurs. BD : le meilleur de deux rangs (vues Wikipédia, lecteurs Hardcover), sinon le franco-belge disparaît
+    tous = {"livre": [k for k in cat.values() if not k.get("x")], "bd": [k for k in cat.values() if k.get("x")]}
+    r = lambda k: min((rang[b] for b in k["li"] if b in rang), default=10 ** 6)
+    for p, k in enumerate(sorted(tous["livre"], key=lambda k: (r(k), -k["l"]))):
+        k["w"] = 10 ** 6 - p
+    for groupe, cle in ((lambda k: k["ty"] == "fb", lambda k: -k["vues"]), (lambda k: k["ty"] != "fb", lambda k: (r(k), -k["l"]))):
+        for p, k in enumerate(sorted(filter(groupe, tous["bd"]), key=cle)):
+            k["w"] = 10 ** 6 - 2 * p - (k["ty"] == "fb")
+    print("Fiches :", {s: len(l) for s, l in tous.items()}, "· BD par type :", {t: sum(k["ty"] == t for k in tous["bd"]) for t in ("fb", "comics", "rg")}, "· franco-belge notées :", sum(k["ty"] == "fb" and bool(k["n"]) for k in tous["bd"]), chrono())
+
+    maj = int(time.time() * 1000)
+    for sorte, l in tous.items():
+        l.sort(key=lambda k: -k["w"])
+        neufs = [k for k in l if jours(1100) <= (k.get("de") or "") <= j]
+        bons = sorted((k for k in l if k["c"] and k["v"] >= (100 if sorte == "livre" else 15)), key=lambda k: -k["c"])[:MEILLEURS[sorte]]
+        for k in bons:
+            k["b"] = 1
+        sel = list({k["id"]: k for k in [*(cat[i] for i in suivis if i in cat), *l[:POPULAIRES], *neufs[:POPULAIRES], *bons] if bool(k.get("x")) == (sorte == "bd")}.values())
+        noms_th = {}
+        themes = fs.paquet({"th": {k["id"]: [noms_th.setdefault(t, len(noms_th)) for t in k["th"]] for k in sel}, "noms": list(noms_th)})
+        img = lambda k: {**k, "img": k["img"][len(IMAGES):] if (k.get("img") or "").startswith(IMAGES) else k.get("img")}
+        fiches = [img(court(k, k["id"] in suivis)) for k in sel]
+        gz = fs.paquet(fiches)
+        if len(gz) > 1_000_000:
+            gz = fs.paquet([{c: v for c, v in k.items() if c != "r"} for k in fiches])
+        docs = {"index": paquets({k["id"]: [k["t"], k.get("a"), k["n"], k["v"], k.get("to"), k["ty"], k["w"]] for k in l}), "noms": paquets({k["id"]: n for k in l for n in [noms_alt(k)] if n}), "fiches": paquets({k["id"]: {**img(court(k, True)), "th": k["th"]} for k in l})}
+        for c in comptes:
+            c.document(sorte + "_catalogue").set({"maj": maj, "gz": gz, "nb": {n: len(p) for n, p in docs.items()}})
+            c.document(sorte + "_themes").set({"maj": maj, "gz": themes})
+            for n, p in docs.items():
+                for i, x in enumerate(p):
+                    c.document(f"{sorte}_{n}{i}").set({"maj": maj, "gz": x})
+        print(f"Catalogue {sorte} : {len(sel)} titres, {len(gz) // 1024} Ko, récents {len(neufs)} dont {sum((k.get('de') or '') >= jours(92) for k in neufs)} en 3 mois, images {sum(bool(k.get('img')) for k in sel)}, meilleurs {len(bons)} (seuil {bons[-1]['c'] if bons else '-'}) · étiquettes {len(themes) // 1024} Ko ·", {n: f"{len(p)} doc, {sum(map(len, p)) // 1024} Ko" for n, p in docs.items()})
+    for c in comptes:
+        c.document("livre").set({"maj": maj, "fiches": [], "alias": alias, "mode": "hardcover"})
+    print(f"Terminé {chrono()}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
