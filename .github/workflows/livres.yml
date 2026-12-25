@@ -1,0 +1,28 @@
+name: Robot livres
+on:
+  schedule:
+    - cron: "37 19 * * *"
+  push:
+    branches: [main]
+    paths: ["scripts/fetch_livres.py"]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: robot-livres
+jobs:
+  livres:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      PYTHONUNBUFFERED: "1"
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: pip install -q requests google-cloud-firestore
+      - run: python scripts/fetch_livres.py
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          HARDCOVER_TOKEN: ${{ secrets.HARDCOVER_TOKEN }}
