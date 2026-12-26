@@ -56,12 +56,26 @@ const Dev = (() => {
     for (const x of xs) {
       const r = versions[x.cle] || {}, dj = enDate(x.e.vj), dm = enDate(x.e.vm);
       if (dj || dm) x.e = { ...x.e, ...(dj ? { vj: null, vjd: dj } : {}), ...(dm ? { vm: null } : {}) };
+      x.n = x.e.n ?? null; x.sur = !!r.st;
       if (r.st) { x.k = { ...x.k, st: x.k.st || r.st, img: x.k.img || r.img }; x.bientotSteam = !!r.sa; }
       x.titre = x.k.t || x.e.t; x.cr = x.k.cr || x.e.cr || ""; x.v = actuelle(x.k, r, x.e);
       x.maj = [x.k.maj, r.maj, x.v && x.v[1]].filter(Boolean).sort().pop() || null; x.neuf = nouveau(x);
     }
     return xs;
   }
+  // Même jeu sur Steam (demande de Gaylor, 26/12/2026 : Orc Massage en double) : une seule note, celle du jeu Steam, et une seule carte dans « À jouer ».
+  // Lien sûr seulement : trouvé par le robot, ou même titre (« FreshWomen » n'est pas « FreshWomen - Season 3 »)
+  function jumeler(xs) {
+    for (const x of xs) {
+      const j = x.k.st ? "s" + x.k.st : null; x.j = null; if (!j || !S.pret) continue;
+      const i = infoDe(j); if (!i && !S.parId.has(j) || !x.sur && plat(titreDe(j)) !== plat(x.titre) || mondeId(j) !== "adultes") continue;
+      x.j = j; if (i && typeof i.note === "number") x.n = i.note;
+    }
+    return xs;
+  }
+  const tous = () => jumeler(fusion(D.cat, D.etat, D.robot)), voulu = x => !!x.e.aj || !!x.j && estAJouer(x.j);
+  // Pour Mes jeux : les choisis sans carte Steam, et les jeux Steam reliés à un suivi
+  function pourPile() { const xs = tous().filter(x => x.e.s !== "non" && (x.e.aj || x.e.s === "suivi")), lies = new Map(xs.filter(x => x.j).map(x => [x.j, x])); return { aj: aJouer(xs).filter(x => !x.j || !estAJouer(x.j)), lies }; }
   const clesCr = x => [x.cr, x.k.pa, x.k.i && x.k.i.split("/")[0], ...(x.k.al || []).map(a => a.slice(2).split("/")[0])].filter(Boolean).map(plat);
   const suivisCr = etat => new Map(Object.entries(etat).filter(([i, e]) => i.startsWith("c:") && e && e.s === "suivi").map(([i, e]) => [i.slice(2), e]));
   // Créateurs ayant un Patreon, du plus suivi au moins suivi : somme des votes de leurs jeux sur VNDB
@@ -78,7 +92,7 @@ const Dev = (() => {
   // Un jeu noté quitte itch.io et Patreon (demande de Gaylor, 26/12/2026) : il reste dans Suivis, dans la page de son créateur et dans la recherche
   function selection(xs, vue, tri, { genre = "", sansSteam = false, q = "" } = {}) {
     const f = (TRIS[vue][tri] || TRIS[vue].p)[1], nq = plat(q);
-    return xs.map(x => [f(x), x]).filter(([v, x]) => v != null && v !== false && v !== "" && x.e.s !== "non" && (x.e.n == null || nq) && (!genre || (x.k.gi || x.k.g || []).includes(genre)) && !(sansSteam && x.k.st) && (!nq || plat(x.titre).includes(nq) || plat(x.cr).includes(nq)))
+    return xs.map(x => [f(x), x]).filter(([v, x]) => v != null && v !== false && v !== "" && x.e.s !== "non" && (x.n == null || nq) && (!genre || (x.k.gi || x.k.g || []).includes(genre)) && !(sansSteam && x.k.st) && (!nq || plat(x.titre).includes(nq) || plat(x.cr).includes(nq)))
       .sort((a, b) => (a[0] < b[0] ? 1 : a[0] > b[0] ? -1 : 0)).map(l => l[1]);
   }
 
@@ -89,17 +103,17 @@ const Dev = (() => {
   const lien = (u, t) => (lienSur(u) ? `<a class="lien" href="${esc(u)}" target="_blank" rel="noopener noreferrer">${t}</a>` : "");
   const liens = x => { const i = x.k.i || cleItch(x.e.url); return [i ? lien(`https://${i.split("/")[0]}.itch.io/${i.split("/")[1]}`, "itch.io") : "", x.k.pa || x.e.pa ? lien(`https://www.patreon.com/${encodeURIComponent(x.k.pa || x.e.pa)}`, "Patreon") : "", x.k.st ? lien(`https://store.steampowered.com/app/${+x.k.st}/`, x.bientotSteam ? "Steam (à venir)" : "Steam") : "", x.id.startsWith("v:") ? lien(`https://vndb.org/${x.id.slice(2)}`, "VNDB") : "", !i && x.e.url && !/patreon\.com/.test(x.e.url) ? lien(x.e.url, "Page") : ""].filter(Boolean).join(" · "); };
   const image = x => (lienSur(x.k.img) ? `<img loading="lazy" referrerpolicy="no-referrer" src="${esc(x.k.img)}" alt="" onerror="this.remove()">` : "");
-  const btNote = x => bt("noter", x.e.n != null ? `★ ${fmt(x.e.n)}/10` : "☆ Noter");
+  const btNote = x => bt("noter", x.n != null ? `★ ${fmt(x.n)}/10` : "☆ Noter");
   const etatV = x => {
     const la = x.v ? `<b>${esc(vTxt(x.v[0]))}</b>${x.v[1] ? ` (${dateFr(x.v[1])})` : ""}` : "";
     return `${x.e.vj ? `Tu as joué à la <b>${esc(vTxt(x.e.vj))}</b>` : x.e.vjd ? `Joué le ${dateFr(x.e.vjd)}` : "Pas encore joué"}${la ? ` · actuelle : ${la}` : x.maj ? ` · mis à jour le ${dateFr(x.maj)}` : " · version actuelle inconnue"}${x.k.fini ? " · <b>jeu terminé</b>" : x.k.arret ? " · développement arrêté" : ""}`;
   };
   const btCr = x => (x.cr ? `<button class="lien crD" data-dact="voirCr" title="Voir tous ses jeux">${esc(x.cr)}</button>` : "");
-  const btAJ = x => bt("ajouer", x.e.aj ? "♥ À jouer" : "♡ À jouer", false, `aria-pressed="${!!x.e.aj}" title="${x.e.aj ? "Retirer de" : "Mettre dans"} Mes jeux > À jouer"`);
+  const btAJ = x => bt("ajouer", voulu(x) ? "♥ À jouer" : "♡ À jouer", false, `aria-pressed="${voulu(x)}" title="${voulu(x) ? "Retirer de" : "Mettre dans"} Mes jeux > À jouer"`);
   // Jeux mis dans « À jouer », suivis ou non (demandes de Gaylor, 26/12/2026) : montrés dans Mes jeux 18+, nouvelles versions d'abord ; pas de note prévue, donc jamais classés parmi les jeux Steam
   const aJouer = xs => xs.filter(x => x.e.aj && x.e.s !== "non").sort((a, b) => !!b.neuf - !!a.neuf || (b.maj || "").localeCompare(a.maj || ""));
   const carteAJ = x => `<li class="card cs cj" data-did="${esc(x.id)}"><button class="thumb ouvreD" data-dact="fiche" aria-label="Fiche de ${esc(x.titre)}">${image(x)}<span class="ph">${esc((x.titre || "?")[0])}</span></button>
-    <div class="body"><button class="titreS" data-dact="fiche">${esc(x.titre)} <span class="badge gray">en développement</span>${x.neuf ? ` <span class="badge st">${x.neuf === "maj" ? "mis à jour" : "nouvelle version"}</span>` : ""}</button><div class="sub">${esc(x.cr)}</div><div class="sub">${etatV(x)}</div>
+    <div class="body"><button class="titreS" data-dact="fiche">${esc(x.titre)} <span class="badge gray">en développement</span>${x.neuf ? ` <span class="badge st">${x.neuf === "maj" ? "mis à jour" : "nouvelle version"}</span>` : ""}</button><div class="sub">${esc(x.cr)}</div><div class="sub">${etatV(x)}</div>${x.n != null ? `<div class="sub">Ta note : ★ ${fmt(x.n)}/10</div>` : ""}
       <div class="actsS">${bt("ajour", x.v ? `✓ Joué à la ${esc(vTxt(x.v[0]))}` : "✓ J'y ai joué", true)}${bt("ajouer", "Retirer")}<button class="btn small ghost plusS" data-dact="fiche" aria-label="Plus">⋯</button></div></div></li>`;
   function ligneD(x) {
     return `<li class="lrow" data-did="${esc(x.id)}"><span class="jeuL"><button class="mini ouvreD" data-dact="fiche" aria-label="Voir la fiche de ${esc(x.titre)}"><span>${esc((x.titre || "?")[0])}</span>${image(x)}</button><span><button class="titreD" data-dact="fiche">${esc(x.titre)}</button>${x.neuf ? ` <span class="badge st">${x.neuf === "maj" ? "mis à jour" : "nouvelle version"}</span>` : ""}
@@ -166,9 +180,9 @@ const Dev = (() => {
     const onglet = $("#ongletDev"); if (!onglet) return;
     onglet.hidden = S.monde !== "adultes";
     if (onglet.hidden) { if ($("#dev").classList.contains("on")) $('#tabs [data-tab="aujourdhui"]').click(); return; }
-    const xs = D.xs = fusion(D.cat, D.etat, D.robot), cr = suivisCr(D.etat), nb = xs.filter(x => x.neuf).length; D.parId = new Map(xs.map(x => [x.id, x]));
+    const xs = D.xs = tous(), cr = suivisCr(D.etat), nb = xs.filter(x => x.neuf).length; D.parId = new Map(xs.map(x => [x.id, x]));
     $("#nbDev").textContent = nb || ""; rafraichir();
-    const sig = JSON.stringify(aJouer(xs).map(x => [x.id, x.neuf, x.v, x.e.vj, x.k.img])); if (S.pret && sig !== D.sigAJ) { D.sigAJ = sig; renderPile(); }
+    const sig = JSON.stringify(xs.filter(x => x.e.aj || x.j && x.e.s === "suivi").map(x => [x.id, x.neuf, x.v, x.e.vj, x.k.img, x.e.aj, x.j])); if (S.pret && sig !== D.sigAJ) { D.sigAJ = sig; renderPile(); }
     if (!$("#dev").classList.contains("on")) return;
     $("#devVues").innerHTML = [["suivis", `Suivis${nb ? ` · ${nb}` : ""}`], ["itch", "itch.io"], ["patreon", "Patreon"], ["createurs", "Créateurs"]].map(([v, t]) => `<button data-dvue="${v}" class="${D.vue === v ? "on" : ""}" aria-pressed="${D.vue === v}">${t}</button>`).join("");
     const t = TRIS[D.vue], genres = D.vue === "itch" ? Object.keys(GENRES).filter(g => D.cat.some(k => k.p && (k.gi || k.g || []).includes(g))) : [];
@@ -180,18 +194,23 @@ const Dev = (() => {
     else if (!D.cat.length && D.vue !== "suivis") html = `<p class="empty">Le robot n'a pas encore rempli cette liste.</p>`;
     else if (D.vue === "suivis") html = rendreSuivis(xs, cr);
     else if (D.vue === "createurs") { [n, html] = rendreCreateurs(xs, cr); info = `Créateurs de jeux 18+ ayant un Patreon, classés par votes sur VNDB (surtout des visual novels). Patreon ne donne pas accès à son propre classement ; <a class="lien" href="https://graphtreon.com/top-patreon-creators/adult-games" target="_blank" rel="noopener noreferrer">Graphtreon</a> le montre par nombre d'abonnés.`; }
-    else { const l = selection(xs, D.vue, D.tri, { genre: D.vue === "itch" ? D.genre : "", sansSteam: D.sansSteam, q: D.q }); n = l.length; html = n ? grille(l.slice(0, D.limite)) : `<p class="empty">Aucun jeu ne correspond.</p>`; const nt = D.q ? 0 : xs.filter(x => x.e.n != null && x.e.s !== "non" && (D.vue === "itch" ? x.k.p || x.k.pn : x.k.pa)).length; info = `${n} jeux${nt ? ` · ${nt} déjà noté${nt > 1 ? "s" : ""}, à retrouver dans Suivis` : ""} · ${D.vue === "itch" ? "classement de popularité d'itch.io, sans note ; seuls les jeux gratuits y sont encore listés" : "jeux dont le créateur a un Patreon, d'après VNDB"}`; }
+    else { const l = selection(xs, D.vue, D.tri, { genre: D.vue === "itch" ? D.genre : "", sansSteam: D.sansSteam, q: D.q }); n = l.length; html = n ? grille(l.slice(0, D.limite)) : `<p class="empty">Aucun jeu ne correspond.</p>`; const nt = D.q ? 0 : xs.filter(x => x.n != null && x.e.s !== "non" && (D.vue === "itch" ? x.k.p || x.k.pn : x.k.pa)).length; info = `${n} jeux${nt ? ` · ${nt} déjà noté${nt > 1 ? "s" : ""}, à retrouver dans Suivis ou Mes jeux` : ""} · ${D.vue === "itch" ? "classement de popularité d'itch.io, sans note ; seuls les jeux gratuits y sont encore listés" : "jeux dont le créateur a un Patreon, d'après VNDB"}`; }
     $("#devInfo").innerHTML = info; $("#devListe").innerHTML = html; $("#moreDev").hidden = n <= D.limite;
   }
 
   // ---------- actions ----------
   const auj = () => new Date().toLocaleDateString("sv-SE");
-  function ecrire(cle, e, msg) {
+  function ecrire(cle, e, msg, plus) {   // plus : annule aussi ce qui a changé côté Steam
     const avant = D.etat[cle] || null, poser = v => { D.etat = { ...D.etat }; if (v) D.etat[cle] = v; else delete D.etat[cle]; cacher(); rendre(); return D.m ? D.m.ecrireEtats("dev", { [cle]: v }).catch(err => toast("Non enregistré : " + (err.message || err))) : Promise.resolve(); };
     if (!D.m) return toast("Connecte-toi pour enregistrer");
-    poser(e ? { ...e, maj: Date.now() } : null); if (msg) toast(msg, () => poser(avant));
+    poser(e ? { ...e, maj: Date.now() } : null); if (msg) toast(msg, () => { poser(avant); if (plus) plus(); });
   }
-  const maj = (x, c, msg) => ecrire(x.cle, { ...x.e, t: x.titre, ...(x.cr ? { cr: x.cr } : {}), ...c }, msg);
+  const maj = (x, c, msg, plus) => ecrire(x.cle, { ...x.e, t: x.titre, ...(x.cr ? { cr: x.cr } : {}), ...c }, msg, plus);
+  // Le jeu Steam quitte « À jouer » : son double aussi. Rend de quoi annuler
+  function oublierAJ(j) {
+    const x = D.m && tous().find(x => x.j === j && x.e.aj); if (!x) return null;
+    const avant = D.etat[x.cle]; ecrire(x.cle, { ...avant, aj: null }); return () => ecrire(x.cle, avant);
+  }
   function dialogue(x) {   // x null : ajout à la main
     const d = $("#devDlg"), v = (id, t) => { $("#" + id).value = t || ""; };
     D.demande = x; $("#devTitre").textContent = x ? x.titre : "Ajouter un jeu en développement"; $("#devMain").hidden = !!x;
@@ -229,12 +248,13 @@ const Dev = (() => {
     if (act === "image") { details.set(x.id, { ...details.get(x.id), vue: b.dataset.v }); return fiche(x); }
     if (act === "suivre") return x.e.s === "suivi" ? maj(x, { s: null }, `${x.titre} : plus suivi`) : D.m ? dialogue(x) : toast("Connecte-toi pour enregistrer");
     if (act === "version") return dialogue(x);
-    if (act === "ajour") return maj(x, { s: "suivi", vj: x.v ? x.v[0] : null, vjd: auj(), aj: null }, `${x.titre} : ${x.v ? vTxt(x.v[0]) + " jouée" : "joué"}${x.e.s === "suivi" ? "" : ", ajouté à tes suivis"}`);
-    if (act === "ajouer") return maj(x, { aj: x.e.aj ? null : true }, `${x.titre} : ${x.e.aj ? "retiré d'À jouer" : "dans Mes jeux > À jouer"}`);
+    if (act === "ajour") return maj(x, { s: "suivi", vj: x.v ? x.v[0] : null, vjd: auj(), aj: null }, `${x.titre} : ${x.v ? vTxt(x.v[0]) + " jouée" : "joué"}${x.e.s === "suivi" ? "" : ", ajouté à tes suivis"}`, x.j && quitterAJouer(x.j));
+    if (act === "ajouer") { const on = voulu(x); return maj(x, { aj: on ? null : true }, `${x.titre} : ${on ? "retiré d'À jouer" : "dans Mes jeux > À jouer"}`, on && x.j && quitterAJouer(x.j)); }
     if (act === "retirer") return maj(x, { s: null }, `${x.titre} : plus suivi`);
     if (act === "non") return maj(x, { s: "non", aj: null }, `${x.titre} : pas pour moi`);
     if (act === "retablir") return maj(x, { s: null }, `${x.titre} : rétabli`);
-    if (act === "noter") return demanderNote(x.id, false, { titre: x.titre, note: x.e.n, notes: D.xs.filter(y => y !== x && y.e.n != null).map(y => ({ title: y.titre, note: y.e.n })), ok: n => maj(x, { n }, `${x.titre} noté ${n}/10`) });
+    if (act === "noter" && x.j) return demanderNote(x.j, false, { titre: x.titre, note: x.n, ok: n => noterSteam(x.j, n) });   // une seule note pour les deux
+    if (act === "noter") return demanderNote(x.id, false, { titre: x.titre, note: x.n, notes: D.xs.filter(y => y !== x && y.e.n != null).map(y => ({ title: y.titre, note: y.e.n })), ok: n => maj(x, { n }, `${x.titre} noté ${n}/10`) });
   }
 
   // ---------- données ----------
@@ -270,6 +290,6 @@ const Dev = (() => {
     $("#devDlg form").addEventListener("submit", e => { if (e.submitter && e.submitter.value === "cancel") return; e.preventDefault(); valider(); });
     rendre();
   }
-  return { init, ouvrir, fermer, rendre, comparer, actuelle, nouveau, fusion, createurs, jeuxDe, selection, aJouer, listeAJ: () => aJouer(fusion(D.cat, D.etat, D.robot)), carteAJ, D };
+  return { init, ouvrir, fermer, rendre, comparer, actuelle, nouveau, fusion, createurs, jeuxDe, selection, aJouer, pourPile, oublierAJ, carteAJ, etatV, bt, vTxt, D };
 })();
 if (typeof module !== "undefined") module.exports = Dev;
