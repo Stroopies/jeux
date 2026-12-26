@@ -598,12 +598,13 @@ function ficheJeu(id) {
   if (!dlg.open) dlg.showModal(); dlg.scrollTop = haut;
 }
 function renderPile() {
-  const l = listesPile(), v = S.pile.vue, q = norm($("#searchPile").value), ok = t => !q || norm(t).includes(q);
-  $("#nbPile").textContent = l.jouer.length + l.cours.length || "";
-  $("#pileVues").innerHTML = [["jouer", "À jouer"], ["cours", "En cours"], ["finis", "Finis"], ["ecartes", "Écartés"]].map(([c, t]) => `<button data-pvue="${c}" class="${c === v ? "on" : ""}" aria-pressed="${c === v}">${t} ${l[c].length}</button>`).join("");
+  const l = listesPile(), dev = S.monde === "adultes" ? Dev.listeAJ() : [], v = S.pile.vue, q = norm($("#searchPile").value), ok = t => !q || norm(t).includes(q);
+  $("#nbPile").textContent = l.jouer.length + dev.length + l.cours.length || "";
+  $("#pileVues").innerHTML = [["jouer", "À jouer"], ["cours", "En cours"], ["finis", "Finis"], ["ecartes", "Écartés"]].map(([c, t]) => `<button data-pvue="${c}" class="${c === v ? "on" : ""}" aria-pressed="${c === v}">${t} ${l[c].length + (c === "jouer" ? dev.length : 0)}</button>`).join("");
   $("#triPile").hidden = v !== "finis";
   const aRejouer = id => !!(infoDe(id) || {}).rejouer, nbR = l.jouer.filter(aRejouer).length;
-  $("#pileFiltres").innerHTML = v === "jouer" && nbR && nbR < l.jouer.length ? [["", "Tout"], ["neuf", "Envies"], ["rejouer", "À rejouer"]].map(([c, t]) => `<button class="chip${S.pile.filtre === c ? " on" : ""}" data-pfiltre="${c}">${t}</button>`).join("") : "";
+  const choix = [["neuf", "Envies", l.jouer.length - nbR], ["rejouer", "À rejouer", nbR], ["dev", "En développement", dev.length]].filter(c => c[2]), filtre = choix.length > 1 && choix.some(c => c[0] === S.pile.filtre) ? S.pile.filtre : "";
+  $("#pileFiltres").innerHTML = v === "jouer" && choix.length > 1 ? [["", "Tout"], ...choix].map(([c, t]) => `<button class="chip${filtre === c ? " on" : ""}" data-pfiltre="${c}">${t}</button>`).join("") : "";
   let cartes, n, info = "";
   if (v === "finis") {
     const tous = l.finis.map(p => ({ ...p, est: S.estimer[S.monde] ? S.estimer[S.monde]({ ...(S.parId.get(p.id) || {}), id: p.id, tags: p.tags }) : null }));
@@ -613,9 +614,10 @@ function renderPile() {
     n = f.length; cartes = f.slice(0, S.pile.limite).map(p => carteJeu(p.id, p));
     info = `${n} jeux${S.monde === "adultes" ? " 18+" : ""} · moyenne ${fmt(f.reduce((s, p) => s + p.note, 0) / (n || 1), 1)} · « prévu » : ce que Dig aurait deviné sans ta note, « ~ » sans avis du public`;
   } else {
-    const f = l[v].filter(id => ok(titreDe(id)) && (v !== "jouer" || !nbR || !S.pile.filtre || aRejouer(id) === (S.pile.filtre === "rejouer")));
-    n = f.length; cartes = f.slice(0, S.pile.limite).map(id => carteJeu(id));
-    if (v === "jouer") info = "Tes envies, les jeux à rejouer et ceux que tu attendais et qui sont sortis, par note prévue.";
+    const f = l[v].filter(id => ok(titreDe(id)) && (v !== "jouer" || !filtre || filtre !== "dev" && aRejouer(id) === (filtre === "rejouer")));
+    const d = v === "jouer" && (!filtre || filtre === "dev") ? dev.filter(x => ok(x.titre)) : [];   // en développement d'abord : sans note prévue, ils finiraient tout en bas
+    n = d.length + f.length; cartes = [...d.map(Dev.carteAJ), ...f.slice(0, Math.max(0, S.pile.limite - d.length)).map(id => carteJeu(id))];
+    if (v === "jouer") info = "Tes envies, les jeux à rejouer et ceux que tu attendais et qui sont sortis, par note prévue." + (dev.length ? " Les jeux en développement passent devant : ils n'ont pas de note prévue." : "");
   }
   $("#pileInfo").textContent = info;
   $("#pileListe").innerHTML = n ? `<ol class="list grilleS">${cartes.join("")}</ol>` : `<p class="empty">${q ? "Aucun jeu à ce nom." : { jouer: "Rien à jouer. Touche ♡ sur un jeu d'Explorer ou d'Aujourd'hui.", cours: "Aucun jeu en cours.", finis: "Aucun jeu fini.", ecartes: "Aucun jeu écarté." }[v]}</p>`;

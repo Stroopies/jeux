@@ -21,6 +21,10 @@ test("jeu connu seulement de Steam : image, lien, version des annonces ; une dat
   const a = f({ vj: "0.8.6", vm: "0.8.9" }, { st: 5, img: "https://i", ver2: "0.9.1", vd2: "2026-11-01" }); assert.equal(a.v[0], "0.9.1"); assert.equal(a.neuf, "version"); assert.equal(a.k.st, 5); assert.equal(a.k.img, "https://i");
   const d = { vj: "11 juillet 2024", vm: "11 juillet 2024" }; assert.equal(f(d, { maj: "2026-01-01" }).neuf, "maj"); assert.equal(f(d, { maj: "2024-01-01" }).neuf, ""); assert.equal(f(d, { ver2: "1.5", vd2: "2025-01-01" }).neuf, "version");
 });
+test("À jouer : seulement les suivis choisis, nouvelle version d'abord", () => {
+  const e = (t, o) => ({ s: "suivi", t, aj: true, ...o }), xs = V.fusion([], { "x:a": e("A", { vj: "1.0", vm: "1.0" }), "x:b": e("B", { vj: "1.0", vm: "2.0" }), "x:c": e("C", { aj: null }), "x:d": e("D", { s: null }) }, null);
+  assert.deepEqual(V.aJouer(xs).map(x => x.titre), ["B", "A"]);
+});
 test("itch.io par popularité, Patreon par votes, créateurs regroupés", () => {
   const xs = V.fusion([k(), k({ id: "v:v2", t: "B", al: [], v: 90, st: 12 }), { id: "i:a/c", t: "C", p: 2, g: ["Action"] }, { id: "i:a/d", t: "D", p: 1 }], {}, null);
   assert.deepEqual(V.selection(xs, "itch", "p").map(x => x.titre), ["D", "C"]); assert.deepEqual(V.selection(xs, "itch", "p", { genre: "Action" }).map(x => x.titre), ["C"]);
