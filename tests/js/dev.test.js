@@ -25,5 +25,5 @@ test("itch.io par popularité, Patreon par votes, créateurs regroupés", () => 
   const xs = V.fusion([k(), k({ id: "v:v2", t: "B", al: [], v: 90, st: 12 }), { id: "i:a/c", t: "C", p: 2, g: ["Action"] }, { id: "i:a/d", t: "D", p: 1 }], {}, null);
   assert.deepEqual(V.selection(xs, "itch", "p").map(x => x.titre), ["D", "C"]); assert.deepEqual(V.selection(xs, "itch", "p", { genre: "Action" }).map(x => x.titre), ["C"]);
   assert.deepEqual(V.selection(xs, "patreon", "p").map(x => x.titre), ["B", "Mon Jeu"]); assert.equal(V.selection(xs, "patreon", "p", { sansSteam: true }).length, 1);
-  assert.equal(V.createurs(xs)[0].votes, 140);
+  assert.equal(V.createurs(xs)[0].votes, 140); assert.deepEqual(V.jeuxDe(xs, new Set(["studio"])).map(x => x.titre), ["B", "Mon Jeu"]);
 });
