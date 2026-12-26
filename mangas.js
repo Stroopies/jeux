@@ -165,17 +165,19 @@ const Mangas = (() => {
   }
 
   // ---------- chapitres préférés (18+) ----------
-  const pucesFav = x => `<div class="chips favs">${lireFav(x.hl).map(f => `<span class="chip on"><button class="lien" data-mact="favPlus" data-v="${f.n}" title="${f.p ? "Seulement ce chapitre" : "À partir de ce chapitre"}">ch. ${dec(f.n, f.n % 1 ? 1 : 0)}${f.p ? "+" : ""}</button><button class="lien" data-mact="favOter" data-v="${f.n}" aria-label="Retirer le chapitre ${f.n}">✕</button></span>`).join("")}${bt("fav", "♡ Chapitre")}</div>`;
+  const pucesFav = x => `<div class="chips favs">${lireFav(x.hl).map(f => `<span class="chip on"><button class="lien" data-mact="favPlus" data-v="${f.n}" title="${f.p ? "Seulement ce chapitre" : "À partir de ce chapitre"}">ch. ${dec(f.n, f.n % 1 ? 1 : 0)}${f.p ? "+" : ""}</button><button class="lien" data-mact="favOter" data-v="${f.n}" aria-label="Retirer le chapitre ${f.n}">✕</button></span>`).join("")}${bt("fav", "♡ Chapitre")}${x.rl ? bt("relu", "✓ Relu en entier") : bt("relire", "↻ À relire")}</div>`;
   const ligneFav = x => `<li class="ligneS" data-mid="${esc(x.id)}"><button class="ouvrir" data-mact="fiche" aria-label="Fiche de ${esc(x.titre)}">${affiche(x)}</button><div><button class="titreS" data-mact="fiche">${esc(x.titre)}</button><div class="sub">${LIB[x.s]}${x.s !== "fini" && x.ch ? `, chapitre ${ent(x.ch)}` : ""}</div>${pucesFav(x)}</div><span class="meta">${x.n != null ? `★ ${fmt(x.n)}` : ""}</span></li>`;
   function favoris() {
-    const lus = D.xs.filter(x => x.lu).sort((a, b) => (b.n ?? -1) - (a.n ?? -1) || a.titre.localeCompare(b.titre, "fr")), oui = lus.filter(x => lireFav(x.hl).length), cours = x => x.s === "encours" || x.s === "pause";
+    const lus = D.xs.filter(x => x.lu).sort((a, b) => (b.n ?? -1) - (a.n ?? -1) || a.titre.localeCompare(b.titre, "fr")), oui = lus.filter(x => x.rl || lireFav(x.hl).length), cours = x => x.s === "encours" || x.s === "pause";
     const sec = (t, l) => l.length ? `<h2>${t} <span class="hint">${l.length}</span></h2><ul class="plain">${l.map(ligneFav).join("")}</ul>` : "", sans = lus.filter(x => !oui.includes(x));
-    return `<p class="meta">Tes chapitres préférés, tes titres les mieux notés d'abord. « + » veut dire « à partir de ce chapitre » : touche un numéro pour l'ajouter ou l'enlever.</p>` + (sec("En cours", oui.filter(cours)) + sec("Finis", oui.filter(x => !cours(x))) || vide("Aucun chapitre marqué. Touche « ♡ Chapitre » sur un titre.")) +
+    return `<p class="meta">Tes chapitres préférés, tes titres les mieux notés d'abord. « + » veut dire « à partir de ce chapitre » : touche un numéro pour l'ajouter ou l'enlever. « À relire » : il reste peut-être de super chapitres à trouver.</p>` + (sec("À finir de relire", oui.filter(x => x.rl)) + sec("En cours", oui.filter(x => !x.rl && cours(x))) + sec("Finis", oui.filter(x => !x.rl && !cours(x))) || vide("Aucun chapitre marqué. Touche « ♡ Chapitre » sur un titre.")) +
       (sans.length ? `<details class="bloc" ${D.sansFav ? "open" : ""}><summary data-mact="sansFav">${sans.length} titre${sans.length > 1 ? "s" : ""} sans chapitre marqué</summary>${D.sansFav ? `<ul class="plain">${sans.map(ligneFav).join("")}</ul>` : ""}</details>` : "");
   }
   // Marque un chapitre, proposé d'office : celui où il en est
   const demanderFav = x => demanderNombre({ titre: x.titre, question: "Quel chapitre as-tu adoré ?", valeur: x.ch, max: dernier(x), plus: true, ok: (n, p) => n > 0 && majFav(x, mettreFav(x.hl, n, p), `${x.titre} : chapitre ${n}${p ? "+" : ""} marqué`) });
-  function majFav(x, hl, msg) { maj(x, { hl }, msg); if ($("#ficheDlg").open && $("#ficheCorps [data-mid]")) fiche(x.id); }
+  const majFav = (x, hl, msg) => majPuces(x, { hl }, msg);
+  // `rl` : relecture à finir pour être sûr de n'avoir raté aucun super chapitre (« @ » dans son sheet)
+  function majPuces(x, chgt, msg) { maj(x, chgt, msg); if ($("#ficheDlg").open && $("#ficheCorps [data-mid]")) fiche(x.id); }
 
   // ---------- fiche ----------
   function fiche(id) {
@@ -280,6 +282,7 @@ const Mangas = (() => {
     const porteur = b.closest("[data-mid]"), x = porteur && D.parId.get(porteur.dataset.mid); if (!x) return;
     if (act === "fiche") return fiche(x.id);
     if (act === "fav") return demanderFav(x);
+    if (act === "relire" || act === "relu") return majPuces(x, { rl: act === "relire" }, `${x.titre} : ${act === "relire" ? "à finir de relire" : "relu en entier"}`);
     if (act === "favOter") return majFav(x, oterFav(x.hl, +v), `${x.titre} : chapitre ${v} retiré`);
     if (act === "favPlus") { const f = lireFav(x.hl).find(f => f.n === +v); return f && majFav(x, mettreFav(x.hl, f.n, !f.p), `${x.titre} : chapitre ${f.n}${f.p ? "" : "+"}`); }
     for (const d of ["#ficheDlg", "#rechDlg"]) if ($(d).open) $(d).close();
