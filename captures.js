@@ -2,7 +2,7 @@
 // Tout est privé (Firestore) : dig/captures_etat = { id: { g: jeu, titre, t: légende, d: date, maj } } ; image dans dig/capture_<id>, vignette dans dig/capture_<id>_m
 const Captures = (() => {
   const { Coffre } = typeof Series !== "undefined" ? Series.outils : require("./series.js").outils;
-  const CACHE = "pioche.captures", MINI = "pioche.mini.", MAX = 900000, MAX_GIF = 20e6;   // un document Firestore est limité à 1 Mo ; un GIF, gardé tel quel, en prend plusieurs (`p`)
+  const CACHE = "pioche.captures", MINI = "pioche.mini.", MAX = 900000, MAX_GIF = 20e6, MAX_IMG = 4e6, PLEIN = 7e8;   // un document Firestore est limité à 1 Mo ; un GIF, gardé tel quel, en prend plusieurs (`p`)
   const D = { etat: {}, pret: false, m: null, suivi: null, q: "", ouvert: false, envois: 0, choix: 0, cible: null, vue: null };
   const urls = new Map(), enRoute = new Map();   // images déjà chargées ; demandes en cours
 
@@ -50,7 +50,30 @@ const Captures = (() => {
     }
     throw new Error("image trop lourde");
   }
-  const enUrl = o => URL.createObjectURL(new Blob([o], { type: { 0xff: "image/jpeg", 0x47: "image/gif", 0x1a: "video/webm" }[o[0]] || "image/webp" }));
+  // Qualité d'origine (demande de Gaylor, 27/12/2026 : ses images étaient moins nettes en plein écran). JPEG et WebP : le fichier tel quel ;
+  // PNG : WebP sans perte, mêmes pixels en plus léger. Trop lourd, ou espace bien rempli : très légère compression
+  async function fidele(f, img, serre) {
+    const o = new Uint8Array(await f.arrayBuffer()), type = o[0] === 0xff ? "jpeg" : o[0] === 0x89 ? "png" : String.fromCharCode(...o.slice(8, 12)) === "WEBP" ? "webp" : "";
+    if (!serre && Math.max(img.width, img.height) <= 3840) {
+      if (/jpeg|webp/.test(type) && o.length <= MAX_IMG) return o;
+      const t = document.createElement("canvas"); t.width = img.width; t.height = img.height; const x = t.getContext("2d"); x.fillStyle = "#000"; x.fillRect(0, 0, t.width, t.height); x.drawImage(img, 0, 0);
+      const b = await new Promise(ok => t.toBlob(ok, "image/webp", 1)), l = [b && b.type === "image/webp" ? new Uint8Array(await b.arrayBuffer()) : null, type === "png" ? o : null].filter(y => y && y.length <= MAX_IMG).sort((a, z) => a.length - z.length);
+      if (l.length) return l[0];
+    }
+    return reduire(img, serre ? 1920 : 3840, 0.95, serre ? 1e6 : MAX_IMG);
+  }
+  // Même image qu'une ancienne capture compressée (sans `q`) du même jeu ? Écart faible sur chaque point d'une version réduite, sinon c'est une autre image
+  const empreinte = img => { const t = document.createElement("canvas"); t.width = 96; t.height = 54; const x = t.getContext("2d", { willReadFrequently: true }); x.imageSmoothingQuality = "high"; x.drawImage(img, 0, 0, 96, 54); return x.getImageData(0, 0, 96, 54).data; };
+  const ecartMax = (a, b) => { let m = 0; for (let i = 0; i < a.length; i++) if (i % 4 !== 3) m = Math.max(m, Math.abs(a[i] - b[i])); return m; };
+  async function jumelle(g, img) {
+    const e = empreinte(img); let mieux = null;
+    for (const c of de(g)) {
+      if (c.q || c.gif) continue;
+      try { const b = await createImageBitmap(await (await fetch(await image(c.id))).blob()), d = Math.abs(b.width / b.height - img.width / img.height) > 0.02 ? 99 : ecartMax(e, empreinte(b)); b.close(); if (d < 10 && (!mieux || d < mieux.d)) mieux = { d, c }; } catch {}
+    }
+    return mieux && mieux.c;
+  }
+  const enUrl = o => URL.createObjectURL(new Blob([o], { type: { 0xff: "image/jpeg", 0x47: "image/gif", 0x89: "image/png", 0x1a: "video/webm" }[o[0]] || "image/webp" }));
   // GIF, ou WebP animé (« ANIM » dans son en-tête) : à garder tel quel, sinon il deviendrait une image fixe
   const anime = o => { const t = String.fromCharCode(...o.slice(0, 64)); return t.startsWith("GIF8") || t.startsWith("RIFF") && t.slice(8, 12) === "WEBP" && t.includes("ANIM"); };
   function image(id, mini) {
@@ -72,7 +95,7 @@ const Captures = (() => {
   async function ajouter(g, fichiers) {
     const l = [...fichiers].filter(f => /^image\//.test(f.type) || /\.(png|jpe?g|webp|bmp|avif|gif)$/i.test(f.name || "")); if (!l.length) return toast("Aucune image trouvée");
     if (!D.m || !D.m.NU.user) return toast("Connexion en cours, réessaie dans un instant");
-    const j = jeux().get(g), titre = j ? j.titre : titreDe(g); let faits = 0, erreur = ""; D.envois += l.length;
+    const j = jeux().get(g), titre = j ? j.titre : titreDe(g); let faits = 0, refaites = 0, erreur = ""; D.envois += l.length;
     for (const f of l) {
       toast(`Envoi ${faits + 1}/${l.length}…`);
       try {
@@ -83,13 +106,14 @@ const Captures = (() => {
           if (v && v.length < brut.length * 0.9) { anim = v; vid = true; }
           if (anim.length > MAX_GIF) { b.close(); throw new Error("animation de plus de 20 Mo"); }
         }
-        const grande = bouge ? anim : await reduire(b, 1920, 0.84, MAX), mini = await reduire(b, 480, 0.78, 60000); b.close();
-        const d = Date.now(), id = d.toString(36) + Math.random().toString(36).slice(2, 7), p = Math.ceil(grande.length / MAX), e = { g, titre, d, maj: d, z: grande.length + mini.length, ...(bouge ? { gif: 1 } : {}), ...(vid ? { vid: 1 } : {}), ...(p > 1 ? { p } : {}) };
-        await delai(D.m.ecrireCapture(id, grande, mini), 60000 * p).catch(x => { D.m.effacerCapture(id, p).catch(() => {}); throw x; }); await delai(D.m.ecrireEtats("captures", { [id]: e }), 60000);
-        urls.set(id + "_m", enUrl(mini)); Coffre.ecrire(MINI + id, mini); D.etat = { ...D.etat, [id]: e }; faits++; cacher(); rafraichir();
+        const vieille = bouge ? null : await jumelle(g, b), grande = bouge ? anim : await fidele(f, b, place(D.etat) > PLEIN), mini = await reduire(b, 480, 0.78, 60000); b.close();
+        const d = Date.now(), id = d.toString(36) + Math.random().toString(36).slice(2, 7), p = Math.ceil(grande.length / MAX), e = { g, titre, d, maj: d, z: grande.length + mini.length, ...(bouge ? { gif: 1 } : { q: 1 }), ...(vieille ? { d: vieille.d, ...(vieille.o != null ? { o: vieille.o } : {}), ...(vieille.t ? { t: vieille.t } : {}) } : {}), ...(vid ? { vid: 1 } : {}), ...(p > 1 ? { p } : {}) };
+        await delai(D.m.ecrireCapture(id, grande, mini), 60000 * p).catch(x => { D.m.effacerCapture(id, p).catch(() => {}); throw x; }); await delai(D.m.ecrireEtats("captures", { [id]: e, ...(vieille ? { [vieille.id]: null } : {}) }), 60000);
+        urls.set(id + "_m", enUrl(mini)); Coffre.ecrire(MINI + id, mini); D.etat = { ...D.etat, [id]: e }; faits++;
+        if (vieille) { delete D.etat[vieille.id]; refaites++; Coffre.effacer(MINI + vieille.id); D.m.effacerCapture(vieille.id, vieille.p).catch(() => {}); } cacher(); rafraichir();
       } catch (e) { erreur = e.message || String(e); } finally { D.envois--; }
     }
-    toast(erreur ? `${faits}/${l.length} enregistrée${faits > 1 ? "s" : ""} : ${erreur}` : `${titre} : ${faits} capture${faits > 1 ? "s" : ""} ajoutée${faits > 1 ? "s" : ""}`);
+    toast(erreur ? `${faits}/${l.length} enregistrée${faits > 1 ? "s" : ""} : ${erreur}` : `${titre} : ${faits} capture${faits > 1 ? "s" : ""} ajoutée${faits > 1 ? "s" : ""}${refaites ? `, dont ${refaites} remplacée${refaites > 1 ? "s" : ""} en meilleure qualité` : ""}`);
   }
   function demander(g) {
     D.cible = g; if (matchMedia("(pointer:coarse)").matches) return choisir();   // téléphone : la galerie tout de suite
