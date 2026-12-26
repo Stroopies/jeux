@@ -25,8 +25,11 @@ const Captures = (() => {
       for (const p of notesActuelles()) ajoute(p.id, p.note);
       for (const id of Object.keys(S.etat.jeux)) { const i = infoDe(id) || {}; if (["encours", "pause", "fini"].includes(i.statut)) ajoute(id, i.note ?? (S.finisBase.get(id) || {}).note); }
     }
+    const c = canon(Dev.D.xs || []); for (const e of ajoutes(D.etat)) { const id = c.get(e.id) || e.id; if (!out.has(id)) out.set(id, { id, titre: e.titre, n: e.n ?? null, perso: true }); }
     return out;
   }
+  // Jeux ajoutés par lui depuis VNDB, seulement pour ses captures : { jeu: 1, id, titre, img, n } sous la clé « jeu:<id> »
+  const ajoutes = etat => Object.entries(etat).filter(([k, e]) => k.startsWith("jeu:") && e && e.jeu).map(([, e]) => e);
   const cle = id => canon(Dev.D.xs || []).get(id) || id;
   const de = id => parJeu(D.etat, Dev.D.xs || []).get(cle(id)) || [];
 
@@ -84,7 +87,8 @@ const Captures = (() => {
   // ---------- affichage ----------
   const vignette = c => { const u = urls.get(c.id + "_m"); return `<button class="capt" data-cact="voir" data-v="${esc(c.id)}" aria-label="${esc(c.t || "Voir la capture")}"${c.t ? ` title="${esc(c.t)}"` : ""}><img data-mini="${esc(c.id)}"${u ? ` src="${u}"` : ""} alt="">${c.t ? `<span>${esc(c.t)}</span>` : ""}</button>`; };
   const bande = (g, l = de(g)) => `<div class="capts" data-cg="${esc(cle(g))}">${l.map(vignette).join("")}<button class="capt ajout" data-cact="ajouter">＋ Capture</button></div>`;
-  const carte = (j, l) => `<li class="carteCapt"><div class="teteFav"><button class="titreS" data-cact="fiche" data-v="${esc(j.id)}">${esc(j.titre)}</button><span class="meta">${j.n != null ? `★ ${fmt(j.n)}` : ""}</span></div>${bande(j.id, l)}</li>`;
+  const noteJ = j => (j.perso ? `<span class="persoCapt"><button class="btn small ghost" data-cact="noter" data-v="${esc(j.id)}">${j.n != null ? `★ ${fmt(j.n)}/10` : "☆ Noter"}</button><button class="btn small ghost" data-cact="retirer" data-v="${esc(j.id)}" aria-label="Retirer ${esc(j.titre)}">✕</button></span>` : `<span class="meta">${j.n != null ? `★ ${fmt(j.n)}` : ""}</span>`);
+  const carte = (j, l) => `<li class="carteCapt"><div class="teteFav"><button class="titreS" data-cact="fiche" data-v="${esc(j.id)}">${esc(j.titre)}</button>${noteJ(j)}</div>${bande(j.id, l)}</li>`;
   function rendre() {
     const o = $("#ongletCapt"); if (!o) return;
     o.hidden = S.monde !== "adultes"; if (o.hidden) { if ($("#captures").classList.contains("on")) $('#tabs [data-tab="aujourdhui"]').click(); return; }
@@ -92,12 +96,21 @@ const Captures = (() => {
     if (!D.pret) { $("#captListe").innerHTML = `<p class="empty">${dejaConnecte() ? "Chargement…" : "Tes captures sont privées : connecte-toi pour les voir."}</p>`; return; }
     const js = jeux(), par = parJeu(D.etat, Dev.D.xs || []), q = plat(D.q), ok = j => !q || plat(j.titre).includes(q), tous = trier([...js.values()].filter(ok)), avec = tous.filter(j => par.has(j.id)), sans = tous.filter(j => !par.has(j.id)), ouvert = D.ouvert || !!q || !avec.length;
     $("#captListe").innerHTML = (avec.length ? `<ul class="plain">${avec.map(j => carte(j, par.get(j.id))).join("")}</ul>` : q ? "" : `<p class="empty">Aucune capture pour l'instant. Choisis un jeu ci-dessous.</p>`) +
-      (sans.length ? `<details class="bloc" ${ouvert ? "open" : ""}><summary data-cact="sans">${sans.length} jeu${sans.length > 1 ? "x" : ""} sans capture</summary>${ouvert ? `<ul class="plain sansCapt">${sans.map(j => `<li data-cg="${esc(j.id)}"><button class="titreS" data-cact="fiche" data-v="${esc(j.id)}">${esc(j.titre)}</button><span class="meta">${j.n != null ? `★ ${fmt(j.n)}` : ""}</span><button class="btn small ghost" data-cact="ajouter">＋ Capture</button></li>`).join("")}</ul>` : ""}</details>` : avec.length ? "" : `<p class="empty">Aucun jeu à ce nom.</p>`);
+      (sans.length ? `<details class="bloc" ${ouvert ? "open" : ""}><summary data-cact="sans">${sans.length} jeu${sans.length > 1 ? "x" : ""} sans capture</summary>${ouvert ? `<ul class="plain sansCapt">${sans.map(j => `<li data-cg="${esc(j.id)}"><button class="titreS" data-cact="fiche" data-v="${esc(j.id)}">${esc(j.titre)}</button>${noteJ(j)}<button class="btn small ghost" data-cact="ajouter">＋ Capture</button></li>`).join("")}</ul>` : ""}</details>` : avec.length ? "" : `<p class="empty">Aucun jeu à ce nom.</p>`);
     peupler();
   }
   const plat = t => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
   function rafraichir() {
     rendre(); for (const b of document.querySelectorAll("#ficheCorps [data-cg]")) b.outerHTML = bande(b.dataset.cg); peupler();
+  }
+
+  // ---------- ajouter un jeu absent de Dig ----------
+  async function chercher() {
+    const q = $("#captJNom").value.trim(), z = $("#captJListe"); if (q.length < 2) return; z.innerHTML = `<p class="meta">Recherche…</p>`;
+    try {
+      const r = await Dev.chercherVN(q); if ($("#captJNom").value.trim() !== q) return; D.trouves = r.l;
+      z.innerHTML = (r.l.length ? `<ul class="plain">${r.l.map(j => `<li><button class="trouveCapt" data-cact="prendre" data-v="${esc(j.id)}"><b>${esc(j.t)}</b><span class="meta">${esc([j.cr, j.d].filter(Boolean).join(", "))}</span></button></li>`).join("")}</ul>` : `<p class="empty">Aucun jeu trouvé.</p>`) + (r.ecartes ? `<p class="meta">${r.ecartes} résultat${r.ecartes > 1 ? "s" : ""} écarté${r.ecartes > 1 ? "s" : ""} : évoque${r.ecartes > 1 ? "nt" : ""} des personnages mineurs.</p>` : "");
+    } catch (e) { z.innerHTML = `<p class="empty">Recherche impossible : ${esc(e.message || e)}</p>`; }
   }
 
   // ---------- visionneuse ----------
@@ -125,6 +138,15 @@ const Captures = (() => {
     if (a === "ajouter") return demander(g);
     if (a === "voir") return voir(v);
     if (a === "sans") return void (D.ouvert = !D.ouvert, setTimeout(rendre));
+    if (a === "jeu") { if (!D.m) return toast("Connecte-toi pour enregistrer"); $("#captJNom").value = D.q; $("#captJListe").innerHTML = ""; $("#captJeu").showModal(); $("#captJNom").focus(); if (D.q) chercher(); return; }
+    if (a === "prendre") {
+      const j = D.trouves.find(j => j.id === v), deja = jeux().get(cle(v)); $("#captJeu").close(); D.q = $("#captCherche").value = "";
+      if (!deja) ecrire("jeu:" + v, { jeu: 1, id: v, titre: j.t, img: j.img || null, n: null, maj: Date.now() }); rendre(); return demander(cle(v));
+    }
+    const p = D.etat["jeu:" + v];
+    if (a === "noter") return demanderNote(v, false, { titre: p.titre, note: p.n, ok: n => { ecrire("jeu:" + v, { ...p, n, maj: Date.now() }); toast(`${p.titre} noté ${n}/10`); } });
+    if (a === "retirer") { if (de(v).length) return toast("Supprime d'abord ses captures"); ecrire("jeu:" + v, null); return toast(`${p.titre} retiré`, () => ecrire("jeu:" + v, p)); }
+    if (a === "fiche" && p && !(Dev.D.xs || []).some(x => x.id === v && joue(x))) return window.open(`https://vndb.org/${encodeURIComponent(v.slice(2))}`, "_blank", "noopener");
     if (a === "fiche") { const x = (Dev.D.xs || []).find(x => x.id === v && !x.j); return x ? Dev.fiche(x) : ficheJeu(v); }
   }
   function cacher() { return Coffre.ecrire(CACHE, { etat: D.etat }); }
@@ -143,6 +165,7 @@ const Captures = (() => {
     Coffre.lire(CACHE).then(c => { if (c && !D.suivi) { D.etat = c.etat; D.pret = true; rafraichir(); } });
     document.addEventListener("click", e => { const b = e.target.closest("[data-cact]"); if (b) action(b); });
     $("#captCherche").addEventListener("input", e => { D.q = e.target.value; rendre(); });
+    $("#captJeu form").addEventListener("submit", e => { if (e.submitter && e.submitter.value === "cancel") return; e.preventDefault(); chercher(); });
     $("#captFichier").addEventListener("change", e => { D.choix = 0; const f = [...e.target.files]; if ($("#captAjout").open) $("#captAjout").close(); if (f.length) ajouter(D.cible, f); });
     $("#captFichier").addEventListener("cancel", () => { D.choix = 0; });
     $("#captChoisir").addEventListener("click", choisir);
@@ -163,6 +186,6 @@ const Captures = (() => {
     $("#captImg").addEventListener("touchend", e => { const d = x0 == null ? 0 : e.changedTouches[0].clientX - x0; if (Math.abs(d) > 50 && de(D.etat[D.vue].g).length > 1) bouger(d > 0 ? -1 : 1); }, { passive: true });
     rendre();
   }
-  return { init, ouvrir, fermer, rendre, bande, peupler, occupe, canon, parJeu, trier, joue, D };
+  return { init, ouvrir, fermer, rendre, bande, peupler, occupe, ajoutes, canon, parJeu, trier, joue, D };
 })();
 if (typeof module !== "undefined") module.exports = Captures;

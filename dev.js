@@ -211,6 +211,24 @@ const Dev = (() => {
     const x = D.m && tous().find(x => x.j === j && x.e.aj); if (!x) return null;
     const avant = D.etat[x.cle]; ecrire(x.cle, { ...avant, aj: null }); return () => ecrire(x.cle, avant);
   }
+  // Règle absolue : aucun titre évoquant des personnages mineurs. Copie exacte de `evoque_mineurs` (fetch_dev.py), vérifiée par tests/test_dev.py. Ne jamais assouplir
+  const MINEURS = /\b(lolis?|lolicon|shotas?|shotacon|under-?age\w*|minors|teens?|teenage\w*|child(ren)?|kids?|preteens?|schoolgirls?|schoolboys?|kindergart\w*)\b|\b(high|middle|elementary|primary|junior|boarding)[- ]?(high )?school|\b1[0-7][- ]?(years?[- ]old|yo|y\/o)\b/i;
+  const SCOLAIRE = /\b(schools?|students?|classmates?|pupils?)\b/i;
+  const ADULTES = /\b(college|universit\w*|campus)\b/i;
+  const SANS_DANGER = /no (minors|lolis?|child\w*|underage)|(not|isn't) (for|suitable for|intended for) (minors|children|kids|teens)|childhood|(minors|children|kids) (are )?(not|prohibited|forbidden|should)/gi;
+  const TAGS_CONTRAIRES = /\(non-loli\)$|^(heroine|hero|protagonist) with children$/i;
+  function evoqueMineurs(tags, texte) {
+    const propre = String(texte || "").replace(SANS_DANGER, " "), noms = tags.filter(t => !TAGS_CONTRAIRES.test(t)).map(t => t.replace(SANS_DANGER, " "));
+    if (noms.some(t => MINEURS.test(t)) || MINEURS.test(propre)) return true;
+    return [...noms, propre].some(t => SCOLAIRE.test(t)) && ![...tags, texte || ""].some(t => ADULTES.test(t));
+  }
+  // Recherche sur VNDB (API officielle), déjà filtrée : { l: jeux, ecartes: nombre, exact: le titre cherché est-il écarté }
+  async function chercherVN(q) {
+    if (evoqueMineurs([], q)) return { l: [], ecartes: 1, exact: true };
+    const r = await fetch("https://api.vndb.org/kana/vn", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ filters: ["search", "=", q], sort: "searchrank", fields: "title,aliases,released,description,developers.name,tags.name,tags.rating,image.url", results: 12 }) });
+    if (!r.ok) throw new Error("VNDB ne répond pas"); const l = (await r.json()).results, non = new Set(l.filter(v => evoqueMineurs(v.tags.filter(t => t.rating > 0).map(t => t.name), [v.title, ...(v.aliases || []), v.description || ""].join(" ")))), p = plat(q);
+    return { l: l.filter(v => !non.has(v)).map(v => ({ id: "v:" + v.id, t: v.title, d: (v.released || "").slice(0, 4), cr: ((v.developers || [])[0] || {}).name || "", img: v.image && v.image.url })), ecartes: non.size, exact: p.length > 3 && [...non].some(v => [v.title, ...(v.aliases || [])].some(t => plat(t).startsWith(p))) };
+  }
   function dialogue(x) {   // x null : ajout à la main
     const d = $("#devDlg"), v = (id, t) => { $("#" + id).value = t || ""; };
     D.demande = x; $("#devTitre").textContent = x ? x.titre : "Ajouter un jeu en développement"; $("#devMain").hidden = !!x;
@@ -218,12 +236,12 @@ const Dev = (() => {
     $("#devDern").hidden = !(x && x.v); if (x && x.v) $("#devDern").textContent = `Je suis à jour (${vTxt(x.v[0])})`;
     d.returnValue = ""; d.showModal(); (x ? $("#devVj") : $("#devNom")).focus();
   }
-  function valider() {
+  async function valider() {
     const x = D.demande, l = id => $("#" + id).value.trim(), vj = l("devVj"), vm = l("devVm"), url = l("devUrl");
     if (url && !lienSur(url)) return toast("Le lien doit commencer par https://");
     const c = { s: "suivi", vj: vj || null, vjd: vj ? (x && x.e.vj === vj && x.e.vjd) || auj() : null, vm: vm || null, vmd: vm ? (x && x.e.vm === vm && x.e.vmd) || auj() : null, url: url || null };
     if (x) maj(x, c, `${x.titre} : suivi`);
-    else { const t = l("devNom"); if (!t) return toast("Il manque le nom du jeu"); const i = cleItch(url); ecrire(i ? "i:" + i : "x:" + plat(t), { t, cr: l("devCr"), ...c }, `${t} : suivi`); }
+    else { const t = l("devNom"); if (!t) return toast("Il manque le nom du jeu"); if ((await chercherVN(t).catch(() => ({ exact: evoqueMineurs([], t) }))).exact) { $("#devDlg").close(); return toast("Pas ajouté : ce jeu évoque des personnages mineurs"); } const i = cleItch(url); ecrire(i ? "i:" + i : "x:" + plat(t), { t, cr: l("devCr"), ...c }, `${t} : suivi`); }
     $("#devDlg").close();
   }
   function voirCreateur(nom, cles, pa) { D.createur = { nom, pa: pa || null, cles: new Set([...cles].filter(Boolean)) }; if ($("#ficheDlg").open) $("#ficheDlg").close(); if (!$("#dev").classList.contains("on")) $("#ongletDev").click(); rendre(); scrollTo(0, 0); }
@@ -290,6 +308,6 @@ const Dev = (() => {
     $("#devDlg form").addEventListener("submit", e => { if (e.submitter && e.submitter.value === "cancel") return; e.preventDefault(); valider(); });
     rendre();
   }
-  return { init, ouvrir, fermer, rendre, fiche, comparer, actuelle, nouveau, fusion, createurs, jeuxDe, selection, aJouer, pourPile, oublierAJ, carteAJ, etatV, bt, vTxt, D };
+  return { init, ouvrir, fermer, rendre, fiche, evoqueMineurs, chercherVN, comparer, actuelle, nouveau, fusion, createurs, jeuxDe, selection, aJouer, pourPile, oublierAJ, carteAJ, etatV, bt, vTxt, D };
 })();
 if (typeof module !== "undefined") module.exports = Dev;

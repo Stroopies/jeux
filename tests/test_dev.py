@@ -1,3 +1,4 @@
+from pathlib import Path
 import importlib.util, pathlib, sys
 sys.path.insert(0, str(pathlib.Path(__file__).parent.parent / "scripts"))
 import fetch_dev as d
@@ -45,3 +46,10 @@ def test_steam():
     assert d.annonces({"appnews": {"newsitems": [n("Winter sale!", 20), n("Fixes", 15, ["patchnotes"]), n("Update 0.9.1", 10), n("Update 3", 12)]}}) == (("0.9.1", "2026-11-10"), "2026-11-15")
     assert d.annonces({}) == (None, None) and d.version("Unity 2022.3 upgrade") is None
     assert any(x[0] == 1429150 and x[4] for x in d.jeux_steam())
+
+
+def test_filtre_identique_dans_le_navigateur():
+    """dev.js copie les motifs de evoque_mineurs : ils doivent rester les mêmes"""
+    js = (Path(__file__).parent.parent / "dev.js").read_text(encoding="utf-8")
+    for nom in ("MINEURS", "SCOLAIRE", "ADULTES", "SANS_DANGER", "TAGS_CONTRAIRES"):
+        assert f"const {nom} = /{getattr(d, nom).pattern.replace('/', chr(92) + '/')}/" in js, nom
