@@ -981,3 +981,21 @@ if (dejaConnecte()) { $("#cloudBtn").textContent = "Connexion…"; import("./nua
 choisirMedia(media0); Series.init(); Animes.init(); Films.init(); Mangas.init(); Livres.init(); Dev.init(); MesGouts.init(); Recherches.init();
 $("#rechBtn").addEventListener("click", () => ({ films: Films, animes: Animes, mangas: Mangas, livres: Livres }[document.body.dataset.media] || Series).ouvrirRecherche());
 init();
+
+// Nouvelle version en ligne : l'appli se recharge seule à l'ouverture et au retour au premier plan. Installée sur le téléphone, elle reste
+// en mémoire des jours, sans bouton pour recharger (liens de Gaylor invisibles sur son téléphone, 26/12/2026). Jamais pendant une saisie.
+const Version = {
+  empreintes: html => (html.match(/\?v=\w+/g) || []).join(),
+  occupe: () => !!document.querySelector("dialog[open]") || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || ""),
+  async verifier() {
+    try {
+      const ici = Version.empreintes([...document.querySelectorAll('link[rel="stylesheet"], script[src]')].map(e => e.getAttribute("href") || e.getAttribute("src")).join(" "));
+      const r = await fetch("./", { cache: "no-store" }), neuve = r.ok ? Version.empreintes(await r.text()) : "";
+      if (!neuve || neuve === ici || Version.occupe() || sessionStorage.getItem("pioche.version") === neuve) return;
+      sessionStorage.setItem("pioche.version", neuve);   // une seule tentative par version : jamais de boucle
+      location.reload();
+    } catch { /* hors ligne : on garde la version actuelle */ }
+  }
+};
+Version.verifier();
+document.addEventListener("visibilitychange", () => { if (!document.hidden) Version.verifier(); });
