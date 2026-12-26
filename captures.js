@@ -50,7 +50,7 @@ const Captures = (() => {
     }
     throw new Error("image trop lourde");
   }
-  const enUrl = o => URL.createObjectURL(new Blob([o], { type: { 0xff: "image/jpeg", 0x47: "image/gif" }[o[0]] || "image/webp" }));
+  const enUrl = o => URL.createObjectURL(new Blob([o], { type: { 0xff: "image/jpeg", 0x47: "image/gif", 0x1a: "video/webm" }[o[0]] || "image/webp" }));
   // GIF, ou WebP animé (« ANIM » dans son en-tête) : à garder tel quel, sinon il deviendrait une image fixe
   const anime = o => { const t = String.fromCharCode(...o.slice(0, 64)); return t.startsWith("GIF8") || t.startsWith("RIFF") && t.slice(8, 12) === "WEBP" && t.includes("ANIM"); };
   function image(id, mini) {
@@ -76,10 +76,15 @@ const Captures = (() => {
     for (const f of l) {
       toast(`Envoi ${faits + 1}/${l.length}…`);
       try {
-        const b = await createImageBitmap(f).catch(() => { throw new Error("format d'image non lu"); }), brut = f.size <= MAX_GIF || /gif|webp/i.test(f.type) ? new Uint8Array(await f.arrayBuffer()) : null, bouge = !!brut && anime(brut);
-        if (bouge && brut.length > MAX_GIF) { b.close(); throw new Error("GIF de plus de 20 Mo"); }
-        const grande = bouge ? brut : await reduire(b, 1920, 0.84, MAX), mini = await reduire(b, 480, 0.78, 60000); b.close();
-        const d = Date.now(), id = d.toString(36) + Math.random().toString(36).slice(2, 7), p = Math.ceil(grande.length / MAX), e = { g, titre, d, maj: d, ...(bouge ? { gif: 1 } : {}), ...(p > 1 ? { p } : {}) };
+        const b = await createImageBitmap(f).catch(() => { throw new Error("format d'image non lu"); }), brut = f.size <= 100e6 && /gif|webp/i.test(f.type) ? new Uint8Array(await f.arrayBuffer()) : null, bouge = !!brut && anime(brut);
+        let anim = bouge ? brut : null, vid = false;
+        if (bouge) {   // en vidéo : bien plus léger, même animation ; sinon le GIF tel quel
+          toast(`Allègement du GIF ${faits + 1}/${l.length}…`); const v = await GifVideo.convertir(brut, brut[0] === 0x47 ? "image/gif" : "image/webp").catch(x => (console.warn("GIF gardé tel quel", x), null));
+          if (v && v.length < brut.length * 0.9) { anim = v; vid = true; }
+          if (anim.length > MAX_GIF) { b.close(); throw new Error("animation de plus de 20 Mo"); }
+        }
+        const grande = bouge ? anim : await reduire(b, 1920, 0.84, MAX), mini = await reduire(b, 480, 0.78, 60000); b.close();
+        const d = Date.now(), id = d.toString(36) + Math.random().toString(36).slice(2, 7), p = Math.ceil(grande.length / MAX), e = { g, titre, d, maj: d, z: grande.length + mini.length, ...(bouge ? { gif: 1 } : {}), ...(vid ? { vid: 1 } : {}), ...(p > 1 ? { p } : {}) };
         await delai(D.m.ecrireCapture(id, grande, mini), 60000 * p).catch(x => { D.m.effacerCapture(id, p).catch(() => {}); throw x; }); await delai(D.m.ecrireEtats("captures", { [id]: e }), 60000);
         urls.set(id + "_m", enUrl(mini)); Coffre.ecrire(MINI + id, mini); D.etat = { ...D.etat, [id]: e }; faits++; cacher(); rafraichir();
       } catch (e) { erreur = e.message || String(e); } finally { D.envois--; }
@@ -106,8 +111,11 @@ const Captures = (() => {
     const js = jeux(), par = parJeu(D.etat, Dev.D.xs || []), q = plat(D.q), ok = j => !q || plat(j.titre).includes(q), tous = trier([...js.values()].filter(ok)), avec = tous.filter(j => par.has(j.id)), sans = tous.filter(j => !par.has(j.id)), ouvert = D.ouvert || !!q || !avec.length;
     $("#captListe").innerHTML = (avec.length ? `<ul class="plain">${avec.map(j => carte(j, par.get(j.id))).join("")}</ul>` : q ? "" : `<p class="empty">Aucune capture pour l'instant. Choisis un jeu ci-dessous.</p>`) +
       (sans.length ? `<details class="bloc" ${ouvert ? "open" : ""}><summary data-cact="sans">${sans.length} jeu${sans.length > 1 ? "x" : ""} sans capture</summary>${ouvert ? `<ul class="plain sansCapt">${sans.map(j => `<li data-cg="${esc(j.id)}"><button class="titreS" data-cact="fiche" data-v="${esc(j.id)}">${esc(j.titre)}</button>${noteJ(j)}<button class="btn small ghost" data-cact="ajouter">＋ Capture</button></li>`).join("")}</ul>` : ""}</details>` : avec.length ? "" : `<p class="empty">Aucun jeu à ce nom.</p>`);
+    const z = place(D.etat); $("#captPlace").textContent = z ? `Place utilisée : ${z < 1e7 ? fmt(z / 1e6, 1) : Math.round(z / 1e6)} Mo sur environ 950.` : "";
     peupler();
   }
+  // Place prise par ses captures ; les catalogues de Dig n'en prennent qu'une vingtaine de Mo, toujours remplacés (mesuré le 26/12/2026)
+  const place = etat => Object.values(etat).filter(e => e && e.g).reduce((s, e) => s + (e.z || 1e5), 0);
   const plat = t => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
   function rafraichir() {
     rendre(); for (const b of document.querySelectorAll("#ficheCorps [data-cg]")) b.outerHTML = bande(b.dataset.cg); peupler();
@@ -127,9 +135,10 @@ const Captures = (() => {
     const c = D.etat[id]; if (!c) return $("#captDlg").close();
     const l = de(c.g), i = l.findIndex(x => x.id === id), img = $("#captImg"); D.vue = id;
     $("#captTitre").textContent = c.titre || titreDe(c.g); $("#captNb").textContent = `${i + 1} / ${l.length}`; $("#captTxt").value = c.t || "";
-    $("#captAvant").disabled = $("#captApres").disabled = l.length < 2; $("#captTot").disabled = i <= 0; $("#captTard").disabled = i >= l.length - 1; img.src = urls.get(id) || urls.get(id + "_m") || ""; img.alt = c.t || "";
+    $("#captAvant").disabled = $("#captApres").disabled = l.length < 2; $("#captTot").disabled = i <= 0; $("#captTard").disabled = i >= l.length - 1; const film = $("#captVid"), poser = u => { film.hidden = !c.vid; img.hidden = !!c.vid; if (c.vid) { if (film.src !== u) film.src = u; film.play().catch(() => {}); } else img.src = u; };
+    film.removeAttribute("src"); film.poster = urls.get(id + "_m") || ""; if (c.vid) { film.hidden = false; img.hidden = true; if (urls.has(id)) poser(urls.get(id)); } else poser(urls.get(id) || urls.get(id + "_m") || ""); img.alt = c.t || "";
     if (!$("#captDlg").open) $("#captDlg").showModal();
-    image(id).then(u => { if (D.vue === id) img.src = u; }).catch(e => { if (D.vue === id) toast("Image indisponible : " + (e.message || e)); });
+    image(id).then(u => { if (D.vue === id && !(c.vid && film.src === u)) poser(u); }).catch(e => { if (D.vue === id) toast("Image indisponible : " + (e.message || e)); });
   }
   function bouger(pas) { legende(); const l = de(D.etat[D.vue].g), i = l.findIndex(x => x.id === D.vue); voir(l[(i + pas + l.length) % l.length].id); }
   function ecrire(id, e) { D.etat = { ...D.etat }; if (e) D.etat[id] = e; else delete D.etat[id]; cacher(); rafraichir(); return D.m.ecrireEtats("captures", { [id]: e }).catch(x => toast("Non enregistré : " + (x.message || x))); }
@@ -207,11 +216,12 @@ const Captures = (() => {
     $("#captAvant").addEventListener("click", () => bouger(-1)); $("#captApres").addEventListener("click", () => bouger(1)); $("#captOter").addEventListener("click", supprimer);
     $("#captDlg").addEventListener("keydown", e => { if (e.target.id !== "captTxt" && /^Arrow(Left|Right)$/.test(e.key) && de(D.etat[D.vue].g).length > 1) bouger(e.key === "ArrowLeft" ? -1 : 1); });
     $("#captTxt").addEventListener("change", legende);
-    $("#captDlg").addEventListener("close", () => { if (D.vue) legende(); D.vue = null; $("#captImg").removeAttribute("src"); });
-    let x0 = null; $("#captImg").addEventListener("touchstart", e => { x0 = e.touches.length === 1 ? e.touches[0].clientX : null; }, { passive: true });
-    $("#captImg").addEventListener("touchend", e => { const d = x0 == null ? 0 : e.changedTouches[0].clientX - x0; if (Math.abs(d) > 50 && de(D.etat[D.vue].g).length > 1) bouger(d > 0 ? -1 : 1); }, { passive: true });
+    $("#captDlg").addEventListener("close", () => { if (D.vue) legende(); D.vue = null; $("#captImg").removeAttribute("src"); $("#captVid").pause(); $("#captVid").removeAttribute("src"); });
+    $("#captVid").addEventListener("error", () => { if (D.vue && $("#captVid").getAttribute("src")) toast("Cet appareil ne lit pas cette animation"); });
+    let x0 = null; $("#captCadre").addEventListener("touchstart", e => { x0 = e.touches.length === 1 ? e.touches[0].clientX : null; }, { passive: true });
+    $("#captCadre").addEventListener("touchend", e => { const d = x0 == null ? 0 : e.changedTouches[0].clientX - x0; if (Math.abs(d) > 50 && de(D.etat[D.vue].g).length > 1) bouger(d > 0 ? -1 : 1); }, { passive: true });
     rendre();
   }
-  return { init, ouvrir, fermer, rendre, bande, peupler, occupe, ajoutes, canon, parJeu, trier, ranger, anime, joue, D };
+  return { init, ouvrir, fermer, rendre, bande, peupler, occupe, ajoutes, canon, parJeu, trier, ranger, anime, place, joue, D };
 })();
 if (typeof module !== "undefined") module.exports = Captures;

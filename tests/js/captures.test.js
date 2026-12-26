@@ -22,3 +22,8 @@ test("ordre choisi à la main, nouvelles à la fin ; GIF et WebP animé reconnus
   assert.deepEqual(C.ranger(C.parJeu(e, []).get("j").slice(0, 3), "a", 1), []); assert.deepEqual(C.ranger(l, "a", 99).map(x => x[0]), ["b", "c", "a"]);
   const o = t => Uint8Array.from(t, x => x.charCodeAt(0)); assert.equal(C.anime(o("GIF89a...")), true); assert.equal(C.anime(o("RIFF0000WEBPVP8X0000000000ANIM")), true); assert.equal(C.anime(o("RIFF0000WEBPVP8 ")), false); assert.equal(C.anime(o("\x89PNG")), false);
 });
+test("fichier WebM bien formé ; place utilisée", () => {
+  const w = require("../../gifvideo.js").webm([{ t: 0, cle: true, o: Uint8Array.of(1) }, { t: 100, cle: false, o: Uint8Array.of(2) }, { t: 40000, cle: false, o: Uint8Array.of(3) }], { l: 640, h: 360, codec: "V_VP9", duree: 40100 }), h = Buffer.from(w).toString("hex");
+  assert.ok(h.startsWith("1a45dfa3")); assert.equal(h.split("1f43b675").length - 1, 2, "nouvelle grappe après 30 s"); assert.equal(h.split("a301").length - 1 >= 3, true);
+  assert.equal(C.place({ a: { g: "j", z: 5 }, b: { g: "j" }, c: null, "jeu:x": { jeu: 1 } }), 100005);
+});
