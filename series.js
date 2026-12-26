@@ -403,7 +403,7 @@ const creerSeries = M => {
     const ok = t => { const p = " " + plat(t); return m.every(w => p.includes(" " + w)); };
     const lien = q.match(/tt\d{6,}/), miennes = D.xs.filter(x => x.s && x.s !== "non" && ok(x.titre)).slice(0, 8), vus = new Set(miennes.map(x => x.id));
     const autres = (D.index || []).filter(i => !vus.has(i[0]) && (lien ? i[0] === lien[0] : ok(i[1]))).slice(0, 20);
-    for (const i of autres) if (!D.parId.has(i[0])) { const x = { id: i[0], titre: i[1], k: { id: i[0], t: i[1], a: i[2], n: i[3], v: i[4], c: score(i[3], i[4]) }, dates: null, s: null }; D.parId.set(i[0], x); }
+    for (const i of autres) if (!D.parId.has(i[0])) { const x = { id: i[0], titre: i[1], k: { id: i[0], t: i[1], a: i[2], n: i[3], v: i[4], c: i[4] >= 100 ? score(i[3], i[4]) : null }, dates: null, s: null }; D.parId.set(i[0], x); }
     const li = x => `<li><button class="resu" ${A}="fiche" ${I}="${esc(x.id)}"><span>${esc(x.titre)} <span class="meta">${x.k && x.k.a || ""}</span></span><span class="meta">${x.s ? LIB[x.s] : x.k && x.k.c ? dec(pour(x), x.pv ? 1 : 2) : ""}</span></button></li>`;
     res.innerHTML = (miennes.length ? `<h4>Mes ${M.mots}</h4><ul class="plain">${miennes.map(li).join("")}</ul>` : "") + (autres.length ? `<h4>${M.e ? "Toutes" : "Tous"} les ${M.mots}</h4><ul class="plain">${autres.map(i => li(D.parId.get(i[0]))).join("")}</ul>` : D.index ? (miennes.length ? "" : vide(`Auc${M.un} trouvé${E}. Tu peux aussi coller un lien IMDb.`)) : vide(attenteIndex(D, A)));
   }
