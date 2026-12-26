@@ -142,7 +142,7 @@ def test_robot_complet(monkeypatch, capsys, tmp_path):
     monkeypatch.setattr(f.fs, "connexion", Col)
     assert f.main() == 0
     k = {x["id"]: x for x in json.loads(gzip.decompress(docs["anime_catalogue"]["gz"]))}
-    assert "c" not in k["tt4"] and k["tt4"]["w"] == 50 and "tt4" in [x[0] for x in json.loads(gzip.decompress(docs["anime_index"]["gz"]))]   # nouveauté sans aucun vote
+    assert "c" not in k["tt4"] and k["tt4"]["w"] == 90 and "tt4" in [x[0] for x in json.loads(gzip.decompress(docs["anime_index"]["gz"]))]   # nouveauté sans aucun vote
     assert set(k) == {"tt1", "tt2", "tt4", "tt9", "mal:8"} and k["tt1"]["de"] == hier and k["tt1"]["sa"] == 2 and k["tt2"]["l"] == "Japanese"
     assert [e[0] for e in k["tt1"]["se"]] == [5, 6] and k["tt1"]["mn"] == 8.6 and "isekai" in k["tt1"]["th"]
     assert k["tt9"]["fi"] and k["tt9"]["tf"] == "Le Château" and k["tt9"]["n"] == 8.2 and k["tt9"]["mn"] == 8.7 and k["tt9"]["d"] == "2004-11-20" and k["mal:8"]["img"].endswith("1/8.jpg")
