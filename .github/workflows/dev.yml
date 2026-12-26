@@ -1,0 +1,27 @@
+name: Robot jeux en développement
+on:
+  schedule:
+    - cron: "52 18 * * *"
+  push:
+    branches: [main]
+    paths: ["scripts/fetch_dev.py"]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: robot-dev
+jobs:
+  dev:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      PYTHONUNBUFFERED: "1"
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: pip install -q requests google-cloud-firestore
+      - run: python scripts/fetch_dev.py
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
