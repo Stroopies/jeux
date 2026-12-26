@@ -35,16 +35,16 @@ function majNuage(nu) {
   const b = $("#cloudBtn");
   const txt = { hors: "Se connecter", connexion: "Connexion…", synchro: "Synchro…", ok: "☁ Synchronisé", erreur: "☁ Erreur" }[nu.etat] || "Se connecter";
   b.textContent = txt;
-  b.title = nu.user ? `Connecté : ${nu.user.nom}${nu.err ? " · " + nu.err : ""} (cliquer pour se déconnecter)` : "Retrouver tes statuts et tes notes sur tous tes appareils (compte Google, comme Sillons)";
+  b.title = nu.user ? `Connecté : ${nu.user.nom}${nu.err ? " · " + nu.err : ""} (cliquer pour se déconnecter)` : "Retrouver tes statuts et tes notes sur tous tes appareils (ton compte Google)";
   b.classList.toggle("on", nu.etat === "ok");
   b.classList.toggle("bad", nu.etat === "erreur");
   if (nu.err && nu.etat !== "ok") toast("Synchro : " + nu.err);
-  if (nu.user) import("./nuage.js?v=d0a75bf5").then(m => m.NU.user && (Series.ouvrir(m), Animes.ouvrir(m), Films.ouvrir(m), Mangas.ouvrir(m), Livres.ouvrir(m), Dev.ouvrir(m), Captures.ouvrir(m))); else if (nu.etat === "hors" && !nu.err) { Series.fermer(); Animes.fermer(); Films.fermer(); Mangas.fermer(); Livres.fermer(); Dev.fermer(); Captures.fermer(); Recherches.effacer(); }
+  if (nu.user) import("./nuage.js?v=64a33a9f").then(m => m.NU.user && (Series.ouvrir(m), Animes.ouvrir(m), Films.ouvrir(m), Mangas.ouvrir(m), Livres.ouvrir(m), Dev.ouvrir(m), Captures.ouvrir(m))); else if (nu.etat === "hors" && !nu.err) { Series.fermer(); Animes.fermer(); Films.fermer(); Mangas.fermer(); Livres.fermer(); Dev.fermer(); Captures.fermer(); Recherches.effacer(); }
 }
 const dejaConnecte = () => { try { return !!localStorage.getItem("pioche.nuage"); } catch { return false; } };
 async function chargerNuage() {
   if (S.nuage) return S.nuage;
-  const m = await import("./nuage.js?v=d0a75bf5");
+  const m = await import("./nuage.js?v=64a33a9f");
   await m.init({
     lire: () => S.etat,
     ecrire: e => { S.etat.jeux = e.jeux; suivreAlias(); S.etat.reglages = { ...S.etat.reglages, ...e.reglages }; sauverLocal(); appliquerReglages(); rendre(); },
@@ -977,7 +977,7 @@ $("#importBtn").addEventListener("click", () => $("#importFichier").click());
 $("#importFichier").addEventListener("change", async e => { const f = e.target.files[0]; e.target.value = ""; if (f) importer(await f.text()); });
 
 let media0 = "accueil"; try { media0 = sessionStorage.getItem("pioche.media") || media0; } catch {}
-if (dejaConnecte()) { $("#cloudBtn").textContent = "Connexion…"; import("./nuage.js?v=d0a75bf5").then(m => m.prechauffer()).catch(() => {}); }   // sans attendre les données des jeux
+if (dejaConnecte()) { $("#cloudBtn").textContent = "Connexion…"; import("./nuage.js?v=64a33a9f").then(m => m.prechauffer()).catch(() => {}); }   // sans attendre les données des jeux
 choisirMedia(media0); Series.init(); Animes.init(); Films.init(); Mangas.init(); Livres.init(); Dev.init(); Captures.init(); MesGouts.init(); Recherches.init();
 $("#rechBtn").addEventListener("click", () => ({ films: Films, animes: Animes, mangas: Mangas, livres: Livres }[document.body.dataset.media] || Series).ouvrirRecherche());
 init();

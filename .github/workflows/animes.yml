@@ -29,5 +29,5 @@ jobs:
       - run: pip install -q requests google-cloud-firestore
       - run: python scripts/fetch_animes.py
         env:
-          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_DIG }}
           MAL_CLIENT_ID: ${{ secrets.MAL_CLIENT_ID }}

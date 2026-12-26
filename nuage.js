@@ -1,16 +1,14 @@
 // Pioche — synchronisation entre appareils (lot 2), chargée à la demande par app.js.
-// Même projet Firebase que Sillons (même compte Google, aucune configuration en plus) : les règles Firestore
-// de ce projet donnent à chaque utilisateur connecté son dossier utilisateurs/{uid}/… ; Pioche n'écrit que
-// le document utilisateurs/{uid}/pioche/etat. La configuration web est publique par nature (elle identifie le projet).
+// Projet Firebase propre à Dig (« dig-perso », base à Paris, offre gratuite), séparé de Sillons le 26/12/2026 pour que l'un ne puisse
+// jamais remplir ou bloquer l'autre. Les règles réservent utilisateurs/{uid}/… au seul compte de Gaylor. Configuration web publique par nature.
 const CONFIG = {
-  apiKey: "AIzaSyC2l4ZeQh7sPJ-cOyUegboe_2DWDow6A1k",
-  authDomain: "sillons-d139d.firebaseapp.com",
-  projectId: "sillons-d139d",
-  storageBucket: "sillons-d139d.firebasestorage.app",
-  messagingSenderId: "88141177160",
-  appId: "1:88141177160:web:5f34a5fbc68ef5710f537d",
+  apiKey: "AIzaSyBd-sd5jb73kLzBydL59U3DVR2e2KOUqlo",
+  authDomain: "dig-perso.firebaseapp.com",
+  projectId: "dig-perso",
+  storageBucket: "dig-perso.firebasestorage.app",
+  messagingSenderId: "606485380567",
+  appId: "1:606485380567:web:878d1fcdd5cf379e53df92",
 };
-const APP_CHECK = "6LffrkouAAAAAI3MzcDc6gXVzJnAgnLPcqh6R4jf";
 const SDK = "https://www.gstatic.com/firebasejs/11.0.2/";
 
 // Fusion de deux états : pour chaque jeu, la modification la plus récente gagne (une suppression est une modification).
@@ -35,10 +33,6 @@ async function charger() {
   if (fb) return fb;
   const [a, au, fs] = await modules();
   const app = a.initializeApp(CONFIG, "pioche");
-  if (/^(stroopies\.github\.io|localhost)$/.test(location.hostname)) try {
-    const ac = await import(SDK + "firebase-app-check.js");
-    ac.initializeAppCheck(app, { provider: new ac.ReCaptchaEnterpriseProvider(APP_CHECK), isTokenAutoRefreshEnabled: true });
-  } catch (e) { console.warn("App Check indisponible", e); }
   const auth = au.getAuth(app);
   let db; try { db = fs.initializeFirestore(app, { localCache: fs.memoryLocalCache() }); } catch { db = fs.getFirestore(app); }
   fb = { app, auth, db, au, fs };

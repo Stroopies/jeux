@@ -2,7 +2,7 @@ name: Copie vers le projet Firebase de Dig
 on:
   push:
     branches: [main]
-    paths: ["scripts/migrer.py", ".github/workflows/migrer.yml"]
+    paths: ["scripts/migrer.py"]
   workflow_dispatch:
 permissions:
   contents: read

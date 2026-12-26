@@ -24,5 +24,5 @@ jobs:
       - run: pip install -q requests google-cloud-firestore orjson
       - run: python scripts/fetch_mangas.py
         env:
-          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_DIG }}
           MAL_CLIENT_ID: ${{ secrets.MAL_CLIENT_ID }}
