@@ -220,3 +220,4 @@ header{position:relative}
 details .grilleFav{margin-top:.8rem}.grilleFav+h2{margin-top:1.6rem}
 #chapDlg #chapLienL{display:block;margin:.9rem 0}#chapDlg #chapLienL[hidden]{display:none}#chapDlg #chapLien{display:block;width:100%;margin-top:.35rem;text-align:left}
 .fav.lie{display:inline-flex;align-items:stretch;padding:0;overflow:hidden}.carteFav{cursor:pointer}.fav.lie a{display:flex;align-items:center;padding:.2rem .6rem;color:inherit;text-decoration:none}.fav.lie i{font-style:normal;color:var(--gem);margin-left:.2rem}.fav.lie button{border:0;background:none;color:var(--mut);font:inherit;min-width:34px;padding:0 .4rem;cursor:pointer}.fav.lie a:hover,.fav.lie button:hover{background:var(--line)}
+.relire{color:var(--acc);font-weight:600}
