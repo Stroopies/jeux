@@ -136,11 +136,13 @@ async function init() {
     g.id = idDe(g.title, g.appid);
     ajouter(g);
   }
+  const passage = ((S.status || {}).started || "9999").slice(0, 10); S.horsAlphabet = 0;
   for (const s of steam.games) {
+    if (!norm(s.title)) { if ((s.firstSeen || "") >= passage) S.horsAlphabet++; continue; }   // titre sans lettre latine : presque toujours non traduit, et tous se confondraient
     const g = { ...s, tags: Scoring.normTags(s.tags), id: idDe(s.title, s.appid), recent: true };
     const deja = S.parId.get(g.id) || S.jeux.find(x => norm(x.title) === norm(g.title));
     if (deja) {
-      deja.recent = true; deja.image = deja.image || g.image;
+      deja.recent = true; deja.firstSeen = s.firstSeen; deja.image = deja.image || g.image;
       if (g.steamdb && deja.appid === g.appid) { deja.steamdb = g.steamdb; deja.steamdbN = g.steamdbN; }
       continue;
     }
@@ -392,14 +394,17 @@ function rendre() {
   $("#exploInfo").textContent = `${liste.length} jeux · ${fTri ? (fTri === "note" ? "classés par note Steam, sans tenir compte de tes goûts" : fTri === "inconnu" ? "sans équivalent parmi tes jeux notés, les mieux notés du public d'abord" : "du plus récent au plus ancien") : `classés par note prévue, d'après tes ${S.nbNotes[S.monde]} jeux ${S.monde === "adultes" ? "18+ " : ""}notés et ton test`}`;
 
   // Aujourd'hui
-  // Dans l'ordre des sorties (demande de Gaylor), un titre par jour ; le même jour, les mieux prévus d'abord
-  const recents = filtrer(S.res.filter(x => x.g.recent && x.score != null), { avecFiltres: false }).sort((x, y) => date(y.g).localeCompare(date(x.g)) || y.score - x.score);
-  const nb = recents.filter(x => S.nouveauxIds.has(x.g.id)).length;
+  // D'abord les trouvailles du dernier passage du robot, jusqu'au passage suivant ; puis l'ordre des sorties, un titre par jour ; le même jour, les mieux prévus d'abord (demandes de Gaylor)
+  const passage = ((S.status || {}).started || "9999").slice(0, 10), trouve = x => (x.g.firstSeen || "") >= passage, dedans = filtrer(S.res.filter(x => x.g.recent), { avecFiltres: false });
+  const trouves = dedans.filter(trouve).sort((x, y) => (y.score ?? -1) - (x.score ?? -1)), autreMonde = S.res.filter(x => x.g.recent && trouve(x) && mondeDe(x.g) !== S.monde).length;
+  const recents = dedans.filter(x => !trouve(x)).sort((x, y) => date(y.g).localeCompare(date(x.g)) || (y.score ?? -1) - (x.score ?? -1));   // trop peu d'avis pour une note : montrés quand même, en fin de journée
+  const nb = dedans.filter(x => S.nouveauxIds.has(x.g.id)).length;
   $("#nouvHint").textContent = nb ? `${nb} nouvelle(s) depuis ta dernière visite` : "rien de nouveau depuis ta dernière visite";
   const jourLocal = n => new Date(Date.now() - n * 864e5).toLocaleDateString("sv-SE");
   const titreJour = d => d === jourLocal(0) ? "Aujourd'hui" : d === jourLocal(1) ? "Hier" : d.length === 10 ? new Date(d + "T12:00").toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" }) : "Date inconnue";
   let jourVu = null;
-  $("#nouvList").innerHTML = recents.slice(0, S.limiteRecents).map(x => { const d = date(x.g), t = d === jourVu ? "" : `<li class="jour">${titreJour(d)}</li>`; jourVu = d; return t + carte(x); }).join("") || `<li class="empty">Le robot n'a pas encore trouvé de sortie récente.</li>`;
+  const ecartes = S.monde === "jeux" && S.horsAlphabet, enTete = trouves.length || autreMonde || ecartes ? `<li class="jour">Trouvés au dernier passage du robot <span class="hint">${trouves.length} jeu${trouves.length > 1 ? "x" : ""}${autreMonde ? ` · ${autreMonde} autre${autreMonde > 1 ? "s" : ""} côté ${S.monde === "adultes" ? "Jeux" : "18+"}` : ""}${ecartes ? ` · ${ecartes} écarté${ecartes > 1 ? "s" : ""}, titre non traduit` : ""}</span></li>` : "";
+  $("#nouvList").innerHTML = enTete + trouves.map(x => carte(x)).join("") + recents.slice(0, S.limiteRecents).map(x => { const d = date(x.g), t = d === jourVu ? "" : `<li class="jour">${titreJour(d)}</li>`; jourVu = d; return t + carte(x); }).join("") || (enTete ? "" : `<li class="empty">Le robot n'a pas encore trouvé de sortie récente.</li>`);
   $("#moreRecents").hidden = recents.length <= S.limiteRecents;
   const enCours = S.res.filter(x => mondeDe(x.g) === S.monde).filter(x => { const i = infoDe(x.g.id); return i && (i.statut === "encours" || (i.statut === "pause" && i.reprendre)); });
   $("#blocReprendre").innerHTML = enCours.length ? `<h2>En cours et à reprendre</h2><ol class="list">${enCours.map(x => carte(x)).join("")}</ol>` : "";
@@ -415,7 +420,7 @@ function renderRobot() {
   const st = S.status, el = $("#robotInfo");
   if (!st) { el.textContent = "Le robot n'a pas encore écrit de bilan."; return; }
   const h = Math.round((Date.now() - Date.parse(st.finished)) / 36e5), bad = !st.ok || h > 36;
-  el.innerHTML = `<span class="dot ${bad ? "bad" : "good"}"></span> Robot : il y a ${h} h · +${st.new_games_added} sorties, ${st.sheet_refreshed} notes rafraîchies`
+  el.innerHTML = `<span class="dot ${bad ? "bad" : "good"}"></span> Robot : il y a ${h} h · ${st.new_games_added} nouveau${st.new_games_added > 1 ? "x" : ""} jeu${st.new_games_added > 1 ? "x" : ""}, ${st.sheet_refreshed} notes rafraîchies`
     + (st.catalogue_games ? ` · catalogue : ${fmtInt(st.catalogue_games)} bons jeux tirés de tout Steam` : "")
     + (st.problems && st.problems.length ? ` · <b>${st.problems.map(esc).join(" ; ")}</b>` : "");
 }
@@ -448,6 +453,11 @@ const infosAttendu = id => { const g = S.avenir.get(id), e = S.etat.jeux[id] || 
 const estSorti = g => !!g.date && g.date <= isoJour() || !S.avenir.has(g.id) && !!(S.parId.get(g.id) || {}).recent;
 const cleDate = g => g.date ? g.date + ({ j: 0, m: 1, t: 2, a: 3 }[g.p] || 0) : "9999";   // « le 31 » avant « en mars », avant « 1er trimestre »
 const attendus = () => Object.keys(S.etat.jeux).filter(id => S.etat.jeux[id].statut === "attendu" && mondeId(id) === S.monde).map(id => ({ ...infosAttendu(id), id })).sort((x, y) => cleDate(x).localeCompare(cleDate(y)));
+// Sort dans moins d'un mois : date au jour près, ou mois annoncé qui commence d'ici là ; « 1er trimestre » ou « en 2027 » sont trop vagues
+function bientot(g) {
+  if (!g.date || g.p === "a" || g.p === "t") return false;
+  return (g.p === "m" ? g.date.slice(0, 8) + "01" : g.date) <= new Date(Date.now() + 31 * JOUR).toLocaleDateString("sv-SE");
+}
 function dateAvenir(g) {
   if (estSorti(g)) return "sorti";
   if (!g.date) return "date inconnue";
@@ -483,11 +493,12 @@ function renderAvenir() {
   $("#avInfo").innerHTML = a.vue === "attendus" ? "Classés d'après les listes de souhaits de Steam ; les jeux console, d'après les vues de leur page Wikipédia." : a.vue === "calendrier" && !q ? `${a.tout ? "Tous les jeux connus de Dig" : `Les ${S.monde === "adultes" ? 150 : 300} plus attendus`} · <button class="lien" data-avtout>${a.tout ? "seulement les plus attendus" : "voir aussi les moins connus"}</button>` : "";
   $("#moreAvenir").hidden = l.length <= a.limite;
 }
-// Aujourd'hui : ceux qu'il attend et qui sont sortis, puis les prochains
+// Aujourd'hui : ceux qu'il attend et qui sont sortis, puis ceux qui sortent dans moins d'un mois (rien sinon ; tous dans « À venir » > J'attends)
 function renderAttendus() {
-  const l = attendus(), sortis = l.filter(estSorti), suite = l.filter(g => !estSorti(g)), b = (act, t, id) => `<button class="btn small ghost" data-act="${act}">${t}</button>`;
+  const l = attendus(), sortis = l.filter(estSorti), suite = l.filter(g => !estSorti(g) && bientot(g)), b = (act, t, id) => `<button class="btn small ghost" data-act="${act}">${t}</button>`;
   $("#sortisAttendus").innerHTML = sortis.length ? `<div class="bloc"><h2>Tu les attendais, ils sont sortis</h2><ul class="plain">${sortis.map(g => ligne(g.id, b("encours", "▶ Commencer") + b("envie", "♡ Plus tard") + b("attendu", "Retirer"))).join("")}</ul></div>` : "";
-  $("#upcoming").innerHTML = suite.slice(0, 6).map(g => ligne(g.id, `<span class="meta">${dateAvenir(g)}</span>`)).join("") || `<li class="muted">Choisis les jeux que tu attends dans l'onglet « À venir ».</li>`;
+  $("#blocAttendus").hidden = !suite.length;
+  $("#upcoming").innerHTML = suite.map(g => ligne(g.id, `<span class="meta">${dateAvenir(g)}</span>`)).join("");
 }
 
 // ---------- Mes goûts ----------
