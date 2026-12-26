@@ -208,3 +208,6 @@ header{position:relative}
 .capsD{display:flex;gap:.4rem;overflow-x:auto;padding:.5rem 0}.capsD button{flex:none;width:92px;height:56px;padding:0;border:2px solid transparent;border-radius:.4rem;overflow:hidden;background:var(--panel2);cursor:pointer}.capsD button.on{border-color:var(--acc)}.capsD img{width:100%;height:100%;object-fit:cover;display:block}
 .ficheD h3{margin:.7rem 0 .2rem}.ficheD .sub{display:block}.ficheD .sub .lien{padding:0;min-height:0}.ficheD p{margin:.6rem 0}.texteD{white-space:pre-line}.ficheD .lacts{margin-top:.9rem}
 #dev .sub .lien,.ficheD .sub .lien,#dev .crD{margin:0}
+#pileVues{max-width:560px}#pileVues button{white-space:nowrap}.triT[hidden]{display:none}
+.card.cs.cj{grid-template-columns:minmax(0,1fr)}.ficheD .tete{margin-top:.7rem;align-items:center}.ficheD .tete h3{margin:0}.cj .ph{display:grid;place-items:center;height:100%;color:var(--mut);font-weight:700;font-size:1.3rem}.cj .titreS{overflow-wrap:anywhere}.cj .actsS{align-items:center}.grandeD.jeu{aspect-ratio:460/215}.grandeD.jeu.vide{aspect-ratio:auto;height:90px}.ficheD .expl{margin-top:1rem}
+@media (max-width:520px){.card.cs.cj{grid-template-columns:104px minmax(0,1fr)}#pileVues button{font-size:.88rem;padding:.5rem .15rem}}

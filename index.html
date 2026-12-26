@@ -50,7 +50,7 @@
     <button data-tab="explorer">Explorer</button>
     <button data-tab="avenir">À venir</button>
     <button data-tab="dev" id="ongletDev" hidden>En développement <span class="nb" id="nbDev"></span></button>
-    <button data-tab="pile">Ma pile <span class="nb" id="nbPile"></span></button>
+    <button data-tab="pile">Mes jeux <span class="nb" id="nbPile"></span></button>
     <button data-tab="gouts">Mes goûts</button>
   </nav>
   <!-- Aujourd'hui -->
@@ -85,7 +85,7 @@
     <button class="btn ghost more" id="more">Afficher plus</button>
   </section>
 
-  <!-- Ma pile -->
+  <!-- Mes jeux -->
   <section id="gouts" class="tab">
     <div class="toolbar">
       <input id="searchTags" type="search" placeholder="Chercher un tag…">
@@ -114,15 +114,16 @@
   </section>
 
   <section id="pile" class="tab">
-    <div id="pileBlocs"></div>
-    <h2 class="gap">Mes jeux finis <span class="hint" id="finisInfo"></span></h2>
+    <div class="seg" id="pileVues" role="group"></div>
     <div class="toolbar">
-      <input id="searchFinis" type="search" placeholder="Filtrer mes jeux…">
-      <label class="triT">Trier par <select id="triFinis"><option value="note">Ta note</option><option value="estime">Note prévue</option><option value="ecart">Plus gros écarts</option></select></label>
+      <input id="searchPile" type="search" placeholder="Filtrer mes jeux…">
+      <div class="chips" id="pileFiltres"></div>
+      <label class="triT" id="triPile" hidden>Trier par <select id="triFinis"><option value="note">Ta note</option><option value="estime">Note prévue</option><option value="ecart">Plus gros écarts</option></select></label>
       <button id="addGame" class="btn">+ Ajouter un jeu</button>
     </div>
-    <p class="meta">« Prévu » : la note que Dig aurait devinée sans connaître la tienne. « ~ » : sans avis du public.</p>
-    <table class="played"><thead><tr><th>Jeu</th><th>Ta note</th><th>Prévu</th><th></th></tr></thead><tbody id="finisBody"></tbody></table>
+    <p class="meta" id="pileInfo"></p>
+    <div id="pileListe"></div>
+    <button class="btn ghost more" id="morePile" hidden>Afficher plus</button>
     <p class="meta" id="etatNotes"></p>
     <details class="reglages">
       <summary>Réglages</summary>

@@ -18,7 +18,7 @@ const idDe = (title, appid) => appid ? "s" + appid : "t:" + norm(title);
 
 const S = {
   jeux: [], parId: new Map(), finisBase: new Map(), alias: new Map(), avenir: new Map(), av: { vue: "attendus", plat: "", tout: false, limite: 48, q: "" }, status: null, taxo: { genres: {}, adulte: { tags: [], rang_max: 8 } },
-  plat: "Tous", limite: PAS, nouveauxIds: new Set(), monde: "jeux", limiteTags: 30, familles: new Map(), tagOuvert: "", famOuverte: "", limiteRecents: 40, estimer: {}, communs: {}, nbNotes: {}, desc: new Map(), res: [], etat: null,
+  plat: "Tous", limite: PAS, nouveauxIds: new Set(), monde: "jeux", pile: { vue: "jouer", filtre: "", limite: 48 }, limiteTags: 30, familles: new Map(), tagOuvert: "", famOuverte: "", limiteRecents: 40, estimer: {}, communs: {}, nbNotes: {}, desc: new Map(), res: [], etat: null,
 };
 
 // ---------- état local (statuts, notes, réglages) ----------
@@ -554,35 +554,73 @@ function parFamille(l, max) {
       <button class="lien" data-famtout="${f.cle}">${tout ? "Réduire" : `Voir les ${f.l.length} tags`}</button>${tout ? `<ul class="gouts">${f.l.map(x => ligneTag(x, max)).join("")}</ul>` : ""}</section>`; }).join("")}</div>`;
 }
 
+// Mes jeux (refait le 26/12/2026, demande de Gaylor) : mêmes vues et mêmes cartes que Mes séries, Mes films… « À jouer » = envies + à rejouer + attendus déjà sortis
+function listesPile() {
+  const ids = Object.keys(S.etat.jeux).filter(id => mondeId(id) === S.monde), de = (...st) => ids.filter(id => st.includes((infoDe(id) || {}).statut));
+  const score = new Map(), pour = id => { if (!score.has(id)) score.set(id, (prevuDe(id) || {}).score ?? -1); return score.get(id); }, tri = l => l.sort((x, y) => pour(y) - pour(x));   // demande de Gaylor
+  const rejouer = ids.filter(id => { const i = infoDe(id); return i && i.rejouer && (i.statut === "fini" || i.statut === "envie"); });
+  const finis = notesActuelles().filter(p => (p.statut === "fini" || p.rejouer && p.statut === "envie") && mondeId(p.id) === S.monde);
+  return { jouer: tri([...new Set([...de("envie"), ...rejouer, ...attendus().filter(estSorti).map(g => g.id)])]), cours: [...de("encours"), ...de("pause")], finis, ecartes: tri(de("non")) };
+}
+const bJ = (act, l, plein, plus = "") => `<button class="btn small ${plein ? "" : "ghost"}" data-act="${act}" ${plus}>${l}</button>`;
+function boutonsJeu(id) {
+  const i = infoDe(id) || {}, note = bJ(i.statut === "encours" || i.statut === "pause" ? "noter" : "fini", typeof i.note === "number" ? `★ ${fmt(i.note)}/10` : "☆ Noter");
+  if (i.statut === "encours") return bJ("fini", "✓ Fini", true) + bJ("pause", "⏸ Pause");
+  if (i.statut === "pause") return bJ("encours", "▶ Reprendre", true) + bJ("fini", "✓ Fini") + note + `<label class="toggle"><input type="checkbox" data-reprendre ${i.reprendre ? "checked" : ""}> à reprendre</label>`;
+  if (i.rejouer) return bJ("encours", "▶ Reprendre", true) + bJ("rejouer", "Retirer");
+  if (i.statut === "envie") return bJ("encours", "▶ Commencer", true) + bJ("fini", "✓ Fini") + bJ("envie", "Retirer");
+  if (i.statut === "attendu") return estSorti(infosAttendu(id)) ? bJ("encours", "▶ Commencer", true) + bJ("fini", "✓ Fini") + bJ("attendu", "Retirer") : bJ("attendu", "Ne plus attendre");
+  if (i.statut === "non") return bJ("non", "Rétablir");
+  if (i.statut === "fini" || typeof i.note === "number") return note + bJ("rejouer", "↻ Rejouer", false, 'title="Il revient dans À jouer et Explorer, ta note reste"');
+  return bJ("envie", "♡ Envie") + bJ("encours", "▶ Commencer") + bJ("fini", "✓ Fini") + bJ("non", "✕", false, 'title="Pas pour moi" aria-label="Pas pour moi"');
+}
+const badgesJeu = id => { const i = infoDe(id) || {}; return (i.rejouer ? ` <span class="badge st">à rejouer</span>` : "") + (i.statut === "pause" ? ` <span class="badge gray">en pause</span>` : i.statut === "attendu" && estSorti(infosAttendu(id)) ? ` <span class="badge st">sorti</span>` : ""); };
+const imageJeu = id => { const g = S.parId.get(id) || infosAttendu(id), a = g.appid || (/^s\d+$/.test(id) ? id.slice(1) : ""), repli = a ? `https://cdn.cloudflare.steamstatic.com/steam/apps/${a}/header.jpg` : "", u = g.image || repli; return (u ? `<img loading="lazy" src="${esc(u)}" alt="" data-repli="${g.image ? esc(repli) : ""}" onerror="imageKo(this)">` : "") + `<span class="ph">${esc(titreDe(id)[0] || "?")}</span>`; };
+const infosJeu = id => { const g = S.parId.get(id) || {}; return [g.platform && g.platform + (g.aussiSwitch ? " et Switch" : ""), g.year, g.title && dureeTxt(g), g.steamdb ? `SteamDB ${fmt(g.steamdb)} %` : g.metacritic ? `Metacritic ${g.metacritic.critic}` : ""].filter(Boolean).join(" · "); };
+const blocPrevu = e => (e ? `<div class="scoreS" title="Note prévue${e.partiel ? ", sans avis du public" : ""}">${e.partiel ? "~" : ""}${fmt(e.prevu, 1)}<small>prévu</small></div>` : "");
+function carteJeu(id, p) {   // p : jeu fini, avec sa note et ce que Dig aurait deviné
+  const i = infoDe(id) || {}, x = p ? p.est : prevuDe(id), r = !p && S.parRes.get(id), n = p ? p.note : i.note, g = S.parId.get(id) || {};
+  return `<li class="card cs cj" data-id="${esc(id)}"><button class="thumb ouvreD${g.pochette ? " pochette" : ""}" data-pfiche aria-label="Fiche de ${esc(titreDe(id))}">${imageJeu(id)}</button>
+    <div class="body"><div class="tete"><button class="titreS" data-pfiche>${esc(titreDe(id))}${badgesJeu(id)}</button>${p ? `<div class="scoreS">★ ${fmt(n)}<small>${x ? `prévu ${x.partiel ? "~" : ""}${fmt(x.prevu, 1)}` : "ta note"}</small></div>` : blocPrevu(x)}</div>
+      <div class="sub">${esc(infosJeu(id))}</div>${!p && typeof n === "number" ? `<div class="sub">Ta note : ★ ${fmt(n)}/10</div>` : ""}${r && r.score != null ? `<div class="sub">${pourquoi(r)}</div>` : ""}${p && Math.abs(p.ecart) >= 0.5 ? `<div class="sub"><span class="${p.ecart > 0 ? "plus" : "moins"}">${p.ecart > 0 ? "Sous-estimé" : "Surestimé"} par Dig</span></div>` : ""}
+      <div class="actsS">${boutonsJeu(id)}<button class="btn small ghost plusS" data-pfiche aria-label="Plus">⋯</button></div></div></li>`;
+}
+// Fiche d'un jeu : grande image, résumé, calcul de la note prévue
+function ficheJeu(id) {
+  const dlg = $("#ficheDlg"), haut = dlg.open ? dlg.scrollTop : 0, g = S.parId.get(id), r = S.parRes.get(id), i = infoDe(id) || {}, p = S.finisBase.get(id), a = g && g.appid || (/^s\d+$/.test(id) ? id.slice(1) : "");
+  const fini = (i.statut === "fini" || !r) && typeof (i.note ?? (p && p.note)) === "number", e = fini && S.estimer[S.monde] ? S.estimer[S.monde]({ ...(g || {}), id, tags: (g || p || i).tags || [] }) : null, res = g ? resume(g) : "", tags = ((g || p || {}).tags || []).slice(0, 12);
+  const cite = l => l.slice(0, 2).map(y => `<li><b class="${y.apport >= 0 ? "plus" : "moins"}">${signe2(y.apport)}</b> ${esc(y.title)}, noté ${fmt(y.note)}</li>`).join("");
+  $("#ficheCorps").innerHTML = `<div class="ficheD" data-id="${esc(id)}" data-fj><div class="grandeD jeu">${imageJeu(id)}</div><div class="tete"><h3>${esc(titreDe(id))}${badgesJeu(id)}</h3>${blocPrevu(e || prevuDe(id))}</div>
+    <div class="sub">${esc(infosJeu(id))}${a ? ` · <a class="lien" href="https://store.steampowered.com/app/${+a}/" target="_blank" rel="noopener">Steam</a> · <a class="lien" href="https://steamdb.info/app/${+a}/" target="_blank" rel="noopener">SteamDB</a>` : g && g.article ? ` · <a class="lien" href="${esc(g.article)}" target="_blank" rel="noopener">Wikipédia</a>` : ""}</div>
+    ${typeof (i.note ?? (p && p.note)) === "number" ? `<p>Ta note : <b>★ ${fmt(i.note ?? p.note)}/10</b></p>` : ""}${res ? `<p class="texteD">${esc(res)}</p>` : ""}${tags.length ? `<div class="alltags">${tags.map(t => `<span class="tag">${esc(t)}</span>`).join("")}</div>` : ""}
+    <div class="lacts">${boutonsJeu(id)}${fini ? bJ("supprimer", "✕", false, 'title="Retirer de mes jeux" aria-label="Retirer de mes jeux"') : ""}${g ? bJ("monde", estAdulte(g) ? "Ranger dans les jeux" : "Ranger dans les 18+") : ""}</div>
+    ${r && r.score != null && !fini ? expliquer(r) : e ? `<div class="expl"><b>Ce que Dig aurait deviné sans ta note : ${e.partiel ? "~" : ""}${fmt(e.prevu, 1)}</b><p>${sur100(e.part)} % tes goûts (${fmt(e.gouts, 1)}) + ${100 - sur100(e.part)} % avis du public (${e.public == null ? "inconnu" : fmt(e.public, 1)})</p><ul>${cite(e.a.plus)}${cite(e.a.moins)}</ul></div>` : ""}</div>`;
+  if (!dlg.open) dlg.showModal(); dlg.scrollTop = haut;
+}
 function renderPile() {
-  const ids = Object.keys(S.etat.jeux).filter(id => mondeId(id) === S.monde);
-  const de = st => ids.filter(id => { const i = infoDe(id); return i && i.statut === st; });
-  const bloc = (titre, liste, extra, ouvert = true) => liste.length ? `<details class="bloc" ${ouvert ? "open" : ""}><summary>${titre} <span class="hint">${liste.length}</span></summary><ul class="plain">${liste.map(id => ligne(id, extra(id))).join("")}</ul></details>` : "";
-  const b = (act, l) => `<button class="btn small ghost" data-act="${act}">${l}</button>`;
-  const encours = de("encours"), pause = de("pause");
-  const parScore = l => l.sort((x, y) => (prevuDe(y)?.score ?? -1) - (prevuDe(x)?.score ?? -1));   // demande de Gaylor
-  const envie = parScore(de("envie")), non = parScore(de("non")), rejouer = parScore(ids.filter(id => { const i = infoDe(id); return i && i.rejouer && i.statut === "fini"; }));
-  $("#nbPile").textContent = encours.length + pause.length + envie.length + rejouer.length || "";
-  $("#pileBlocs").innerHTML =
-    bloc("En cours", encours, () => b("pause", "⏸ Pause") + b("fini", "✓ Fini"))
-    + bloc("En pause", pause, id => `<label class="toggle"><input type="checkbox" data-reprendre ${infoDe(id).reprendre ? "checked" : ""}> à reprendre</label>` + b("noter", typeof infoDe(id).note === "number" ? `★ ${fmt(infoDe(id).note)}/10` : "☆ Noter") + b("encours", "▶ Reprendre") + b("fini", "✓ Fini"))
-    + bloc("J'attends", attendus().map(o => o.id), id => `<span class="meta">${dateAvenir(infosAttendu(id))}</span>` + (estSorti(infosAttendu(id)) ? b("encours", "▶ Commencer") + b("fini", "✓ Fini") : "") + b("attendu", "Ne plus attendre"))
-    + bloc("Envie", envie, () => b("encours", "▶ Commencer") + b("envie", "Retirer"))
-    + bloc("À rejouer", rejouer, () => b("encours", "▶ Reprendre") + b("rejouer", "Retirer"))
-    + bloc("Pas pour moi", non, () => b("non", "Remettre"), false)
-    || `<p class="meta">Ta pile est vide. Dans Explorer ou Aujourd'hui : ♡ envie, ▶ en cours, ✓ fini et noté, ✕ pas pour moi.</p>`;
-
-  const q = norm($("#searchFinis").value);
-  const tous = notesActuelles().filter(p => (p.statut === "fini" || p.rejouer && p.statut === "envie") && mondeId(p.id) === S.monde)
-    .map(p => ({ ...p, est: S.estimer[S.monde] ? S.estimer[S.monde]({ ...(S.parId.get(p.id) || {}), id: p.id, tags: p.tags }) : null }));
-  const rn = Scoring.centiles(tous.map(p => p.note)), re = Scoring.centiles(tous.map(p => (p.est ? p.est.score : 0)));
-  for (const p of tous) p.ecart = p.est ? rn(p.note) - re(p.est.score) : 0;   // + : mieux noté que ce que le système prévoyait
-  const triF = $("#triFinis").value, finis = tous.filter(p => !q || norm(p.title).includes(q))
-    .sort(triF === "estime" ? (x, y) => y.est.score - x.est.score : triF === "ecart" ? (x, y) => Math.abs(y.ecart) - Math.abs(x.ecart) : (x, y) => y.note - x.note);
-  $("#finisInfo").textContent = `${finis.length} jeux${S.monde === "adultes" ? " 18+" : ""} · moyenne ${fmt(finis.reduce((s, p) => s + p.note, 0) / (finis.length || 1), 1)}`;
-  $("#finisBody").innerHTML = finis.map(p => { const e = p.est, v = e && fmt(e.prevu, 1);
-    const pourquoi = e ? `${sur100(e.part)} % goûts ${fmt(e.gouts, 1)}, ${100 - sur100(e.part)} % public ${fmt(e.public, 1)}. ` + [...e.a.plus.slice(0, 2), ...e.a.moins.slice(0, 2)].map(y => `${signe2(y.apport)} ${y.title} (${fmt(y.note)})`).join(", ") : "";
-    return `<tr data-id="${esc(p.id)}"><td><span class="jeuL">${mini(p.id, p.title)}<span>${esc(p.title)}</span></span></td><td><button class="btn small ghost" data-act="fini">${fmt(p.note)}</button></td><td class="est" title="${esc(pourquoi)}">${e ? `<b>${e.partiel ? "~" : ""}${v}</b>${Math.abs(p.ecart) >= 0.5 ? ` <span class="${p.ecart > 0 ? "plus" : "moins"}">${p.ecart > 0 ? "sous-estimé" : "surestimé"}</span>` : ""}` : "–"}</td><td><span class="lacts"><button class="btn small ${p.rejouer ? "" : "ghost"}" data-act="rejouer" aria-pressed="${p.rejouer}" title="Continuer ou recommencer : le jeu revient dans Explorer, ta note reste">↻ ${p.rejouer ? "À rejouer" : "Rejouer"}</button><button class="btn small ghost" data-act="supprimer" title="Retirer de mes jeux">✕</button></span></td></tr>`; }).join("");
+  const l = listesPile(), v = S.pile.vue, q = norm($("#searchPile").value), ok = t => !q || norm(t).includes(q);
+  $("#nbPile").textContent = l.jouer.length + l.cours.length || "";
+  $("#pileVues").innerHTML = [["jouer", "À jouer"], ["cours", "En cours"], ["finis", "Finis"], ["ecartes", "Écartés"]].map(([c, t]) => `<button data-pvue="${c}" class="${c === v ? "on" : ""}" aria-pressed="${c === v}">${t} ${l[c].length}</button>`).join("");
+  $("#triPile").hidden = v !== "finis";
+  const aRejouer = id => !!(infoDe(id) || {}).rejouer, nbR = l.jouer.filter(aRejouer).length;
+  $("#pileFiltres").innerHTML = v === "jouer" && nbR && nbR < l.jouer.length ? [["", "Tout"], ["neuf", "Envies"], ["rejouer", "À rejouer"]].map(([c, t]) => `<button class="chip${S.pile.filtre === c ? " on" : ""}" data-pfiltre="${c}">${t}</button>`).join("") : "";
+  let cartes, n, info = "";
+  if (v === "finis") {
+    const tous = l.finis.map(p => ({ ...p, est: S.estimer[S.monde] ? S.estimer[S.monde]({ ...(S.parId.get(p.id) || {}), id: p.id, tags: p.tags }) : null }));
+    const rn = Scoring.centiles(tous.map(p => p.note)), re = Scoring.centiles(tous.map(p => (p.est ? p.est.score : 0)));
+    for (const p of tous) p.ecart = p.est ? rn(p.note) - re(p.est.score) : 0;   // + : mieux noté que ce que le système prévoyait
+    const t = $("#triFinis").value, f = tous.filter(p => ok(p.title)).sort(t === "estime" ? (x, y) => (y.est ? y.est.score : -1) - (x.est ? x.est.score : -1) : t === "ecart" ? (x, y) => Math.abs(y.ecart) - Math.abs(x.ecart) : (x, y) => y.note - x.note);
+    n = f.length; cartes = f.slice(0, S.pile.limite).map(p => carteJeu(p.id, p));
+    info = `${n} jeux${S.monde === "adultes" ? " 18+" : ""} · moyenne ${fmt(f.reduce((s, p) => s + p.note, 0) / (n || 1), 1)} · « prévu » : ce que Dig aurait deviné sans ta note, « ~ » sans avis du public`;
+  } else {
+    const f = l[v].filter(id => ok(titreDe(id)) && (v !== "jouer" || !nbR || !S.pile.filtre || aRejouer(id) === (S.pile.filtre === "rejouer")));
+    n = f.length; cartes = f.slice(0, S.pile.limite).map(id => carteJeu(id));
+    if (v === "jouer") info = "Tes envies, les jeux à rejouer et ceux que tu attendais et qui sont sortis, par note prévue.";
+  }
+  $("#pileInfo").textContent = info;
+  $("#pileListe").innerHTML = n ? `<ol class="list grilleS">${cartes.join("")}</ol>` : `<p class="empty">${q ? "Aucun jeu à ce nom." : { jouer: "Rien à jouer. Touche ♡ sur un jeu d'Explorer ou d'Aujourd'hui.", cours: "Aucun jeu en cours.", finis: "Aucun jeu fini.", ecartes: "Aucun jeu écarté." }[v]}</p>`;
+  $("#morePile").hidden = n <= S.pile.limite;
+  const o = $("#ficheCorps [data-fj]"); if (o && $("#ficheDlg").open) ficheJeu(o.dataset.id);
 }
 
 // ---------- actions ----------
@@ -807,7 +845,13 @@ $("#cloudBtn").addEventListener("click", async () => {
     else m.connecter();
   } catch (e) { toast("Synchro indisponible : " + (e.message || e)); }
 });
-$("#searchFinis").addEventListener("input", renderPile);
+$("#searchPile").addEventListener("input", () => { S.pile.limite = 48; renderPile(); });
+$("#pile").addEventListener("click", e => {
+  const v = e.target.closest("[data-pvue]"), f = e.target.closest("[data-pfiltre]"), c = e.target.closest("[data-pfiche]");
+  if (c) return ficheJeu(c.closest("[data-id]").dataset.id);
+  if (e.target.id === "morePile") { S.pile.limite += 48; return renderPile(); }
+  if (!v && !f) return; S.pile.limite = 48; if (v) S.pile.vue = v.dataset.pvue; if (f) S.pile.filtre = f.dataset.pfiltre; renderPile();
+});
 $("#triFinis").addEventListener("change", renderPile);
 $("#moreRecents").addEventListener("click", () => { S.limiteRecents += 40; rendre(); });
 $("#more").addEventListener("click", () => { S.limite += PAS; rendre(); });
