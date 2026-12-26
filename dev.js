@@ -11,7 +11,9 @@ const Dev = (() => {
   const lienSur = l => (/^https:\/\/[^\s"'<>]+$/i.test(l || "") ? l : null);
 
   // « 0.10 » > « 0.9 », « 38.2 » > « 30b ». null : pas comparables (« S3 » et « 0.4 »)
+  const FINI = /^(fini|termin|final|complete)/i;   // « Finished » du sheet : au-dessus de tout numéro
   function comparer(a, b) {
+    if (a && b && FINI.test(a) !== FINI.test(b)) return FINI.test(a) ? 1 : -1;
     const lire = v => { const m = /^(\D*)(.*)$/.exec(String(v || "").trim().toLowerCase().replace(/^v(?=\d)/, "")); return m[2] ? [m[1].trim(), m[2].match(/\d+|[a-z]+/g) || []] : null; };
     const x = lire(a), y = lire(b); if (!x || !y || x[0] !== y[0]) return null;
     for (let i = 0; i < Math.max(x[1].length, y[1].length); i++) {
@@ -75,7 +77,7 @@ const Dev = (() => {
 
   // ---------- affichage ----------
   const dateFr = d => (d ? new Date(d + "T12:00").toLocaleDateString("fr-FR", { day: "numeric", month: "short", ...(d.slice(0, 4) !== String(new Date().getFullYear()) ? { year: "numeric" } : {}) }) : "");
-  const vTxt = v => (/^\d/.test(v) ? "v" + v : v);
+  const vTxt = v => (/^\d\S*$/.test(v) ? "v" + v : v);
   const bt = (act, t, plein, plus = "") => `<button class="btn small ${plein ? "" : "ghost"}" data-dact="${act}" ${plus}>${t}</button>`;
   const lien = (u, t) => (lienSur(u) ? `<a class="lien" href="${esc(u)}" target="_blank" rel="noopener noreferrer">${t}</a>` : "");
   const liens = x => { const i = x.k.i || cleItch(x.e.url); return [i ? lien(`https://${i.split("/")[0]}.itch.io/${i.split("/")[1]}`, "itch.io") : "", x.k.pa || x.e.pa ? lien(`https://www.patreon.com/${encodeURIComponent(x.k.pa || x.e.pa)}`, "Patreon") : "", x.k.st ? lien(`https://store.steampowered.com/app/${+x.k.st}/`, "Steam") : "", x.id.startsWith("v:") ? lien(`https://vndb.org/${x.id.slice(2)}`, "VNDB") : "", !i && x.e.url && !/patreon\.com/.test(x.e.url) ? lien(x.e.url, "Page") : ""].filter(Boolean).join(" · "); };

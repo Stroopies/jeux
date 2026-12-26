@@ -2,7 +2,7 @@ const test = require("node:test"), assert = require("node:assert");
 const V = require("../../dev.js");
 test("versions : 0.10 après 0.9, lettres, saisons ; pas comparables = null", () => {
   for (const [a, b] of [["0.10", "0.9"], ["v0.10.0", "0.6.0"], ["38.2", "30b"], ["0.5.2.d", "0.5.2"], ["0.11.4.g", "0.5.2.d"], ["S3", "s2"], ["1.05", "0.51"], ["0.5b", "0.5a"]]) { assert.ok(V.comparer(a, b) > 0, `${a} > ${b}`); assert.ok(V.comparer(b, a) < 0, `${b} < ${a}`); }
-  assert.equal(V.comparer("0.5", "0.5.0"), 0); assert.equal(V.comparer("S3", "0.4"), null); assert.equal(V.comparer("Finished", "1.0"), null);
+  assert.equal(V.comparer("0.5", "0.5.0"), 0); assert.equal(V.comparer("S3", "0.4"), null); assert.ok(V.comparer("Terminé", "1.0") > 0); assert.ok(V.comparer("1.0", "Finished") < 0); assert.equal(V.comparer("Terminé", "Finished"), null);
 });
 const k = o => ({ id: "v:v1", t: "Mon Jeu", cr: "Studio", al: ["i:studio/mon-jeu"], pa: "studio", v: 50, n: 7, ver: "0.10", vd: "2026-04-04", ...o });
 test("nouvelle version signalée, la plus haute des sources l'emporte", () => {

@@ -16,9 +16,9 @@ def test_liens():
 
 def test_mineurs():
     """Règle absolue : au moindre doute, écarté. Une université reste possible."""
-    for tags, texte in ((["High School Student Heroine"], ""), (["Loli Heroine"], ""), ([], "You meet your classmates at school"), ([], "A 16 year old hero"), ([], "Teen romance"), ([], "Schoolgirl simulator"), (["University Student Heroine", "High School"], "")):
+    for tags, texte in ((["High School Student Heroine"], ""), (["Loli Heroine"], ""), ([], "You meet your classmates at school"), ([], "A 16 year old hero"), ([], "Teen romance"), ([], "Schoolgirl simulator"), (["University Student Heroine", "High School"], ""), (["Heroine with Small Breasts (Non-Loli)", "Loli Heroine"], ""), (["Student Heroine", "Magic School"], ""), (["Child Heroine"], "")):
         assert d.evoque_mineurs(tags, texte), (tags, texte)
-    for tags, texte in ((["University Student Heroine"], "Students of a university campus"), ([], "Not for minors. Childhood friends, all adults."), (["Childhood Friend Heroine"], "A knight and her dragon"), ([], "Run a tavern")):
+    for tags, texte in ((["University Student Heroine"], "Students of a university campus"), ([], "Not for minors. Childhood friends, all adults."), (["Childhood Friend Heroine"], "A knight and her dragon"), ([], "Run a tavern"), (["Heroine with Small Breasts (Non-Loli)", "Heroine with Children"], "")):
         assert not d.evoque_mineurs(tags, texte), (tags, texte)
 
 

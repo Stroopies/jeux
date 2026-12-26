@@ -32,6 +32,7 @@ MINEURS = re.compile(r"\b(lolis?|lolicon|shotas?|shotacon|under-?age\w*|minors|t
 SCOLAIRE = re.compile(r"\b(schools?|students?|classmates?|pupils?)\b", re.I)
 ADULTES = re.compile(r"\b(college|universit\w*|campus)\b", re.I)
 SANS_DANGER = re.compile(r"no (minors|lolis?|child\w*|underage)|(not|isn't) (for|suitable for|intended for) (minors|children|kids|teens)|childhood|(minors|children|kids) (are )?(not|prohibited|forbidden|should)", re.I)
+TAGS_CONTRAIRES = re.compile(r"\(non-loli\)$|^(heroine|hero|protagonist) with children$", re.I)   # étiquettes VNDB qui disent l'inverse, ou qu'un adulte a des enfants
 TAGS_ECARTES = ["high-school", "school", "teen", "loli", "shota"]
 ROLES = re.compile(r"^(Visual Novel|Role Playing|Adventure|Simulation|Action|Interactive Fiction|Platformer|Puzzle|Strategy|Card Game|Fighting|Shooter|Survival|Educational|Racing|Rhythm|Sports|Other)$")
 VERSION = re.compile(r"(?:\b(?:v(?:er(?:sion)?)?\.?|build|update|release|alpha|beta|patch|#)\s*)(\d+(?:\.\d+)*(?:\.?[a-z](?![a-z]))?)|\b(\d+(?:\.\d+)+(?:\.?[a-z](?![a-z]))?)", re.I)
@@ -42,7 +43,7 @@ _dernier = {}
 
 def evoque_mineurs(tags, texte):
     propre = SANS_DANGER.sub(" ", texte or "")
-    noms = [SANS_DANGER.sub(" ", t) for t in tags]
+    noms = [SANS_DANGER.sub(" ", t) for t in tags if not TAGS_CONTRAIRES.search(t)]
     if any(MINEURS.search(t) for t in noms) or MINEURS.search(propre):
         return True
     return any(SCOLAIRE.search(t) for t in [*noms, propre]) and not any(ADULTES.search(t) for t in [*tags, texte or ""])
