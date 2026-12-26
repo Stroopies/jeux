@@ -105,7 +105,7 @@ def test_robot_complet(monkeypatch, capsys, tmp_path):
     b = lambda i, t, a, g="Animation,Action": {"tconst": i, "titleType": "tvSeries", "primaryTitle": t, "originalTitle": t, "isAdult": "0", "startYear": str(a), "endYear": "\\N", "genres": g}
     an = dt.date.today().year
     film = {"tconst": "tt9", "titleType": "movie", "primaryTitle": "Le Chateau", "originalTitle": "Chato", "isAdult": "0", "startYear": "2004", "runtimeMinutes": "119", "genres": "Animation,Fantasy"}
-    src = {"basics": [film, b("tt1", "Bidule", 2020), b("tt2", "Machin", an), b("tt3", "Vraie série", 2020, "Drama")], "ratings": [{"tconst": i, "averageRating": n, "numVotes": v} for i, n, v in (("tt1", "8.8", "90000"), ("tt2", "7.5", "900"), ("tt3", "9.0", "90000"), ("tt9", "8.2", "500000"))],
+    src = {"basics": [film, b("tt1", "Bidule", 2020), b("tt2", "Machin", an), b("tt3", "Vraie série", 2020, "Drama"), b("tt4", "Tout neuf", an), b("tt5", "Série neuve", an, "Drama")], "ratings": [{"tconst": i, "averageRating": n, "numVotes": v} for i, n, v in (("tt1", "8.8", "90000"), ("tt2", "7.5", "900"), ("tt3", "9.0", "90000"), ("tt9", "8.2", "500000"))],
            "episode": [{"tconst": "e", "parentTconst": "tt1", "seasonNumber": "2", "episodeNumber": "1"}]}
     monkeypatch.setattr(f.fs, "telecharger", lambda nom: nom)
     monkeypatch.setattr(f.fs, "lignes", lambda nom: iter(src[nom.split(".")[1]]))
@@ -114,7 +114,7 @@ def test_robot_complet(monkeypatch, capsys, tmp_path):
 
     def appel(url, params=None, pause=0):
         if url == "/shows":
-            return [show(1, "tt1"), show(2, "tt2"), show(3, "tt3")] if params["page"] == 0 else None
+            return [show(1, "tt1"), show(2, "tt2"), show(3, "tt3"), show(4, "tt4"), show(5, "tt5")] if params["page"] == 0 else None
         return {**show(1, "tt1"), "_embedded": {"episodes": [{"season": 1, "airdate": hier}], "seasons": [{"number": 1, "premiereDate": "2020-01-01"}]}}
     monkeypatch.setattr(f.fs, "appel", appel)
     monkeypatch.setattr(f.fs, "vues_wikipedia", lambda ids: {i: 50 for i in ids})
@@ -142,7 +142,8 @@ def test_robot_complet(monkeypatch, capsys, tmp_path):
     monkeypatch.setattr(f.fs, "connexion", Col)
     assert f.main() == 0
     k = {x["id"]: x for x in json.loads(gzip.decompress(docs["anime_catalogue"]["gz"]))}
-    assert set(k) == {"tt1", "tt2", "tt9", "mal:8"} and k["tt1"]["de"] == hier and k["tt1"]["sa"] == 2 and k["tt2"]["l"] == "Japanese"
+    assert "c" not in k["tt4"] and k["tt4"]["w"] == 50 and "tt4" in [x[0] for x in json.loads(gzip.decompress(docs["anime_index"]["gz"]))]   # nouveauté sans aucun vote
+    assert set(k) == {"tt1", "tt2", "tt4", "tt9", "mal:8"} and k["tt1"]["de"] == hier and k["tt1"]["sa"] == 2 and k["tt2"]["l"] == "Japanese"
     assert [e[0] for e in k["tt1"]["se"]] == [5, 6] and k["tt1"]["mn"] == 8.6 and "isekai" in k["tt1"]["th"]
     assert k["tt9"]["fi"] and k["tt9"]["tf"] == "Le Château" and k["tt9"]["n"] == 8.2 and k["tt9"]["mn"] == 8.7 and k["tt9"]["d"] == "2004-11-20" and k["mal:8"]["img"].endswith("1/8.jpg")
     assert docs["mal_films"]["ids"] == ["tt9"] and len(json.loads(gzip.decompress(docs["mal_liens"]["gz"]))) == 4

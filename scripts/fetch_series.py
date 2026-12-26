@@ -122,6 +122,16 @@ def frais(f, aujourdhui, apres=FRAIS_APRES):
     return j(-FRAIS_AVANT) <= (f.get("debut") or "") <= j(apres)
 
 
+def ajouter_neuves(cat, fiches, aujourdhui, garder=lambda s: True):
+    """Ajoute à `cat` les séries toutes neuves sans assez de votes (`garder` : lesquelles) ; rend les identifiants de toutes les nouveautés de `cat`."""
+    neuves = set(sorted((i for i, f in fiches.items() if frais(f, aujourdhui) and f.get("type") not in HORS_SERIE), key=lambda i: -fiches[i]["poids"])[:FRAIS_MAX])
+    manquent = neuves - set(cat)
+    if manquent:   # fichiers d'IMDb relus depuis le disque
+        lus = catalogue(lignes("/tmp/title.basics.tsv.gz"), lignes("/tmp/title.ratings.tsv.gz"), neuves=manquent)
+        cat.update({i: s for i, s in lus.items() if i in manquent and garder(s)})
+    return neuves & set(cat)
+
+
 def index_tvmaze(ids):
     """Toutes les fiches TVmaze utiles (`ids` et nouveautés), par identifiant IMDb : l'index complet tient en ~350 pages de 250 séries."""
     jour = dt.date.today().isoformat()
@@ -440,12 +450,8 @@ def main():
     fiches = index_tvmaze(cat)
     print(f"TVmaze : {len(fiches)} fiches reliées ({(time.time() - debut) / 60:.1f} min)")
 
-    neuves = set(sorted((i for i, f in fiches.items() if frais(f, aujourdhui) and f.get("type") not in HORS_SERIE), key=lambda i: -fiches[i]["poids"])[:FRAIS_MAX])
-    sans_votes = neuves - set(cat)
-    if sans_votes:
-        # relu depuis le disque : ces séries n'ont pas encore 100 votes dans le fichier d'IMDb
-        cat |= {i: s for i, s in catalogue(lignes("/tmp/title.basics.tsv.gz"), lignes("/tmp/title.ratings.tsv.gz"), neuves=sans_votes).items() if i in sans_votes}
-    print(f"Nouveautés : {len(neuves)} séries commencées depuis {FRAIS_AVANT} jours ou d'ici {FRAIS_APRES}, dont {len(sans_votes & set(cat))} à moins de 100 votes ({(time.time() - debut) / 60:.1f} min)")
+    neuves = ajouter_neuves(cat, fiches, aujourdhui)
+    print(f"Nouveautés : {len(neuves)} séries commencées depuis {FRAIS_AVANT} jours ou d'ici {FRAIS_APRES}, dont {sum(cat[i]['votes'] < 100 for i in neuves)} à moins de 100 votes ({(time.time() - debut) / 60:.1f} min)")
 
     votes = {i: s["votes"] for i, s in cat.items() if s["votes"] >= 300}
     releves = lire_releves(db, aujourdhui)

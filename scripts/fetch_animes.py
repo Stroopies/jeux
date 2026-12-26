@@ -238,14 +238,17 @@ def choisir(cat, fiches, moment, aujourdhui, derniers, mal, debuts):
     m = sorted((s for s in cat.values() if c(s) >= SCORE_MIN), key=lambda s: -c(s))[:MEILLEURS_MAX]
     d = lambda s: debuts.get(s["id"]) or (fiches.get(s["id"]) or {}).get("debut") or ""
     n = [s for s in cat.values() if depuis <= d(s) <= j and ((s["note"] or 0) >= NOUV_NOTE and s["votes"] >= NOUV_VOTES or mal.get(s["id"], (0, 0))[0] >= NOUV_NOTE and mal[s["id"]][1] >= 3000)]
-    p = sorted((s for s in cat.values() if s["id"] in moment), key=lambda s: -moment[s["id"]])
+    p = sorted((s for s in cat.values() if s["id"] in moment and (s.get("film") or d(s) <= j)), key=lambda s: -moment[s["id"]])
     return m, n, p[:MOMENT_MAX] + [s for s in p[MOMENT_MAX:] if derniers.get(s["id"], "") >= depuis]
 
 
 def compact(s, f, ep, moment, dernier, themes, mal, et=(), info=None, fin=None):
     k = fs.compact({**s, "note": s["note"] or 0}, f, ep, moment, dernier, themes, fin)
     info = info or {}
-    k["c"] = score(s["note"], s["votes"], mal)
+    if mal or s["votes"] >= 100:
+        k["c"] = score(s["note"], s["votes"], mal)
+    else:
+        k.pop("c", None)   # trop neuf : pas de score plutôt qu'un score moyen inventé
     if mal:
         k["mn"], k["mv"] = mal
     if et:
@@ -338,6 +341,8 @@ def main():
     ep = fs.compter_episodes(fs.lignes(fs.telecharger("title.episode.tsv.gz")), cat, fs.lignes(ratings))
     fiches = fs.index_tvmaze(toutes)   # toutes les séries : l'index du jour, gardé en cache, sert aussi au robot des séries
     print(f"IMDb : {len(cat)} animés à 100 votes ou plus · TVmaze : {sum(i in fiches for i in cat)} fiches {chrono()}")
+    neuves = fs.ajouter_neuves(cat, fiches, aujourdhui, fs.est_anime)   # avant MyAnimeList, pour qu'elles y soient reliées aussi
+    print(f"Nouveautés : {len(neuves)} animés commencés depuis {fs.FRAIS_AVANT} jours ou d'ici {fs.FRAIS_APRES}, dont {sum(cat[i]['votes'] < 100 for i in neuves)} à moins de 100 votes")
     fs.est_anime = lambda s: False     # à partir d'ici, les outils des séries ne doivent plus écarter les dessins animés
 
     appel_wiki, cle = fs.appel_wikimedia(), os.environ.get("MAL_CLIENT_ID", "").strip()
@@ -371,6 +376,7 @@ def main():
 
     an, vues = aujourdhui.year, {}
     cand = [s["id"] for s in sorted((s for s in cat.values() if s["id"].startswith("tt") and (s["votes"] >= 300 and (not s["fin"] or s["fin"] >= an - 1) and (not s.get("film") or (s["annee"] or 0) >= an - 2) or s["votes"] >= 15000)), key=lambda s: -s["votes"])[:VUES_CANDIDATS]]
+    cand += sorted(neuves - set(cand))
     try:
         vues = fs.vues_wikipedia(cand)
     except Exception as e:   # panne non bloquante
@@ -379,11 +385,12 @@ def main():
     derniers, fins = fs.derniers_episodes(moment, cat, fiches, aujourdhui, animes=True)
     derniers.update({i: d for i, d in debuts.items() if len(d) == 10 and d <= aujourdhui.isoformat()})   # un film : sa sortie
     m, n, p = choisir(cat, fiches, moment, aujourdhui, derniers, mal, debuts)
+    print(f"Nouveautés : {sum(i in mal for i in neuves)} notées sur MyAnimeList, {sum(i in vues for i in neuves)} avec des vues, {sum(s['id'] in neuves for s in p)} dans les populaires, {sum(s['id'] in neuves for s in p[:50])} dans les 50 premiers")
     print(f"Vues connues : {len(vues)} sur {len(cand)} · meilleurs : {len(m)} · nouveaux : {len(n)} · du moment : {len(p)} ({mode}) {chrono()}")
     if not listes:
         return 0
-    index = fs.paquet([[s["id"], s["titre"], s["annee"], s["note"], s["votes"]] for s in sorted(cat.values(), key=lambda s: -s["votes"]) if s["note"]])
-    idx, pannes, memo = fs.index_titres(cat), 0, {}
+    index = fs.paquet([[s["id"], s["titre"], s["annee"], s["note"], s["votes"]] for s in sorted(cat.values(), key=lambda s: -max(s["votes"], 10 * moment.get(s["id"], 0) if s["id"] in neuves else 0)) if s["note"] or s["id"] in neuves])
+    idx, pannes, memo = fs.index_titres({i: s for i, s in cat.items() if i not in neuves or s["votes"] >= 100}), 0, {}   # une nouveauté homonyme ne doit pas brouiller sa liste
 
     def dates(i):
         nonlocal pannes
