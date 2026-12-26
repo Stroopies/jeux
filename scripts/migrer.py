@@ -6,6 +6,7 @@ Relancé : ne reprend que ce qui a changé dans l'ancien projet depuis la copie,
 import datetime as dt
 import json
 import os
+import re
 import sys
 
 AUTH = "https://identitytoolkit.googleapis.com/v1/projects/{}/accounts:{}"
@@ -19,6 +20,15 @@ def ouvrir(secret):
     info = json.loads(os.environ[secret])
     c = service_account.Credentials.from_service_account_info(info)
     return info["project_id"], firestore.Client(project=info["project_id"], credentials=c), AuthorizedSession(c.with_scopes(["https://www.googleapis.com/auth/cloud-platform"]))
+
+
+def motif(r):
+    """Le code d'erreur de Google en majuscules, sans la phrase qui le suit (elle peut nommer un compte)"""
+    try:
+        e = r.json().get("error", {})
+        return " ".join([str(e.get("status", ""))] + re.findall(r"^[A-Z_]{6,}", str(e.get("message", ""))) + [str(d.get("reason", "")) for d in e.get("details", [])])
+    except ValueError:
+        return "réponse illisible"
 
 
 def compte_a_creer(u):
@@ -51,7 +61,7 @@ def main():
     r = sa.post(AUTH.format(pa, "lookup"), json={"localId": [uid]})
     comptes = r.json().get("users") if r.ok else None
     if not comptes or not comptes[0].get("email"):
-        sys.exit(f"Compte introuvable dans l'ancien projet (code {r.status_code}) : rien n'est fait.")
+        sys.exit(f"Compte introuvable dans l'ancien projet (code {r.status_code}, {motif(r)}) : rien n'est fait.")
     r = sn.post(AUTH.format(pn, "lookup"), json={"email": [comptes[0]["email"]]})
     deja = (r.json().get("users") or []) if r.ok else sys.exit(f"Comptes du nouveau projet illisibles (code {r.status_code}) : rien n'est fait.")
     if deja and deja[0]["localId"] != uid:
