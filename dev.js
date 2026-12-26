@@ -103,7 +103,7 @@ const Dev = (() => {
   function ligneD(x) {
     return `<li class="lrow" data-did="${esc(x.id)}"><span class="jeuL"><button class="mini ouvreD" data-dact="fiche" aria-label="Voir la fiche de ${esc(x.titre)}"><span>${esc((x.titre || "?")[0])}</span>${image(x)}</button><span><button class="titreD" data-dact="fiche">${esc(x.titre)}</button>${x.neuf ? ` <span class="badge st">${x.neuf === "maj" ? "mis à jour" : "nouvelle version"}</span>` : ""}
       <span class="sub">${[btCr(x), liens(x)].filter(Boolean).join(" · ")}</span><span class="sub">${etatV(x)}</span></span></span>
-      <span class="lacts">${x.neuf || !x.e.vj && !x.e.vjd ? bt("ajour", x.v ? `✓ Joué à la ${esc(vTxt(x.v[0]))}` : "✓ J'y ai joué", !!x.neuf) : ""}${btAJ(x)}${btNote(x)}${bt("version", "✎ Version")}${bt("retirer", "✕", false, 'title="Ne plus suivre" aria-label="Ne plus suivre"')}</span></li>`;
+      <span class="lacts">${x.neuf || !x.e.vj && !x.e.vjd ? bt("ajour", x.v ? `✓ Joué à la ${esc(vTxt(x.v[0]))}` : "✓ J'y ai joué", !!x.neuf) : ""}${x.e.s === "suivi" ? btAJ(x) : ""}${btNote(x)}${bt("version", "✎ Version")}${bt("retirer", "✕", false, 'title="Ne plus suivre" aria-label="Ne plus suivre"')}</span></li>`;
   }
   function carteD(x) {
     const suivi = x.e.s === "suivi", k = x.k;
