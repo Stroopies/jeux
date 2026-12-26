@@ -331,7 +331,7 @@ def main():
                 continue
             x, m = par.get(i) or {}, re.search(r"store\.steampowered\.com/app/(\d+)", e.get("url") or "")
             j = fiches.get(int(m[1])) if m else None
-            if not j and not m and not x.get("st"):
+            if not j and not m and not x:   # déjà reconnu sur itch.io ou VNDB : un simple homonyme Steam (« Under Contract ») ne suffit pas
                 j = trouver_steam(e.get("t"), steam)
             if j and evoque_mineurs([], j[1] + " " + j[5]):
                 ecartes.add(i)
