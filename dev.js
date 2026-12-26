@@ -166,8 +166,8 @@ const Dev = (() => {
       <h3>${esc(x.titre)}${x.neuf ? ` <span class="badge st">${x.neuf === "maj" ? "mis à jour" : "nouvelle version"}</span>` : ""}</h3><div class="sub">${[btCr(x), liens(x)].filter(Boolean).join(" · ")}</div>
       <p>${etatV(x)}</p>${k.n && k.v >= 5 ? `<div class="sub"><b>${dec1(k.n)}</b>/10 sur VNDB (${k.v} votes)</div>` : ""}${k.p ? `<div class="sub">n° ${k.p} des jeux 18+ populaires sur itch.io</div>` : ""}${k.d ? `<div class="sub">Première sortie : ${dateFr(k.d.length === 10 ? k.d : "") || esc(k.d)}</div>` : ""}${(k.pf || []).length ? `<div class="sub">${k.pf.map(p => ({ windows: "Windows", osx: "Mac", linux: "Linux", android: "Android", html: "Navigateur" })[p] || esc(p)).join(", ")}</div>` : ""}
       ${texte ? `<p class="texteD"><span class="badge gray">EN</span> ${esc(texte)}</p>` : ""}${gr.length ? `<div class="alltags">${gr.map(g => `<span class="tag">${esc(g)}</span>`).join("")}</div>` : ""}
-      <div class="lacts">${x.neuf ? bt("ajour", x.v ? `✓ Joué à la ${esc(vTxt(x.v[0]))}` : "✓ J'y ai joué", true) : ""}${bt("suivre", suivi ? "★ Suivi" : "☆ Suivre", suivi && !x.neuf)}${x.e.s === "non" ? "" : btAJ(x)}${suivi ? bt("version", "✎ Version") : ""}${btNote(x)}${suivi ? "" : x.e.s === "non" ? bt("retablir", "Rétablir") : bt("non", "Pas pour moi")}</div></div>`;
-    if (!dlg.open) dlg.showModal(); dlg.scrollTop = haut;
+      ${Captures.joue(x) ? Captures.bande(x.j || x.id) : ""}<div class="lacts">${x.neuf ? bt("ajour", x.v ? `✓ Joué à la ${esc(vTxt(x.v[0]))}` : "✓ J'y ai joué", true) : ""}${bt("suivre", suivi ? "★ Suivi" : "☆ Suivre", suivi && !x.neuf)}${x.e.s === "non" ? "" : btAJ(x)}${suivi ? bt("version", "✎ Version") : ""}${btNote(x)}${suivi ? "" : x.e.s === "non" ? bt("retablir", "Rétablir") : bt("non", "Pas pour moi")}</div></div>`;
+    if (!dlg.open) dlg.showModal(); dlg.scrollTop = haut; Captures.peupler();
     if (!details.has(x.id) && x.id.startsWith("v:")) {
       details.set(x.id, {});
       fetch("https://api.vndb.org/kana/vn", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ filters: ["id", "=", x.id.slice(2)], fields: "description,screenshots.url", results: 1 }) }).then(r => (r.ok ? r.json() : Promise.reject())).then(r => {
@@ -179,9 +179,9 @@ const Dev = (() => {
   function rendre() {
     const onglet = $("#ongletDev"); if (!onglet) return;
     onglet.hidden = S.monde !== "adultes";
-    if (onglet.hidden) { if ($("#dev").classList.contains("on")) $('#tabs [data-tab="aujourdhui"]').click(); return; }
+    if (onglet.hidden) { if ($("#dev").classList.contains("on")) $('#tabs [data-tab="aujourdhui"]').click(); Captures.rendre(); return; }
     const xs = D.xs = tous(), cr = suivisCr(D.etat), nb = xs.filter(x => x.neuf).length; D.parId = new Map(xs.map(x => [x.id, x]));
-    $("#nbDev").textContent = nb || ""; rafraichir();
+    $("#nbDev").textContent = nb || ""; rafraichir(); Captures.rendre();
     const sig = JSON.stringify(xs.filter(x => x.e.aj || x.j && x.e.s === "suivi").map(x => [x.id, x.neuf, x.v, x.e.vj, x.k.img, x.e.aj, x.j])); if (S.pret && sig !== D.sigAJ) { D.sigAJ = sig; renderPile(); }
     if (!$("#dev").classList.contains("on")) return;
     $("#devVues").innerHTML = [["suivis", `Suivis${nb ? ` · ${nb}` : ""}`], ["itch", "itch.io"], ["patreon", "Patreon"], ["createurs", "Créateurs"]].map(([v, t]) => `<button data-dvue="${v}" class="${D.vue === v ? "on" : ""}" aria-pressed="${D.vue === v}">${t}</button>`).join("");
@@ -290,6 +290,6 @@ const Dev = (() => {
     $("#devDlg form").addEventListener("submit", e => { if (e.submitter && e.submitter.value === "cancel") return; e.preventDefault(); valider(); });
     rendre();
   }
-  return { init, ouvrir, fermer, rendre, comparer, actuelle, nouveau, fusion, createurs, jeuxDe, selection, aJouer, pourPile, oublierAJ, carteAJ, etatV, bt, vTxt, D };
+  return { init, ouvrir, fermer, rendre, fiche, comparer, actuelle, nouveau, fusion, createurs, jeuxDe, selection, aJouer, pourPile, oublierAJ, carteAJ, etatV, bt, vTxt, D };
 })();
 if (typeof module !== "undefined") module.exports = Dev;

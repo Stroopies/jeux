@@ -39,12 +39,12 @@ function majNuage(nu) {
   b.classList.toggle("on", nu.etat === "ok");
   b.classList.toggle("bad", nu.etat === "erreur");
   if (nu.err && nu.etat !== "ok") toast("Synchro : " + nu.err);
-  if (nu.user) import("./nuage.js?v=decbb837").then(m => m.NU.user && (Series.ouvrir(m), Animes.ouvrir(m), Films.ouvrir(m), Mangas.ouvrir(m), Livres.ouvrir(m), Dev.ouvrir(m))); else if (nu.etat === "hors" && !nu.err) { Series.fermer(); Animes.fermer(); Films.fermer(); Mangas.fermer(); Livres.fermer(); Dev.fermer(); Recherches.effacer(); }
+  if (nu.user) import("./nuage.js?v=7d3000cc").then(m => m.NU.user && (Series.ouvrir(m), Animes.ouvrir(m), Films.ouvrir(m), Mangas.ouvrir(m), Livres.ouvrir(m), Dev.ouvrir(m), Captures.ouvrir(m))); else if (nu.etat === "hors" && !nu.err) { Series.fermer(); Animes.fermer(); Films.fermer(); Mangas.fermer(); Livres.fermer(); Dev.fermer(); Captures.fermer(); Recherches.effacer(); }
 }
 const dejaConnecte = () => { try { return !!localStorage.getItem("pioche.nuage"); } catch { return false; } };
 async function chargerNuage() {
   if (S.nuage) return S.nuage;
-  const m = await import("./nuage.js?v=decbb837");
+  const m = await import("./nuage.js?v=7d3000cc");
   await m.init({
     lire: () => S.etat,
     ecrire: e => { S.etat.jeux = e.jeux; suivreAlias(); S.etat.reglages = { ...S.etat.reglages, ...e.reglages }; sauverLocal(); appliquerReglages(); rendre(); },
@@ -607,9 +607,9 @@ function ficheJeu(id) {
   $("#ficheCorps").innerHTML = `<div class="ficheD" data-id="${esc(id)}"${lieDev(id) ? ` data-did="${esc(lieDev(id).id)}"` : ""} data-fj><div class="grandeD jeu">${imageJeu(id)}</div><div class="tete"><h3>${esc(titreDe(id))}${badgesJeu(id)}</h3>${blocPrevu(e || prevuDe(id))}</div>
     <div class="sub">${esc(infosJeu(id))}${a ? ` · <a class="lien" href="https://store.steampowered.com/app/${+a}/" target="_blank" rel="noopener">Steam</a> · <a class="lien" href="https://steamdb.info/app/${+a}/" target="_blank" rel="noopener">SteamDB</a>` : g && g.article ? ` · <a class="lien" href="${esc(g.article)}" target="_blank" rel="noopener">Wikipédia</a>` : ""}</div>
     ${lieDev(id) ? `<p>${Dev.etatV(lieDev(id))}</p>` : ""}${typeof (i.note ?? (p && p.note)) === "number" ? `<p>Ta note : <b>★ ${fmt(i.note ?? p.note)}/10</b></p>` : ""}${res ? `<p class="texteD">${esc(res)}</p>` : ""}${tags.length ? `<div class="alltags">${tags.map(t => `<span class="tag">${esc(t)}</span>`).join("")}</div>` : ""}
-    <div class="lacts">${boutonsJeu(id)}${fini ? bJ("supprimer", "✕", false, 'title="Retirer de mes jeux" aria-label="Retirer de mes jeux"') : ""}${g ? bJ("monde", estAdulte(g) ? "Ranger dans les jeux" : "Ranger dans les 18+") : ""}</div>
+    ${mondeId(id) === "adultes" && (["encours", "pause", "fini"].includes(i.statut) || typeof (i.note ?? (p && p.note)) === "number") ? Captures.bande(id) : ""}<div class="lacts">${boutonsJeu(id)}${fini ? bJ("supprimer", "✕", false, 'title="Retirer de mes jeux" aria-label="Retirer de mes jeux"') : ""}${g ? bJ("monde", estAdulte(g) ? "Ranger dans les jeux" : "Ranger dans les 18+") : ""}</div>
     ${r && r.score != null && !fini ? expliquer(r) : e ? `<div class="expl"><b>Ce que Dig aurait deviné sans ta note : ${e.partiel ? "~" : ""}${fmt(e.prevu, 1)}</b><p>${sur100(e.part)} % tes goûts (${fmt(e.gouts, 1)}) + ${100 - sur100(e.part)} % avis du public (${e.public == null ? "inconnu" : fmt(e.public, 1)})</p><ul>${cite(e.a.plus)}${cite(e.a.moins)}</ul></div>` : ""}</div>`;
-  if (!dlg.open) dlg.showModal(); dlg.scrollTop = haut;
+  if (!dlg.open) dlg.showModal(); dlg.scrollTop = haut; Captures.peupler();
 }
 function renderPile() {
   const pd = S.monde === "adultes" ? Dev.pourPile() : { aj: [], lies: new Map() }, dev = pd.aj; S.lies = pd.lies;
@@ -977,8 +977,8 @@ $("#importBtn").addEventListener("click", () => $("#importFichier").click());
 $("#importFichier").addEventListener("change", async e => { const f = e.target.files[0]; e.target.value = ""; if (f) importer(await f.text()); });
 
 let media0 = "accueil"; try { media0 = sessionStorage.getItem("pioche.media") || media0; } catch {}
-if (dejaConnecte()) { $("#cloudBtn").textContent = "Connexion…"; import("./nuage.js?v=decbb837").then(m => m.prechauffer()).catch(() => {}); }   // sans attendre les données des jeux
-choisirMedia(media0); Series.init(); Animes.init(); Films.init(); Mangas.init(); Livres.init(); Dev.init(); MesGouts.init(); Recherches.init();
+if (dejaConnecte()) { $("#cloudBtn").textContent = "Connexion…"; import("./nuage.js?v=7d3000cc").then(m => m.prechauffer()).catch(() => {}); }   // sans attendre les données des jeux
+choisirMedia(media0); Series.init(); Animes.init(); Films.init(); Mangas.init(); Livres.init(); Dev.init(); Captures.init(); MesGouts.init(); Recherches.init();
 $("#rechBtn").addEventListener("click", () => ({ films: Films, animes: Animes, mangas: Mangas, livres: Livres }[document.body.dataset.media] || Series).ouvrirRecherche());
 init();
 
@@ -986,7 +986,7 @@ init();
 // en mémoire des jours, sans bouton pour recharger (liens de Gaylor invisibles sur son téléphone, 26/12/2026). Jamais pendant une saisie.
 const Version = {
   empreintes: html => (html.match(/\?v=\w+/g) || []).join(),
-  occupe: () => !!document.querySelector("dialog[open]") || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || ""),
+  occupe: () => Captures.occupe() || !!document.querySelector("dialog[open]") || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || ""),
   async verifier() {
     try {
       const ici = Version.empreintes([...document.querySelectorAll('link[rel="stylesheet"], script[src]')].map(e => e.getAttribute("href") || e.getAttribute("src")).join(" "));

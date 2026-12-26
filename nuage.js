@@ -148,6 +148,15 @@ export async function ecrireEtats(media, lot) {
   await fs.setDoc(doc, { series }, { mergeFields: ids.map(id => new fs.FieldPath("series", id)) });
 }
 
+// Images de ses captures (jeux 18+), privées : un document par image, `id_m` pour la vignette
+const docCapture = id => fb.fs.doc(fb.db, "utilisateurs", NU.user.uid, "dig", "capture_" + id);
+export async function ecrireCapture(id, grande, mini) {
+  const { db, fs } = fb, b = fs.writeBatch(db), maj = Date.now();
+  b.set(docCapture(id), { img: fs.Bytes.fromUint8Array(grande), maj }); b.set(docCapture(id + "_m"), { img: fs.Bytes.fromUint8Array(mini), maj }); await b.commit();
+}
+export async function lireCapture(id) { const s = await fb.fs.getDoc(docCapture(id)); return s.exists() ? s.data().img.toUint8Array() : null; }
+export async function effacerCapture(id) { const b = fb.fs.writeBatch(fb.db); b.delete(docCapture(id)); b.delete(docCapture(id + "_m")); await b.commit(); }
+
 function arreter() { stop?.(); stop = null; ref = null; }
 
 // Appelé par app.js à chaque changement local

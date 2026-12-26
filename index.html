@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Dig">
-<link rel="stylesheet" href="style.css?v=7fc495fc">
+<link rel="stylesheet" href="style.css?v=2d50b70f">
 </head>
 <body>
 <header>
@@ -50,6 +50,7 @@
     <button data-tab="explorer">Explorer</button>
     <button data-tab="avenir">À venir</button>
     <button data-tab="dev" id="ongletDev" hidden>En développement <span class="nb" id="nbDev"></span></button>
+    <button data-tab="captures" id="ongletCapt" hidden>Captures</button>
     <button data-tab="pile">Mes jeux <span class="nb" id="nbPile"></span></button>
     <button data-tab="gouts">Mes goûts</button>
   </nav>
@@ -64,6 +65,14 @@
     <h2 class="gap">Sorties récentes <span class="hint" id="nouvHint"></span></h2>
     <ol class="list" id="nouvList"></ol>
     <button class="btn ghost more" id="moreRecents" hidden>Afficher plus</button>
+  </section>
+
+  <!-- Captures (18+) -->
+  <section id="captures" class="tab">
+    <p class="meta">Tes images des meilleurs moments, rangées par jeu, tes préférés d'abord. Elles sont privées.</p>
+    <input id="captCherche" type="search" placeholder="Rechercher un de tes jeux…" autocomplete="off">
+    <div id="captListe"></div>
+    <input id="captFichier" type="file" accept="image/*" multiple hidden>
   </section>
 
   <!-- Explorer -->
@@ -142,6 +151,19 @@
 <dialog id="ficheDlg"><div id="ficheCorps" tabindex="-1" autofocus></div><form method="dialog" class="actions"><button class="btn ghost">Fermer</button></form></dialog>
 <dialog id="rechDlg"><input id="rechTxt" type="search" placeholder="Titre ou lien IMDb…" aria-label="Rechercher une série"><div id="rechRec"></div><div id="rechRes"></div><form method="dialog" class="actions"><button class="btn ghost">Fermer</button></form></dialog>
 <dialog id="testDlg"><div id="testCorps"></div><form method="dialog" class="actions"><button class="btn ghost">Arrêter pour l'instant</button></form></dialog>
+<dialog id="captAjout">
+  <form method="dialog">
+    <h3 id="captATitre"></h3>
+    <p class="zoneCapt">Colle une capture (Ctrl + V), glisse des images ici, ou choisis-les.</p>
+    <div class="actions"><button class="btn ghost">Annuler</button><button type="button" class="btn" id="captChoisir">Choisir des images</button></div>
+  </form>
+</dialog>
+<dialog id="captDlg">
+  <div class="captTete"><b id="captTitre"></b><span class="meta" id="captNb"></span></div>
+  <div class="captVue"><button class="btn ghost" id="captAvant" aria-label="Capture précédente">‹</button><img id="captImg" alt=""><button class="btn ghost" id="captApres" aria-label="Capture suivante">›</button></div>
+  <input id="captTxt" maxlength="200" autocomplete="off" placeholder="Un mot sur ce moment (facultatif)" aria-label="Légende">
+  <form method="dialog" class="actions"><button type="button" class="btn ghost" id="captOter">Supprimer</button><button class="btn" autofocus>Fermer</button></form>
+</dialog>
 <dialog id="chapDlg">
   <form method="dialog">
     <h3 id="chapTitre"></h3>
@@ -191,8 +213,9 @@
 <script src="films.js?v=4b5882bc"></script>
 <script src="mangas.js?v=8482397d"></script>
 <script src="livres.js?v=b8e6195c"></script>
-<script src="dev.js?v=72fcfbc5"></script>
+<script src="dev.js?v=17d3d64a"></script>
+<script src="captures.js?v=b42e0790"></script>
 <script src="gouts.js?v=1e7b6906"></script>
-<script src="app.js?v=27c6818f"></script>
+<script src="app.js?v=44cfe833"></script>
 </body>
 </html>
