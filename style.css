@@ -211,6 +211,10 @@ header{position:relative}
 #pileVues{max-width:560px}#pileVues button{white-space:nowrap}.triT[hidden]{display:none}
 .card.cs.cj{grid-template-columns:minmax(0,1fr)}.ficheD .tete{margin-top:.7rem;align-items:center}.ficheD .tete h3{margin:0}.cj .ph{display:grid;place-items:center;height:100%;color:var(--mut);font-weight:700;font-size:1.3rem}.cj .titreS{overflow-wrap:anywhere}.cj .actsS{align-items:center}.grandeD.jeu{aspect-ratio:460/215}.grandeD.jeu.vide{aspect-ratio:auto;height:90px}.ficheD .expl{margin-top:1rem}
 @media (max-width:520px){.card.cs.cj{grid-template-columns:104px minmax(0,1fr)}#pileVues button{font-size:.88rem;padding:.5rem .15rem}}
-.favs{margin-top:.45rem}.favs .chip{display:inline-flex;align-items:center;gap:.1rem;padding:.1rem .5rem}.favs .chip .lien{margin:0;padding:.2rem .25rem;min-height:32px;text-decoration:none;color:inherit}#chapPlusL{margin:.7rem 0}#chapPlusL[hidden]{display:none}
+#chapPlusL{margin:.7rem 0}#chapPlusL[hidden]{display:none}
 #chapDlg #chapPlusL{flex-direction:row;display:flex;align-items:center;justify-content:flex-start;gap:.5rem}#chapDlg #chapPlusL[hidden]{display:none}#chapPlus{width:auto;margin:0}#mangasCorps details.bloc{margin-top:1rem}
 @media (max-width:700px){.sousnav{overflow-x:auto;scrollbar-width:none}.sousnav button{flex:1 0 auto;white-space:nowrap;padding:.6rem .45rem}}
+.grilleFav{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,420px),1fr));gap:.7rem}.plain li.carteFav{display:grid;grid-template-columns:64px minmax(0,1fr);gap:.9rem;align-items:start;padding:.8rem;border:1px solid var(--line);border-radius:14px;margin:0}
+.teteFav{display:flex;justify-content:space-between;align-items:baseline;gap:.8rem}.teteFav .meta{white-space:nowrap}.favs{display:flex;flex-wrap:wrap;gap:.4rem;margin-top:.55rem}
+.fav{min-width:44px;min-height:36px;padding:.2rem .6rem;border:0;border-radius:9px;background:var(--panel2);color:inherit;font:inherit;font-weight:600;font-variant-numeric:tabular-nums;cursor:pointer}.fav b{color:var(--acc);margin-left:1px}.fav.ajout{background:none;padding:.2rem .35rem;font-weight:400;font-size:.85rem;opacity:.75}.fav:hover,.fav.ajout:hover{opacity:1;filter:brightness(1.25)}#chapOter{margin-right:auto}#chapOter[hidden]{display:none}
+details .grilleFav{margin-top:.8rem}.grilleFav+h2{margin-top:1.6rem}
