@@ -75,9 +75,10 @@ const Dev = (() => {
     itch: { p: ["Populaires", x => x.k.p ? -x.k.p : null], pn: ["Nouveaux et populaires", x => x.k.pn ? -x.k.pn : null], maj: ["Mis à jour", x => x.k.p && x.maj] },
     patreon: { p: ["Populaires", x => x.k.pa ? x.k.v || 0 : null], note: ["Mieux notés", x => x.k.pa && x.k.v >= 20 ? x.k.n : null], maj: ["Mis à jour", x => x.k.pa && x.maj] },
   };
+  // Un jeu noté quitte itch.io et Patreon (demande de Gaylor, 26/12/2026) : il reste dans Suivis, dans la page de son créateur et dans la recherche
   function selection(xs, vue, tri, { genre = "", sansSteam = false, q = "" } = {}) {
     const f = (TRIS[vue][tri] || TRIS[vue].p)[1], nq = plat(q);
-    return xs.map(x => [f(x), x]).filter(([v, x]) => v != null && v !== false && v !== "" && x.e.s !== "non" && (!genre || (x.k.gi || x.k.g || []).includes(genre)) && !(sansSteam && x.k.st) && (!nq || plat(x.titre).includes(nq) || plat(x.cr).includes(nq)))
+    return xs.map(x => [f(x), x]).filter(([v, x]) => v != null && v !== false && v !== "" && x.e.s !== "non" && (x.e.n == null || nq) && (!genre || (x.k.gi || x.k.g || []).includes(genre)) && !(sansSteam && x.k.st) && (!nq || plat(x.titre).includes(nq) || plat(x.cr).includes(nq)))
       .sort((a, b) => (a[0] < b[0] ? 1 : a[0] > b[0] ? -1 : 0)).map(l => l[1]);
   }
 
@@ -125,7 +126,7 @@ const Dev = (() => {
     const trouves = nq ? xs.filter(x => !x.e.s && x.k.id && ok(x) && !autres.includes(x)).slice(0, 12) : [], non = xs.filter(x => x.e.s === "non" && ok(x)).sort(parNom);
     const puces = [...cr].sort((a, b) => a[1].t.localeCompare(b[1].t, "fr")).map(([c, e]) => `<span class="chip on" data-dcr="${esc(c)}"><button class="lien" data-dact="voirCr">${esc(e.t)}</button> <button class="lien" data-dact="cr" aria-label="Ne plus suivre ${esc(e.t)}">✕</button></span>`).join("");
     return sec("Du nouveau à tester", "", neufs, lignes) + sec("À jour", "", joues, lignes) + sec("Pas encore joués", "", jamais, lignes) + (nq ? sec("Dans le catalogue", "", trouves, grille) : "") +
-      sec("Autres jeux de tes créateurs", "", autres.slice(0, 24), grille) + sec("Notés, plus suivis", "", notes, lignes) + (puces && !nq ? `<h2 class="jour">Créateurs suivis <span class="hint">${cr.size}</span></h2><div class="chips">${puces}</div>` : "") +
+      sec("Autres jeux de tes créateurs", "", autres.slice(0, 24), grille) + sec("Notés, pas suivis", "", notes, lignes) + (puces && !nq ? `<h2 class="jour">Créateurs suivis <span class="hint">${cr.size}</span></h2><div class="chips">${puces}</div>` : "") +
       (non.length ? `<details class="bloc"><summary>${non.length} jeu(x) « pas pour moi »</summary><ul class="plain">${non.map(x => `<li class="lrow" data-did="${esc(x.id)}">${esc(x.titre)}<span class="lacts">${bt("retablir", "Rétablir")}</span></li>`).join("")}</ul></details>` : "") ||
       `<p class="empty">Tu ne suis encore aucun jeu. Touche « ☆ Suivre » dans itch.io ou Patreon, ou ajoute-le à la main.</p>`;
   }
@@ -179,7 +180,7 @@ const Dev = (() => {
     else if (!D.cat.length && D.vue !== "suivis") html = `<p class="empty">Le robot n'a pas encore rempli cette liste.</p>`;
     else if (D.vue === "suivis") html = rendreSuivis(xs, cr);
     else if (D.vue === "createurs") { [n, html] = rendreCreateurs(xs, cr); info = `Créateurs de jeux 18+ ayant un Patreon, classés par votes sur VNDB (surtout des visual novels). Patreon ne donne pas accès à son propre classement ; <a class="lien" href="https://graphtreon.com/top-patreon-creators/adult-games" target="_blank" rel="noopener noreferrer">Graphtreon</a> le montre par nombre d'abonnés.`; }
-    else { const l = selection(xs, D.vue, D.tri, { genre: D.vue === "itch" ? D.genre : "", sansSteam: D.sansSteam, q: D.q }); n = l.length; html = n ? grille(l.slice(0, D.limite)) : `<p class="empty">Aucun jeu ne correspond.</p>`; info = `${n} jeux · ${D.vue === "itch" ? "classement de popularité d'itch.io, sans note ; seuls les jeux gratuits y sont encore listés" : "jeux dont le créateur a un Patreon, d'après VNDB"}`; }
+    else { const l = selection(xs, D.vue, D.tri, { genre: D.vue === "itch" ? D.genre : "", sansSteam: D.sansSteam, q: D.q }); n = l.length; html = n ? grille(l.slice(0, D.limite)) : `<p class="empty">Aucun jeu ne correspond.</p>`; const nt = D.q ? 0 : xs.filter(x => x.e.n != null && x.e.s !== "non" && (D.vue === "itch" ? x.k.p || x.k.pn : x.k.pa)).length; info = `${n} jeux${nt ? ` · ${nt} déjà noté${nt > 1 ? "s" : ""}, à retrouver dans Suivis` : ""} · ${D.vue === "itch" ? "classement de popularité d'itch.io, sans note ; seuls les jeux gratuits y sont encore listés" : "jeux dont le créateur a un Patreon, d'après VNDB"}`; }
     $("#devInfo").innerHTML = info; $("#devListe").innerHTML = html; $("#moreDev").hidden = n <= D.limite;
   }
 
