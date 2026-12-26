@@ -2,7 +2,7 @@
 // Tout est privé (Firestore) : dig/captures_etat = { id: { g: jeu, titre, t: légende, d: date, maj } } ; image dans dig/capture_<id>, vignette dans dig/capture_<id>_m
 const Captures = (() => {
   const { Coffre } = typeof Series !== "undefined" ? Series.outils : require("./series.js").outils;
-  const CACHE = "pioche.captures", MINI = "pioche.mini.", MAX = 900000;   // un document Firestore est limité à 1 Mo
+  const CACHE = "pioche.captures", MINI = "pioche.mini.", MAX = 900000, MAX_GIF = 20e6;   // un document Firestore est limité à 1 Mo ; un GIF, gardé tel quel, en prend plusieurs (`p`)
   const D = { etat: {}, pret: false, m: null, suivi: null, q: "", ouvert: false, envois: 0, choix: 0, cible: null, vue: null };
   const urls = new Map(), enRoute = new Map();   // images déjà chargées ; demandes en cours
 
@@ -13,8 +13,13 @@ const Captures = (() => {
   function parJeu(etat, xs) {
     const c = canon(xs), out = new Map();
     for (const [id, e] of Object.entries(etat)) { if (!e || !e.g) continue; const g = c.get(e.g) || e.g; if (!out.has(g)) out.set(g, []); out.get(g).push({ id, ...e }); }
-    for (const l of out.values()) l.sort((a, b) => (a.d || 0) - (b.d || 0) || (a.id < b.id ? -1 : 1));
+    for (const l of out.values()) l.sort((a, b) => (a.o ?? 1e9) - (b.o ?? 1e9) || (a.d || 0) - (b.d || 0) || (a.id < b.id ? -1 : 1));   // `o` : ordre choisi par lui ; les nouvelles à la fin
     return out;
+  }
+  // Déplace une capture à la place `vers` ; rend seulement celles dont le rang change
+  function ranger(l, id, vers) {
+    const ids = l.map(c => c.id).filter(i => i !== id); ids.splice(Math.max(0, Math.min(ids.length, vers)), 0, id);
+    return ids.map((i, o) => [i, o]).filter(([i, o]) => l.find(c => c.id === i).o !== o);
   }
   const trier = l => l.sort((a, b) => (b.n ?? -1) - (a.n ?? -1) || a.titre.localeCompare(b.titre, "fr"));
   function jeux() {   // tous ses jeux 18+ joués ou suivis
@@ -45,13 +50,15 @@ const Captures = (() => {
     }
     throw new Error("image trop lourde");
   }
-  const enUrl = o => URL.createObjectURL(new Blob([o], { type: o[0] === 0xff ? "image/jpeg" : "image/webp" }));
+  const enUrl = o => URL.createObjectURL(new Blob([o], { type: { 0xff: "image/jpeg", 0x47: "image/gif" }[o[0]] || "image/webp" }));
+  // GIF, ou WebP animé (« ANIM » dans son en-tête) : à garder tel quel, sinon il deviendrait une image fixe
+  const anime = o => { const t = String.fromCharCode(...o.slice(0, 64)); return t.startsWith("GIF8") || t.startsWith("RIFF") && t.slice(8, 12) === "WEBP" && t.includes("ANIM"); };
   function image(id, mini) {
     const k = mini ? id + "_m" : id;
     if (urls.has(k)) return Promise.resolve(urls.get(k));
     if (!enRoute.has(k)) enRoute.set(k, (async () => {
       let o = mini ? await Coffre.lire(MINI + id) : null;
-      if (!o) { if (!D.m) throw new Error("connexion en cours"); o = await D.m.lireCapture(k); if (!o) throw new Error("image absente"); if (mini) Coffre.ecrire(MINI + id, o); }
+      if (!o) { if (!D.m) throw new Error("connexion en cours"); o = await D.m.lireCapture(k, mini ? 1 : (D.etat[id] || {}).p); if (!o) throw new Error("image absente"); if (mini) Coffre.ecrire(MINI + id, o); }
       const u = enUrl(o); urls.set(k, u); return u;
     })().finally(() => enRoute.delete(k)));
     return enRoute.get(k);
@@ -63,15 +70,17 @@ const Captures = (() => {
   // ---------- ajout ----------
   const delai = (p, ms) => Promise.race([p, new Promise((_, non) => setTimeout(() => non(new Error("connexion trop lente ou absente")), ms))]);
   async function ajouter(g, fichiers) {
-    const l = [...fichiers].filter(f => /^image\//.test(f.type) || /\.(png|jpe?g|webp|bmp|avif)$/i.test(f.name || "")); if (!l.length) return toast("Aucune image trouvée");
+    const l = [...fichiers].filter(f => /^image\//.test(f.type) || /\.(png|jpe?g|webp|bmp|avif|gif)$/i.test(f.name || "")); if (!l.length) return toast("Aucune image trouvée");
     if (!D.m || !D.m.NU.user) return toast("Connexion en cours, réessaie dans un instant");
     const j = jeux().get(g), titre = j ? j.titre : titreDe(g); let faits = 0, erreur = ""; D.envois += l.length;
     for (const f of l) {
       toast(`Envoi ${faits + 1}/${l.length}…`);
       try {
-        const b = await createImageBitmap(f).catch(() => { throw new Error("format d'image non lu"); }), grande = await reduire(b, 1920, 0.84, MAX), mini = await reduire(b, 480, 0.78, 60000); b.close();
-        const d = Date.now(), id = d.toString(36) + Math.random().toString(36).slice(2, 7), e = { g, titre, d, maj: d };
-        await delai(D.m.ecrireCapture(id, grande, mini), 60000); await delai(D.m.ecrireEtats("captures", { [id]: e }), 60000);
+        const b = await createImageBitmap(f).catch(() => { throw new Error("format d'image non lu"); }), brut = f.size <= MAX_GIF || /gif|webp/i.test(f.type) ? new Uint8Array(await f.arrayBuffer()) : null, bouge = !!brut && anime(brut);
+        if (bouge && brut.length > MAX_GIF) { b.close(); throw new Error("GIF de plus de 20 Mo"); }
+        const grande = bouge ? brut : await reduire(b, 1920, 0.84, MAX), mini = await reduire(b, 480, 0.78, 60000); b.close();
+        const d = Date.now(), id = d.toString(36) + Math.random().toString(36).slice(2, 7), p = Math.ceil(grande.length / MAX), e = { g, titre, d, maj: d, ...(bouge ? { gif: 1 } : {}), ...(p > 1 ? { p } : {}) };
+        await delai(D.m.ecrireCapture(id, grande, mini), 60000 * p).catch(x => { D.m.effacerCapture(id, p).catch(() => {}); throw x; }); await delai(D.m.ecrireEtats("captures", { [id]: e }), 60000);
         urls.set(id + "_m", enUrl(mini)); Coffre.ecrire(MINI + id, mini); D.etat = { ...D.etat, [id]: e }; faits++; cacher(); rafraichir();
       } catch (e) { erreur = e.message || String(e); } finally { D.envois--; }
     }
@@ -85,7 +94,7 @@ const Captures = (() => {
   const occupe = () => D.envois > 0 || Date.now() - D.choix < 600000;   // l'appli ne se recharge pas pendant un choix ou un envoi
 
   // ---------- affichage ----------
-  const vignette = c => { const u = urls.get(c.id + "_m"); return `<button class="capt" data-cact="voir" data-v="${esc(c.id)}" aria-label="${esc(c.t || "Voir la capture")}"${c.t ? ` title="${esc(c.t)}"` : ""}><img data-mini="${esc(c.id)}"${u ? ` src="${u}"` : ""} alt="">${c.t ? `<span>${esc(c.t)}</span>` : ""}</button>`; };
+  const vignette = c => { const u = urls.get(c.id + "_m"); return `<button class="capt" draggable="true" data-cact="voir" data-v="${esc(c.id)}" aria-label="${esc(c.t || "Voir la capture")}"${c.t ? ` title="${esc(c.t)}"` : ""}><img data-mini="${esc(c.id)}"${u ? ` src="${u}"` : ""} alt="" draggable="false">${c.gif ? `<i>GIF</i>` : ""}${c.t ? `<span>${esc(c.t)}</span>` : ""}</button>`; };
   const bande = (g, l = de(g)) => `<div class="capts" data-cg="${esc(cle(g))}">${l.map(vignette).join("")}<button class="capt ajout" data-cact="ajouter">＋ Capture</button></div>`;
   const noteJ = j => (j.perso ? `<span class="persoCapt"><button class="btn small ghost" data-cact="noter" data-v="${esc(j.id)}">${j.n != null ? `★ ${fmt(j.n)}/10` : "☆ Noter"}</button><button class="btn small ghost" data-cact="retirer" data-v="${esc(j.id)}" aria-label="Retirer ${esc(j.titre)}">✕</button></span>` : `<span class="meta">${j.n != null ? `★ ${fmt(j.n)}` : ""}</span>`);
   const carte = (j, l) => `<li class="carteCapt"><div class="teteFav"><button class="titreS" data-cact="fiche" data-v="${esc(j.id)}">${esc(j.titre)}</button>${noteJ(j)}</div>${bande(j.id, l)}</li>`;
@@ -118,18 +127,24 @@ const Captures = (() => {
     const c = D.etat[id]; if (!c) return $("#captDlg").close();
     const l = de(c.g), i = l.findIndex(x => x.id === id), img = $("#captImg"); D.vue = id;
     $("#captTitre").textContent = c.titre || titreDe(c.g); $("#captNb").textContent = `${i + 1} / ${l.length}`; $("#captTxt").value = c.t || "";
-    $("#captAvant").disabled = $("#captApres").disabled = l.length < 2; img.src = urls.get(id) || urls.get(id + "_m") || ""; img.alt = c.t || "";
+    $("#captAvant").disabled = $("#captApres").disabled = l.length < 2; $("#captTot").disabled = i <= 0; $("#captTard").disabled = i >= l.length - 1; img.src = urls.get(id) || urls.get(id + "_m") || ""; img.alt = c.t || "";
     if (!$("#captDlg").open) $("#captDlg").showModal();
     image(id).then(u => { if (D.vue === id) img.src = u; }).catch(e => { if (D.vue === id) toast("Image indisponible : " + (e.message || e)); });
   }
   function bouger(pas) { legende(); const l = de(D.etat[D.vue].g), i = l.findIndex(x => x.id === D.vue); voir(l[(i + pas + l.length) % l.length].id); }
   function ecrire(id, e) { D.etat = { ...D.etat }; if (e) D.etat[id] = e; else delete D.etat[id]; cacher(); rafraichir(); return D.m.ecrireEtats("captures", { [id]: e }).catch(x => toast("Non enregistré : " + (x.message || x))); }
+  function placer(id, vers) {
+    const l = de(D.etat[id].g), c = ranger(l, id, vers); if (!c.length) return; if (!D.m || !D.m.NU.user) return toast("Connexion en cours, réessaie dans un instant");
+    const lot = Object.fromEntries(c.map(([i, o]) => [i, { ...D.etat[i], o, maj: Date.now() }])); D.etat = { ...D.etat, ...lot }; cacher(); rafraichir();
+    D.m.ecrireEtats("captures", lot).catch(x => toast("Non enregistré : " + (x.message || x)));
+  }
+  function decaler(pas) { legende(); const id = D.vue; placer(id, de(D.etat[id].g).findIndex(x => x.id === id) + pas); voir(id); }
   function legende() { const c = D.etat[D.vue], t = $("#captTxt").value.trim(); if (c && t !== (c.t || "")) ecrire(D.vue, { ...c, t, maj: Date.now() }); }
   function supprimer() {   // demandé d'abord : le bouton « Annuler » des messages est inaccessible derrière une fenêtre
     if (!D.m || !D.m.NU.user) return toast("Connexion en cours, réessaie dans un instant");
     if (!confirm("Supprimer cette capture pour de bon ?")) return;
     const id = D.vue, l = de(D.etat[id].g), i = l.findIndex(x => x.id === id), suite = l[i + 1] || l[i - 1]; D.vue = null;
-    ecrire(id, null).then(() => D.m.effacerCapture(id)).catch(() => {}); Coffre.effacer(MINI + id);
+    const p = D.etat[id].p; ecrire(id, null).then(() => D.m.effacerCapture(id, p)).catch(() => {}); Coffre.effacer(MINI + id);
     if (suite) voir(suite.id); else $("#captDlg").close();
   }
 
@@ -178,6 +193,17 @@ const Captures = (() => {
     const zone = e => (e.dataTransfer && [...e.dataTransfer.types].includes("Files") ? e.target.closest("[data-cg], #captAjout") : null);
     document.addEventListener("dragover", e => { if (zone(e)) e.preventDefault(); });
     document.addEventListener("drop", e => { const z = zone(e); if (!z) return; e.preventDefault(); const g = z.dataset.cg || D.cible; if ($("#captAjout").open) $("#captAjout").close(); ajouter(g, e.dataTransfer.files); });
+    // Changer l'ordre à la souris : glisser une image sur une autre du même jeu (téléphone : boutons « Place » de la vue en grand)
+    let pris = null; const sur = e => { const c = pris && e.target.closest(".capt[data-v]"); return c && c.closest("[data-cg]") === pris.closest("[data-cg]") ? c : null; }, propre = () => { for (const c of document.querySelectorAll(".capt.avant, .capt.apres")) c.classList.remove("avant", "apres"); };
+    const apres = (c, e) => { const r = c.getBoundingClientRect(); return e.clientX > r.left + r.width / 2; };
+    document.addEventListener("dragstart", e => { pris = e.target.closest && e.target.closest(".capt[data-v]"); if (pris) { e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", ""); } });
+    document.addEventListener("dragover", e => { const c = sur(e); if (!pris) return; propre(); if (c) { e.preventDefault(); if (c !== pris) c.classList.add(apres(c, e) ? "apres" : "avant"); } });
+    document.addEventListener("dragend", () => { pris = null; propre(); });
+    document.addEventListener("drop", e => {
+      const c = sur(e); if (!c) return; e.preventDefault(); const id = pris.dataset.v, but = c.dataset.v, l = de(D.etat[id].g).filter(x => x.id !== id), i = l.findIndex(x => x.id === but), suite = apres(c, e); pris = null; propre();
+      if (but !== id) placer(id, i + (suite ? 1 : 0));
+    });
+    $("#captTot").addEventListener("click", () => decaler(-1)); $("#captTard").addEventListener("click", () => decaler(1));
     $("#captAvant").addEventListener("click", () => bouger(-1)); $("#captApres").addEventListener("click", () => bouger(1)); $("#captOter").addEventListener("click", supprimer);
     $("#captDlg").addEventListener("keydown", e => { if (e.target.id !== "captTxt" && /^Arrow(Left|Right)$/.test(e.key) && de(D.etat[D.vue].g).length > 1) bouger(e.key === "ArrowLeft" ? -1 : 1); });
     $("#captTxt").addEventListener("change", legende);
@@ -186,6 +212,6 @@ const Captures = (() => {
     $("#captImg").addEventListener("touchend", e => { const d = x0 == null ? 0 : e.changedTouches[0].clientX - x0; if (Math.abs(d) > 50 && de(D.etat[D.vue].g).length > 1) bouger(d > 0 ? -1 : 1); }, { passive: true });
     rendre();
   }
-  return { init, ouvrir, fermer, rendre, bande, peupler, occupe, ajoutes, canon, parJeu, trier, joue, D };
+  return { init, ouvrir, fermer, rendre, bande, peupler, occupe, ajoutes, canon, parJeu, trier, ranger, anime, joue, D };
 })();
 if (typeof module !== "undefined") module.exports = Captures;

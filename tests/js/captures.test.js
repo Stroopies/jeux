@@ -16,3 +16,9 @@ test("jeux absents de Dig : même filtre que le robot", () => {
   for (let i = 0; i < 2; i++) assert.equal(f([], "not for minors"), false);   // motif global : pas de mémoire d'un appel à l'autre
   assert.deepEqual(C.ajoutes({ "jeu:v:v1": { jeu: 1, id: "v:v1" }, a: { g: "v:v1" }, "jeu:v:v2": null }).map(e => e.id), ["v:v1"]);
 });
+test("ordre choisi à la main, nouvelles à la fin ; GIF et WebP animé reconnus", () => {
+  const l = [{ id: "a" }, { id: "b" }, { id: "c" }], e = { a: { g: "j", d: 1 }, b: { g: "j", d: 2 }, c: { g: "j", d: 3 }, n: { g: "j", d: 0 } };
+  for (const [i, o] of C.ranger(l, "c", 0)) e[i].o = o; assert.deepEqual(C.parJeu(e, []).get("j").map(c => c.id), ["c", "a", "b", "n"]);
+  assert.deepEqual(C.ranger(C.parJeu(e, []).get("j").slice(0, 3), "a", 1), []); assert.deepEqual(C.ranger(l, "a", 99).map(x => x[0]), ["b", "c", "a"]);
+  const o = t => Uint8Array.from(t, x => x.charCodeAt(0)); assert.equal(C.anime(o("GIF89a...")), true); assert.equal(C.anime(o("RIFF0000WEBPVP8X0000000000ANIM")), true); assert.equal(C.anime(o("RIFF0000WEBPVP8 ")), false); assert.equal(C.anime(o("\x89PNG")), false);
+});

@@ -150,12 +150,17 @@ export async function ecrireEtats(media, lot) {
 
 // Images de ses captures (jeux 18+), privées : un document par image, `id_m` pour la vignette
 const docCapture = id => fb.fs.doc(fb.db, "utilisateurs", NU.user.uid, "dig", "capture_" + id);
+const MORCEAU = 900000;   // un document est limité à 1 Mo : un GIF est coupé en morceaux (id, id_p1, id_p2…). Rend leur nombre
 export async function ecrireCapture(id, grande, mini) {
-  const { db, fs } = fb, b = fs.writeBatch(db), maj = Date.now();
-  b.set(docCapture(id), { img: fs.Bytes.fromUint8Array(grande), maj }); b.set(docCapture(id + "_m"), { img: fs.Bytes.fromUint8Array(mini), maj }); await b.commit();
+  const { fs } = fb, maj = Date.now(), n = Math.max(1, Math.ceil(grande.length / MORCEAU)), mettre = (nom, o) => fs.setDoc(docCapture(nom), { img: fs.Bytes.fromUint8Array(o), maj });
+  for (let k = 0; k < n; k++) await mettre(k ? `${id}_p${k}` : id, grande.slice(k * MORCEAU, (k + 1) * MORCEAU));
+  await mettre(id + "_m", mini); return n;
 }
-export async function lireCapture(id) { const s = await fb.fs.getDoc(docCapture(id)); return s.exists() ? s.data().img.toUint8Array() : null; }
-export async function effacerCapture(id) { const b = fb.fs.writeBatch(fb.db); b.delete(docCapture(id)); b.delete(docCapture(id + "_m")); await b.commit(); }
+export async function lireCapture(id, n = 1) {
+  const l = await Promise.all(Array.from({ length: n }, (_, k) => fb.fs.getDoc(docCapture(k ? `${id}_p${k}` : id)))); if (l.some(s => !s.exists())) return null;
+  const m = l.map(s => s.data().img.toUint8Array()), o = new Uint8Array(m.reduce((t, x) => t + x.length, 0)); let p = 0; for (const x of m) { o.set(x, p); p += x.length; } return o;
+}
+export async function effacerCapture(id, n = 1) { const b = fb.fs.writeBatch(fb.db); for (let k = 0; k < n; k++) b.delete(docCapture(k ? `${id}_p${k}` : id)); b.delete(docCapture(id + "_m")); await b.commit(); }
 
 function arreter() { stop?.(); stop = null; ref = null; }
 
