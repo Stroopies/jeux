@@ -41,7 +41,7 @@ Appli perso de suggestions de jeux pour Gaylor (et peut-être quelques proches).
 1. **Jamais d'attente** : ne pas surveiller GitHub Actions ni le déploiement Pages. Pousser, lancer, puis programmer un rappel ; au rappel, une seule commande de vérification.
 2. **Petits lots**, tests locaux verts AVANT de pousser. La CI est un filet, pas une étape.
 3. **Ne jamais afficher un fichier de `data/` en entier** : requêtes ciblées `python3 -c` / `node -e`.
-4. Pas de build, pas de npm, pas de framework. **Avant chaque commit qui touche la page, le style ou un `.js` : `python3 scripts/versionner.py`** (met `?v=empreinte` sur chaque fichier ; sans ça le navigateur garde 10 min l'ancien code avec la nouvelle page : un lien de Gaylor perdu le 26/12/2026). `tests/test_versions.py` le vérifie. L'appli compare ces empreintes à l'ouverture et au retour au premier plan, et se recharge seule (`Version`, `app.js`), sauf fenêtre ouverte ou saisie en cours.
+4. Pas de build, pas de npm, pas de framework. **Avant chaque commit qui touche la page, le style ou un `.js` : `python3 scripts/versionner.py "ce qui change, en quelques mots"`** (texte français montré à Gaylor : bandeau « Mise à jour en ligne », pied de page) (met `?v=empreinte` sur chaque fichier ; sans ça le navigateur garde 10 min l'ancien code avec la nouvelle page : un lien de Gaylor perdu le 26/12/2026). `tests/test_versions.py` le vérifie. L'appli compare ces empreintes à l'ouverture et au retour au premier plan, et se recharge seule (`Version`, `app.js`), sauf fenêtre ouverte ou saisie en cours ; pendant l'utilisation, elle vérifie chaque minute et montre un bandeau avec un bouton.
 5. Toute nouvelle source de données = étape isolée du robot, fixture enregistrée, échec non bloquant.
 
 ## Invariants

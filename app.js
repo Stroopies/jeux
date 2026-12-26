@@ -982,20 +982,38 @@ choisirMedia(media0); Series.init(); Animes.init(); Films.init(); Mangas.init();
 $("#rechBtn").addEventListener("click", () => ({ films: Films, animes: Animes, mangas: Mangas, livres: Livres }[document.body.dataset.media] || Series).ouvrirRecherche());
 init();
 
-// Nouvelle version en ligne : l'appli se recharge seule à l'ouverture et au retour au premier plan. Installée sur le téléphone, elle reste
-// en mémoire des jours, sans bouton pour recharger (liens de Gaylor invisibles sur son téléphone, 26/12/2026). Jamais pendant une saisie.
+// Nouvelle version en ligne. À l'ouverture et au retour au premier plan, l'appli se recharge seule (installée sur le téléphone, elle reste en mémoire
+// des jours). Pendant l'utilisation, elle vérifie chaque minute et propose un bandeau, sans jamais recharger d'elle-même (demande de Gaylor, 27/12/2026 :
+// il ne savait pas quand une mise à jour était en ligne). En bas de page : la version affichée, sa date et ce qu'elle change (`versionner.py "texte"`).
 const Version = {
   empreintes: html => (html.match(/\?v=\w+/g) || []).join(),
   occupe: () => Captures.occupe() || !!document.querySelector("dialog[open]") || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || ""),
-  async verifier() {
-    try {
-      const ici = Version.empreintes([...document.querySelectorAll('link[rel="stylesheet"], script[src]')].map(e => e.getAttribute("href") || e.getAttribute("src")).join(" "));
-      const r = await fetch("./", { cache: "no-store" }), neuve = r.ok ? Version.empreintes(await r.text()) : "";
-      if (!neuve || neuve === ici || Version.occupe() || sessionStorage.getItem("pioche.version") === neuve) return;
-      sessionStorage.setItem("pioche.version", neuve);   // une seule tentative par version : jamais de boucle
-      location.reload();
-    } catch { /* hors ligne : on garde la version actuelle */ }
+  note: doc => { const m = doc.querySelector('meta[name="nouveaute"]'), [quand, ...t] = (m ? m.content : "").split(" | "); return { quand, texte: t.join(" | ") }; },
+  ici: () => Version.empreintes([...document.querySelectorAll('link[rel="stylesheet"], script[src]')].map(e => e.getAttribute("href") || e.getAttribute("src")).join(" ")),
+  pied(etat) {
+    const n = Version.note(document);
+    $("#version").innerHTML = `Version du ${esc(n.quand)} : ${esc(n.texte)}<br>${esc(etat)} · <button class="lien" id="versionVoir">Vérifier</button>`;
+  },
+  async recharger() { try { await fetch(location.href.split("#")[0], { cache: "reload" }); } catch {} location.reload(); },   // remplace aussi la page gardée par le navigateur
+  async verifier(seule) {   // seule : le rechargement automatique est permis
+    let html = "";
+    try { const r = await fetch("./", { cache: "no-store" }); if (r.ok) html = await r.text(); } catch {}
+    const neuve = Version.empreintes(html), heure = new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+    if (!neuve) return Version.pied("Vérification impossible, pas de réseau");
+    if (neuve === Version.ici()) { $("#nouvelle").hidden = true; return Version.pied(`À jour, vérifié à ${heure}`); }
+    Version.pied("Une version plus récente est en ligne");
+    let tente = false; try { tente = sessionStorage.getItem("pioche.version") === neuve; } catch { tente = true; }
+    if (seule && !tente && !Version.occupe()) { sessionStorage.setItem("pioche.version", neuve); return Version.recharger(); }   // une seule tentative par version : jamais de boucle
+    const n = Version.note(new DOMParser().parseFromString(html, "text/html")); $("#nouvelleTxt").textContent = n.texte ? `Mise à jour en ligne : ${n.texte}` : "Mise à jour en ligne"; $("#nouvelle").hidden = false;
+  },
+  init() {
+    Version.pied("Vérification…");
+    try { const v = Version.ici(), avant = localStorage.getItem("pioche.vu"); localStorage.setItem("pioche.vu", v); if (avant && avant !== v) toast(`Dig est à jour : ${Version.note(document).texte}`); } catch {}
+    $("#nouvelleOk").addEventListener("click", Version.recharger);
+    $("#version").addEventListener("click", e => { if (e.target.id === "versionVoir") Version.verifier(false); });
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) Version.verifier(true); });
+    setInterval(() => { if (!document.hidden) Version.verifier(false); }, 60000);
+    Version.verifier(true);
   }
 };
-Version.verifier();
-document.addEventListener("visibilitychange", () => { if (!document.hidden) Version.verifier(); });
+Version.init();
