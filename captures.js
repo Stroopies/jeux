@@ -146,10 +146,18 @@ const Captures = (() => {
   }
 
   // ---------- ajouter un jeu absent de Dig ----------
+  // Jeux 18+ de Steam que Dig connaît, sortis ou à venir (demande de Gaylor, 27/12/2026 : « Operation Lovecraft », pas encore sorti, était introuvable).
+  // Même filtre que VNDB, et un titre refusé par VNDB l'est ici aussi
+  function surSteam(q, l, refuses = []) {
+    const p = plat(q), non = new Set(refuses.map(plat)), vus = new Set(); if (p.length < 2 || Dev.evoqueMineurs([], q)) return { l: [], ecartes: 0 };
+    const ok = l.filter(g => /^s\d+$/.test(g.id) && plat(g.title).includes(p) && !vus.has(g.id) && vus.add(g.id)), bons = ok.filter(g => !non.has(plat(g.title)) && !Dev.evoqueMineurs(g.tags || [], `${g.title} ${g.texte || ""}`));
+    return { l: bons.sort((a, b) => a.title.length - b.title.length).slice(0, 8).map(g => ({ id: g.id, t: g.title, cr: "Steam", d: (g.date || "").slice(0, 4) || (g.avenir ? "pas encore sorti" : ""), img: g.image })), ecartes: ok.filter(g => !bons.includes(g) && !non.has(plat(g.title))).length };
+  }
+  const jeuxSteam = () => [...[...S.parId.values()].filter(estAdulte), ...[...S.avenir.values()].filter(estAdulte).map(g => ({ ...g, avenir: true }))].map(g => ({ ...g, texte: `${resume(g)} ${g.r || ""}` }));
   async function chercher() {
     const q = $("#captJNom").value.trim(), z = $("#captJListe"); if (q.length < 2) return; z.innerHTML = `<p class="meta">Recherche…</p>`;
     try {
-      const r = await Dev.chercherVN(q); if ($("#captJNom").value.trim() !== q) return; D.trouves = r.l;
+      const r = await Dev.chercherVN(q); if ($("#captJNom").value.trim() !== q) return; const st = surSteam(q, jeuxSteam(), r.refuses), pris = new Set(st.l.map(j => plat(j.t))); r.l = [...st.l, ...r.l.filter(j => !pris.has(plat(j.t)))]; r.ecartes += st.ecartes; D.trouves = r.l;
       z.innerHTML = (r.l.length ? `<ul class="plain">${r.l.map(j => `<li><button class="trouveCapt" data-cact="prendre" data-v="${esc(j.id)}"><b>${esc(j.t)}</b><span class="meta">${esc([j.cr, j.d].filter(Boolean).join(", "))}</span></button></li>`).join("")}</ul>` : `<p class="empty">Aucun jeu trouvé.</p>`) + (r.ecartes ? `<p class="meta">${r.ecartes} résultat${r.ecartes > 1 ? "s" : ""} écarté${r.ecartes > 1 ? "s" : ""} : évoque${r.ecartes > 1 ? "nt" : ""} des personnages mineurs.</p>` : "");
     } catch (e) { z.innerHTML = `<p class="empty">Recherche impossible : ${esc(e.message || e)}</p>`; }
   }
@@ -200,8 +208,10 @@ const Captures = (() => {
       if (!deja) ecrire("jeu:" + v, { jeu: 1, id: v, titre: j.t, img: j.img || null, n: null, maj: Date.now() }); rendre(); return demander(cle(v));
     }
     const p = D.etat["jeu:" + v];
+    if (a === "noter" && S.parId.has(v)) return demanderNote(v);   // jeu Steam sorti : une seule note, celle de Mes jeux
     if (a === "noter") return demanderNote(v, false, { titre: p.titre, note: p.n, ok: n => { ecrire("jeu:" + v, { ...p, n, maj: Date.now() }); toast(`${p.titre} noté ${n}/10`); } });
     if (a === "retirer") { if (de(v).length) return toast("Supprime d'abord ses captures"); ecrire("jeu:" + v, null); return toast(`${p.titre} retiré`, () => ecrire("jeu:" + v, p)); }
+    if (a === "fiche" && p && /^s\d+$/.test(v)) return S.parId.has(v) ? ficheJeu(v) : window.open(`https://store.steampowered.com/app/${v.slice(1)}/`, "_blank", "noopener");
     if (a === "fiche" && p && !(Dev.D.xs || []).some(x => x.id === v && joue(x))) return window.open(`https://vndb.org/${encodeURIComponent(v.slice(2))}`, "_blank", "noopener");
     if (a === "fiche") { const x = (Dev.D.xs || []).find(x => x.id === v && !x.j); return x ? Dev.fiche(x) : ficheJeu(v); }
   }
@@ -256,6 +266,6 @@ const Captures = (() => {
     $("#captCadre").addEventListener("touchend", e => { const d = x0 == null ? 0 : e.changedTouches[0].clientX - x0; if (Math.abs(d) > 50 && de(D.etat[D.vue].g).length > 1) bouger(d > 0 ? -1 : 1); }, { passive: true });
     rendre();
   }
-  return { init, ouvrir, fermer, rendre, bande, peupler, occupe, ajoutes, canon, parJeu, trier, ranger, anime, place, joue, D };
+  return { init, ouvrir, fermer, rendre, bande, peupler, occupe, ajoutes, canon, parJeu, trier, ranger, anime, place, joue, surSteam, D };
 })();
 if (typeof module !== "undefined") module.exports = Captures;

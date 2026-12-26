@@ -27,3 +27,9 @@ test("fichier WebM bien formé ; place utilisée", () => {
   assert.ok(h.startsWith("1a45dfa3")); assert.equal(h.split("1f43b675").length - 1, 2, "nouvelle grappe après 30 s"); assert.equal(h.split("a301").length - 1 >= 3, true);
   assert.equal(C.place({ a: { g: "j", z: 5 }, b: { g: "j" }, c: null, "jeu:x": { jeu: 1 } }), 100005);
 });
+test("ajouter un jeu Steam 18+ à ses captures, même pas encore sorti ; même filtre que VNDB", () => {
+  globalThis.Dev = require("../../dev.js");
+  const l = [{ id: "s1", title: "Operation Lovecraft: Fallen Doll", tags: ["hentai"], texte: "Command glamorous investigators", avenir: true }, { id: "s1", title: "Operation Lovecraft: Fallen Doll" }, { id: "s2", title: "Fallen School Doll", tags: [] }, { id: "s3", title: "Fallen Doll 2", texte: "a high school story" }, { id: "t:x", title: "Fallen doll x" }];
+  const r = C.surSteam("fallen doll", l); assert.deepEqual(r.l.map(x => x.id), ["s1"]); assert.equal(r.l[0].d, "pas encore sorti"); assert.equal(r.ecartes, 1);
+  assert.deepEqual(C.surSteam("operation lovecraft", l, ["Operation Lovecraft Fallen Doll"]).l, [], "refusé par VNDB : refusé ici");
+});

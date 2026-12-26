@@ -224,10 +224,10 @@ const Dev = (() => {
   }
   // Recherche sur VNDB (API officielle), déjà filtrée : { l: jeux, ecartes: nombre, exact: le titre cherché est-il écarté }
   async function chercherVN(q) {
-    if (evoqueMineurs([], q)) return { l: [], ecartes: 1, exact: true };
+    if (evoqueMineurs([], q)) return { l: [], ecartes: 1, refuses: [q], exact: true };
     const r = await fetch("https://api.vndb.org/kana/vn", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ filters: ["search", "=", q], sort: "searchrank", fields: "title,aliases,released,description,developers.name,tags.name,tags.rating,image.url", results: 12 }) });
     if (!r.ok) throw new Error("VNDB ne répond pas"); const l = (await r.json()).results, non = new Set(l.filter(v => evoqueMineurs(v.tags.filter(t => t.rating > 0).map(t => t.name), [v.title, ...(v.aliases || []), v.description || ""].join(" ")))), p = plat(q);
-    return { l: l.filter(v => !non.has(v)).map(v => ({ id: "v:" + v.id, t: v.title, d: (v.released || "").slice(0, 4), cr: ((v.developers || [])[0] || {}).name || "", img: v.image && v.image.url })), ecartes: non.size, exact: p.length > 3 && [...non].some(v => [v.title, ...(v.aliases || [])].some(t => plat(t).startsWith(p))) };
+    return { l: l.filter(v => !non.has(v)).map(v => ({ id: "v:" + v.id, t: v.title, d: (v.released || "").slice(0, 4), cr: ((v.developers || [])[0] || {}).name || "", img: v.image && v.image.url })), ecartes: non.size, refuses: [...non].flatMap(v => [v.title, ...(v.aliases || [])]), exact: p.length > 3 && [...non].some(v => [v.title, ...(v.aliases || [])].some(t => plat(t).startsWith(p))) };
   }
   function dialogue(x) {   // x null : ajout à la main
     const d = $("#devDlg"), v = (id, t) => { $("#" + id).value = t || ""; };
