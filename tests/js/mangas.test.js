@@ -55,3 +55,8 @@ test("chapitres préférés : notation du sheet lue, ajout, + et retrait", () =>
   assert.equal(M.mettreFav("1+,9", 4, true), "1+, 4+, 9"); assert.equal(M.mettreFav("1+, 9", 9, true), "1+, 9+"); assert.equal(M.mettreFav("", 7, false), "7"); assert.equal(M.oterFav("6", 6), "");
   const x = M.fusion([{ cle: "x-a", t: "A", s: "encours", x: 1, hl: "6" }], { fiches: [] }, { "c:x-a": { hl: "", titre: "A" } }, []); assert.equal(x[0].hl, "");   // tout retiré : le sheet ne revient pas
 });
+test("lien d'un chapitre préféré : adresse vérifiée, suit le chapitre corrigé, retiré avec lui", () => {
+  assert.equal(M.lireLien(" https://a.com/ch-1?x=2 "), "https://a.com/ch-1?x=2"); assert.equal(M.lireLien("a.com/ch-1"), "https://a.com/ch-1"); assert.equal(M.lireLien(""), "");
+  for (const t of ["javascript:alert(1)", "data:text/html,x", "bonjour", "a b"]) assert.equal(M.lireLien(t), null);
+  assert.deepEqual(M.mettreLien({ 8: "u", 9: "v" }, 8, 12, "u"), { 12: "u", 9: "v" }); assert.deepEqual(M.mettreLien({ 8: "u" }, 8), {}); assert.deepEqual(M.mettreLien(undefined, 8, 8, "u"), { 8: "u" });
+});
