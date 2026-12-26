@@ -258,7 +258,7 @@ const creerSeries = M => {
   }
   const finHtml = x => { const f = finSaison(x); return f ? `<div class="sub finS${f.complet ? " ok" : ""}">${f.txt}</div>` : ""; };
   const bt = (act, txt, plein, extra = "") => `<button class="btn small${plein ? "" : " ghost"}" ${A}="${act}" ${extra}>${txt}</button>`;
-  const notesK = k => (k.n ? `<div class="sub">IMDb ${dec(k.n)} · ${ent(k.v)} votes${k.nr && Math.abs(k.nr - k.n) >= 0.05 ? ` · saisons à voir ${dec(k.nr)}` : ""}</div>` : "") + (k.mn ? `<div class="sub">MyAnimeList ${dec(k.mn, 2)}${k.se && k.ct && Math.abs(k.ct - k.c) > 0.001 ? " pour ce qu'il te reste à voir" : ` · ${ent(k.mv)} votes`}</div>` : "");
+  const notesK = k => (k.n ? `<div class="sub">IMDb ${dec(k.n)} · ${ent(k.v)} votes${k.nr && Math.abs(k.nr - k.n) >= 0.05 ? ` · saisons à voir ${dec(k.nr)}` : ""}</div>` : !k.mn && k.d && !k.fi ? `<div class="sub">Trop récente pour avoir une note</div>` : "") + (k.mn ? `<div class="sub">MyAnimeList ${dec(k.mn, 2)}${k.se && k.ct && Math.abs(k.ct - k.c) > 0.001 ? " pour ce qu'il te reste à voir" : ` · ${ent(k.mv)} votes`}</div>` : "");
   const blocScore = x => x.k && x.k.c ? `<div class="scoreS" title="${x.pv ? "Note prévue pour toi" : "Score public"}">${dec(pour(x), x.pv ? 1 : 2)}<small>${x.pv ? "/ 10 prévu" : "score"}</small></div>` : "";
   function boutons(x) {
     if (x.s === "encours" && x.k && x.k.se && restantes(x)[0]) { const e = restantes(x)[0]; return bt("etape", e[2] === "f" ? "Film vu" : `${nomEtape(e)} vue`, true, `data-v="${e[0]}"`) + bt("pause", "Remettre à voir"); }

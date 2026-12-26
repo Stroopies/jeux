@@ -17,7 +17,9 @@ NOUV_NOTE, NOUV_VOTES, NOUV_JOURS = 7.0, 500, 365
 MOMENT_MAX, GAIN_MIN = 200, 30       # gain minimal de votes par jour
 VUES_CANDIDATS = 3000                # séries dont on demande les vues Wikipédia
 RECENTS_EXAMINES = 500                # séries les plus vues dont on cherche la date du dernier épisode
-CACHE = "cache/tvmaze.json"          # index TVmaze du jour, public (jamais de données privées ici : le cache GitHub est lisible par des tiers)
+FRAIS_AVANT, FRAIS_APRES, FRAIS_MAX = 60, 7, 800   # nouveautés suivies sans attendre les votes IMDb (fichier en retard d'un ou deux jours) : jours avant, jours après, nombre
+TEMOINS = {"tt13918446"}              # sortie très attendue du 25/12/2026, absente le lendemain : son rang est écrit dans le journal
+CACHE = "cache/tvmaze3.json"          # index TVmaze du jour, public (jamais de données privées ici : le cache GitHub est lisible par des tiers)
 AGENT_WIKI = {"User-Agent": "Dig/1.0 (https://github.com/Stroopies/jeux) python-requests/2"}
 HORS_SERIE = {"Talk Show", "News", "Sports", "Game Show", "Award Show", "Panel Show", "Variety"}
 
@@ -44,13 +46,14 @@ def lignes(chemin):
         yield from csv.DictReader(f, delimiter="\t", quoting=csv.QUOTE_NONE)
 
 
-def catalogue(basics, ratings, votes_min=100):
-    """Séries IMDb ayant assez de votes : {id: {...}}"""
-    notes = {l["tconst"]: (float(l["averageRating"]), int(l["numVotes"])) for l in ratings if int(l["numVotes"]) >= votes_min}
+def catalogue(basics, ratings, votes_min=100, neuves=None):
+    """Séries IMDb ayant assez de votes : {id: {...}}. `neuves` : identifiants gardés même sans aucun vote."""
+    neuves = neuves or set()
+    notes = {l["tconst"]: (float(l["averageRating"]), int(l["numVotes"])) for l in ratings if int(l["numVotes"]) >= votes_min or l["tconst"] in neuves}
     out = {}
     for l in basics:
-        if l["titleType"] in TYPES and l["tconst"] in notes and l.get("isAdult") != "1":
-            n, v = notes[l["tconst"]]
+        if l["titleType"] in TYPES and (l["tconst"] in notes or l["tconst"] in neuves) and l.get("isAdult") != "1":
+            n, v = notes.get(l["tconst"], (None, 0))
             out[l["tconst"]] = {"id": l["tconst"], "titre": l["primaryTitle"], "original": l["originalTitle"],
                                 "annee": int(l["startYear"]) if l["startYear"].isdigit() else None,
                                 "fin": int(l["endYear"]) if l["endYear"].isdigit() else None,
@@ -113,8 +116,14 @@ def fiche_tvmaze(d):
             "poids": d.get("weight") or 0, "debut": d.get("premiered"), "fini": d.get("ended"), "resume": texte}
 
 
+def frais(f, aujourdhui, apres=FRAIS_APRES):
+    """Série commencée depuis peu, ou qui commence dans quelques jours, d'après TVmaze."""
+    j = lambda k: (aujourdhui + dt.timedelta(days=k)).isoformat()
+    return j(-FRAIS_AVANT) <= (f.get("debut") or "") <= j(apres)
+
+
 def index_tvmaze(ids):
-    """Toutes les fiches TVmaze utiles, par identifiant IMDb : l'index complet tient en ~350 pages de 250 séries."""
+    """Toutes les fiches TVmaze utiles (`ids` et nouveautés), par identifiant IMDb : l'index complet tient en ~350 pages de 250 séries."""
     jour = dt.date.today().isoformat()
     try:   # index déjà lu aujourd'hui : on ne le relit pas, pour qu'une modification du robot soit visible vite
         with open(CACHE, encoding="utf-8") as f:
@@ -130,7 +139,7 @@ def index_tvmaze(ids):
             break
         for d in l:
             i = (d.get("externals") or {}).get("imdb")
-            if i in ids:
+            if i and (i in ids or frais({"debut": d.get("premiered")}, dt.date.today())):
                 out[i] = fiche_tvmaze(d)
     os.makedirs(os.path.dirname(CACHE), exist_ok=True)
     with open(CACHE, "w", encoding="utf-8") as f:
@@ -208,6 +217,8 @@ def connexion():
 
 
 def score(note, votes):
+    if not votes:
+        return MOYENNE
     return round((votes * note + POIDS * MOYENNE) / (votes + POIDS), 2)
 
 
@@ -216,12 +227,13 @@ def est_anime(s):
     return "Animation" in s["genres"]
 
 
-def candidats_vues(cat, aujourdhui):
+def candidats_vues(cat, aujourdhui, neuves=()):
     """Séries susceptibles d'être populaires en ce moment : en cours, terminées depuis peu, ou très connues."""
     def ok(s):
         return not est_anime(s) and ((s["votes"] >= 500 and (not s["fin"] or s["fin"] >= aujourdhui.year - 1)) or s["votes"] >= 50000)
     age = lambda s: max(0, aujourdhui.year - (s["annee"] or 1990)) + 1
-    return [s["id"] for s in sorted((s for s in cat.values() if ok(s)), key=lambda s: -s["votes"] / age(s) ** 0.5)[:VUES_CANDIDATS]]
+    l = [s["id"] for s in sorted((s for s in cat.values() if ok(s)), key=lambda s: -s["votes"] / age(s) ** 0.5)[:VUES_CANDIDATS]]
+    return l + sorted(i for i in neuves if i in cat and not est_anime(cat[i]) and i not in set(l))
 
 
 def moyenne_vues(jours):
@@ -378,7 +390,7 @@ def derniers_episodes(moment, cat, fiches, aujourdhui, limite=RECENTS_EXAMINES, 
 
 def compact(s, f, ep, moment, dernier=None, themes=None, fin=None):
     f, ep = f or {}, ep or [0, 0, []]
-    d = {"id": s["id"], "t": s["titre"], "a": s["annee"], "g": s["genres"], "n": s["note"], "v": s["votes"], "c": score(s["note"], s["votes"]),
+    d = {"id": s["id"], "t": s["titre"], "a": s["annee"], "g": s["genres"], "n": s["note"], "v": s["votes"], "c": score(s["note"], s["votes"]) if s["votes"] >= 100 else None,   # trop neuve : pas de score plutôt qu'un score moyen inventé
          "m": s["mini"], "sa": ep[0], "ep": ep[1], "sn": ep[2] if len(ep) > 2 and len(ep[2]) > 1 else None, "img": f.get("image"), "l": f.get("langue"), "p": f.get("pays"), "ch": f.get("chaine"),
          "d": f.get("debut"), "et": f.get("etat"), "r": f.get("resume"), "u": f.get("lien"), "w": moment, "de": dernier, "th": themes, "fs": fin}
     return {k: v for k, v in d.items() if v not in (None, "", [], False, 0)}
@@ -389,8 +401,8 @@ def choisir(cat, fiches, moment, aujourdhui, derniers=None):
     depuis = (aujourdhui - dt.timedelta(days=NOUV_JOURS)).isoformat()
     ok = [s for s in cat.values() if not est_anime(s) and (fiches.get(s["id"]) or {}).get("type") not in HORS_SERIE]
     m = sorted((s for s in ok if score(s["note"], s["votes"]) >= SCORE_MIN), key=lambda s: -score(s["note"], s["votes"]))[:MEILLEURES_MAX]
-    n = [s for s in ok if ((fiches.get(s["id"]) or {}).get("debut") or "") >= depuis and s["note"] >= NOUV_NOTE and s["votes"] >= NOUV_VOTES]
-    p = sorted((s for s in ok if s["id"] in moment), key=lambda s: -moment[s["id"]])
+    n = [s for s in ok if ((fiches.get(s["id"]) or {}).get("debut") or "") >= depuis and s["votes"] >= NOUV_VOTES and s["note"] >= NOUV_NOTE]
+    p = sorted((s for s in ok if s["id"] in moment and ((fiches.get(s["id"]) or {}).get("debut") or "") <= aujourdhui.isoformat()), key=lambda s: -moment[s["id"]])
     p = p[:MOMENT_MAX] + [s for s in p[MOMENT_MAX:] if (derniers or {}).get(s["id"], "") >= depuis]   # + les moins vues, si elles ont un épisode récent
     return m, n, p
 
@@ -428,10 +440,17 @@ def main():
     fiches = index_tvmaze(cat)
     print(f"TVmaze : {len(fiches)} fiches reliées ({(time.time() - debut) / 60:.1f} min)")
 
+    neuves = set(sorted((i for i, f in fiches.items() if frais(f, aujourdhui) and f.get("type") not in HORS_SERIE), key=lambda i: -fiches[i]["poids"])[:FRAIS_MAX])
+    sans_votes = neuves - set(cat)
+    if sans_votes:
+        # relu depuis le disque : ces séries n'ont pas encore 100 votes dans le fichier d'IMDb
+        cat |= {i: s for i, s in catalogue(lignes("/tmp/title.basics.tsv.gz"), lignes("/tmp/title.ratings.tsv.gz"), neuves=sans_votes).items() if i in sans_votes}
+    print(f"Nouveautés : {len(neuves)} séries commencées depuis {FRAIS_AVANT} jours ou d'ici {FRAIS_APRES}, dont {len(sans_votes & set(cat))} à moins de 100 votes ({(time.time() - debut) / 60:.1f} min)")
+
     votes = {i: s["votes"] for i, s in cat.items() if s["votes"] >= 300}
     releves = lire_releves(db, aujourdhui)
     db.collection("robot_dig").document("votes_" + aujourdhui.isoformat()).set({"gz": paquet(votes)})
-    cand, vues = candidats_vues(cat, aujourdhui), {}
+    cand, vues = candidats_vues(cat, aujourdhui, neuves), {}
     try:
         vues = vues_wikipedia(cand)
     except Exception as e:   # panne non bloquante : on se rabat sur les votes gagnés
@@ -446,8 +465,10 @@ def main():
     print(f"Animés écartés : {sum(est_anime(s) for s in cat.values())} · langues des sélections :", json.dumps(dict(collections.Counter((fiches.get(s['id']) or {}).get('langue') or '?' for s in {x['id']: x for x in m + n + p}.values()).most_common(14)), ensure_ascii=False))
     if not listes:
         return 0
-    idx = index_titres(cat)
-    index = paquet([[s["id"], s["titre"], s["annee"], s["note"], s["votes"]] for s in sorted(cat.values(), key=lambda s: -s["votes"]) if s["votes"] >= 500])
+    for t in TEMOINS:
+        print(f"Témoin {t} : IMDb {'oui' if t in cat else 'non'}, {(cat.get(t) or {}).get('votes')} votes, TVmaze {'oui' if t in fiches else 'non'}, vues {moment.get(t)}, dernier épisode {derniers.get(t)}, rang {next((k + 1 for k, s in enumerate(p) if s['id'] == t), None)}")
+    idx = index_titres({i: s for i, s in cat.items() if s["votes"] >= 100})   # une nouveauté homonyme ne doit pas brouiller sa liste
+    index = paquet([[s["id"], s["titre"], s["annee"], s["note"], s["votes"]] for s in sorted(cat.values(), key=lambda s: -max(s["votes"], 10 * moment.get(s["id"], 0) if s["id"] in neuves else 0)) if s["votes"] >= 500 or s["id"] in neuves and not est_anime(s)])
     pannes, memo = 0, {}
 
     def dates(i):

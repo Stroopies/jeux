@@ -25,7 +25,7 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: cache
-          key: tvmaze2-${{ env.jour }}
+          key: tvmaze3-${{ env.jour }}
       - run: pip install -q requests google-cloud-firestore
       - run: python scripts/fetch_animes.py
         env:

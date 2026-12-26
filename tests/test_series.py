@@ -99,3 +99,18 @@ def test_fin_saison():
     assert f(["2026-12-20"])[2] == 2 and f(["2026-10-20"])[2] == 0 and f(["2026-12-20"], statut="Ended")[2] == 0
     assert f(["2026-12-20", "2027-04-02"])[2] == 3 and f(["2023-04-01", "2023-04-08"], 3)[1:3] == ["2023-04-08", 0]
     assert s.fin_saison({}, "2026-12-24") is None
+
+
+def test_nouveautes_sans_votes():
+    """Une série sortie hier est là même sans vote dans le fichier d'IMDb, sans score inventé ; pas avant sa sortie dans « Populaires »."""
+    j = s.dt.date(2026, 12, 26)
+    basics = [b("t1", "Mines", 2010), b("t7", "Sorciers", 2026), b("t8", "Demain", 2026), b("t9", "Inconnue", 2026)]
+    cat = s.catalogue(basics, [n("t1", 8, 90000), n("t8", 9, 12)], neuves={"t7", "t8"})
+    assert set(cat) == {"t1", "t7", "t8"} and cat["t7"]["votes"] == 0
+    f = {"t1": {"debut": "2010-01-01"}, "t7": {"debut": "2026-12-25"}, "t8": {"debut": "2026-12-28"}}
+    assert [i for i in f if s.frais(f[i], j)] == ["t7", "t8"]
+    assert s.candidats_vues(cat, j, {"t7", "t8"}) == ["t1", "t7", "t8"]
+    m, nv, p = s.choisir(cat, f, {"t1": 10, "t7": 9000, "t8": 500}, j)
+    assert [x["id"] for x in p] == ["t7", "t1"] and [x["id"] for x in m] == ["t1"] and nv == []
+    c = s.compact(cat["t7"], f["t7"], None, 9000, "2026-12-25")
+    assert "c" not in c and "n" not in c and c["de"] == "2026-12-25"
