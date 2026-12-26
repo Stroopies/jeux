@@ -148,6 +148,14 @@ const Captures = (() => {
     D.m.ecrireEtats("captures", lot).catch(x => toast("Non enregistré : " + (x.message || x)));
   }
   function decaler(pas) { legende(); const id = D.vue; placer(id, de(D.etat[id].g).findIndex(x => x.id === id) + pas); voir(id); }
+  // Vrai plein écran au clic sur l'image (demande de Gaylor, 27/12/2026) ; un autre clic ou Échap en sort. iPhone : pas de plein écran pour une image,
+  // elle remplit alors toute la page. Le cadre entier passe en plein écran, avec les flèches : on peut continuer à tourner les images
+  const vueC = () => $(".captVue"), plein = () => document.fullscreenElement === vueC() || vueC().classList.contains("plein");
+  function pleinEcran(oui) {
+    const v = vueC(); if (oui === plein()) return;
+    if (oui) { const r = v.requestFullscreen && v.requestFullscreen({ navigationUI: "hide" }); if (r) r.catch(() => v.classList.add("plein")); else v.classList.add("plein"); }
+    else { v.classList.remove("plein"); if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); }
+  }
   function legende() { const c = D.etat[D.vue], t = $("#captTxt").value.trim(); if (c && t !== (c.t || "")) ecrire(D.vue, { ...c, t, maj: Date.now() }); }
   function supprimer() {   // demandé d'abord : le bouton « Annuler » des messages est inaccessible derrière une fenêtre
     if (!D.m || !D.m.NU.user) return toast("Connexion en cours, réessaie dans un instant");
@@ -216,7 +224,9 @@ const Captures = (() => {
     $("#captAvant").addEventListener("click", () => bouger(-1)); $("#captApres").addEventListener("click", () => bouger(1)); $("#captOter").addEventListener("click", supprimer);
     $("#captDlg").addEventListener("keydown", e => { if (e.target.id !== "captTxt" && /^Arrow(Left|Right)$/.test(e.key) && de(D.etat[D.vue].g).length > 1) bouger(e.key === "ArrowLeft" ? -1 : 1); });
     $("#captTxt").addEventListener("change", legende);
-    $("#captDlg").addEventListener("close", () => { if (D.vue) legende(); D.vue = null; $("#captImg").removeAttribute("src"); $("#captVid").pause(); $("#captVid").removeAttribute("src"); });
+    $("#captDlg").addEventListener("close", () => { if (D.vue) legende(); D.vue = null; $("#captImg").removeAttribute("src"); $("#captVid").pause(); $("#captVid").removeAttribute("src"); pleinEcran(false); });
+    $("#captCadre").addEventListener("click", () => pleinEcran(!plein()));
+    $("#captDlg").addEventListener("cancel", e => { if (plein()) { e.preventDefault(); pleinEcran(false); } });   // Échap : sort du plein écran avant de fermer
     $("#captVid").addEventListener("error", () => { if (D.vue && $("#captVid").getAttribute("src")) toast("Cet appareil ne lit pas cette animation"); });
     let x0 = null; $("#captCadre").addEventListener("touchstart", e => { x0 = e.touches.length === 1 ? e.touches[0].clientX : null; }, { passive: true });
     $("#captCadre").addEventListener("touchend", e => { const d = x0 == null ? 0 : e.changedTouches[0].clientX - x0; if (Math.abs(d) > 50 && de(D.etat[D.vue].g).length > 1) bouger(d > 0 ? -1 : 1); }, { passive: true });
