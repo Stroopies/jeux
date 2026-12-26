@@ -389,7 +389,10 @@ function rendre() {
     liste = [...(parts ? v : l.sort((x, y) => y.score - x.score)), ...filtrer(sansNote, { avecFiltres: true })];
   }
   const titrePart = k => !parts ? "" : k === 0 ? `<li class="jour">Sélection variée <span class="hint">20 jeux : 3 par genre, 2 par jeu dont ils s'inspirent</span></li>` : k === 20 ? `<li class="jour">Tous les autres <span class="hint">par note prévue</span></li>` : "";
-  $("#exploList").innerHTML = liste.slice(0, S.limite).map((x, k) => titrePart(k) + carte(x, k + 1)).join("") || `<li class="empty">Aucun jeu ne correspond.</li>`;
+  // Une recherche montre aussi les jeux pas encore sortis (Gaylor, 27/12/2026 : « Operation Lovecraft » introuvable ici)
+  const nqA = norm($("#search").value), aVenir = nqA.length < 3 ? [] : [...S.avenir.values()].filter(g => mondeDe(g) === S.monde && !S.parId.has(g.id) && norm(g.title).includes(nqA)).sort((x, y) => x.rang - y.rang).slice(0, 12);
+  $("#exploAvenir").innerHTML = aVenir.length ? `<h2 class="jour">Pas encore sortis</h2><ol class="avG">${aVenir.map(carteAvenir).join("")}</ol>` : "";
+  $("#exploList").innerHTML = liste.slice(0, S.limite).map((x, k) => titrePart(k) + carte(x, k + 1)).join("") || (aVenir.length ? "" : `<li class="empty">Aucun jeu ne correspond.</li>`);
   $("#more").hidden = liste.length <= S.limite;
   $("#exploInfo").textContent = `${liste.length} jeux · ${fTri ? (fTri === "note" ? "classés par note Steam, sans tenir compte de tes goûts" : fTri === "inconnu" ? "sans équivalent parmi tes jeux notés, les mieux notés du public d'abord" : "du plus récent au plus ancien") : `classés par note prévue, d'après tes ${S.nbNotes[S.monde]} jeux ${S.monde === "adultes" ? "18+ " : ""}notés et ton test`}`;
 

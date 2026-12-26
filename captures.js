@@ -154,12 +154,21 @@ const Captures = (() => {
     return { l: bons.sort((a, b) => a.title.length - b.title.length).slice(0, 8).map(g => ({ id: g.id, t: g.title, cr: "Steam", d: (g.date || "").slice(0, 4) || (g.avenir ? "pas encore sorti" : ""), img: g.image })), ecartes: ok.filter(g => !bons.includes(g) && !non.has(plat(g.title))).length };
   }
   const jeuxSteam = () => [...[...S.parId.values()].filter(estAdulte), ...[...S.avenir.values()].filter(estAdulte).map(g => ({ ...g, avenir: true }))].map(g => ({ ...g, texte: `${resume(g)} ${g.r || ""}` }));
-  async function chercher() {
-    const q = $("#captJNom").value.trim(), z = $("#captJListe"); if (q.length < 2) return; z.innerHTML = `<p class="meta">Recherche…</p>`;
+  // Steam puis VNDB, dans `z` ; `encore` : la recherche est-elle toujours d'actualité
+  async function chercherDans(q, z, encore, sauf = new Set()) {
+    z.innerHTML = `<p class="meta">Recherche…</p>`;
     try {
-      const r = await Dev.chercherVN(q); if ($("#captJNom").value.trim() !== q) return; const st = surSteam(q, jeuxSteam(), r.refuses), pris = new Set(st.l.map(j => plat(j.t))); r.l = [...st.l, ...r.l.filter(j => !pris.has(plat(j.t)))]; r.ecartes += st.ecartes; D.trouves = r.l;
-      z.innerHTML = (r.l.length ? `<ul class="plain">${r.l.map(j => `<li><button class="trouveCapt" data-cact="prendre" data-v="${esc(j.id)}"><b>${esc(j.t)}</b><span class="meta">${esc([j.cr, j.d].filter(Boolean).join(", "))}</span></button></li>`).join("")}</ul>` : `<p class="empty">Aucun jeu trouvé.</p>`) + (r.ecartes ? `<p class="meta">${r.ecartes} résultat${r.ecartes > 1 ? "s" : ""} écarté${r.ecartes > 1 ? "s" : ""} : évoque${r.ecartes > 1 ? "nt" : ""} des personnages mineurs.</p>` : "");
-    } catch (e) { z.innerHTML = `<p class="empty">Recherche impossible : ${esc(e.message || e)}</p>`; }
+      const r = await Dev.chercherVN(q); if (!encore()) return;
+      const st = surSteam(q, jeuxSteam(), r.refuses), pris = new Set(st.l.map(j => plat(j.t))), l = [...st.l, ...r.l.filter(j => !pris.has(plat(j.t)))].filter(j => !sauf.has(cle(j.id))), n = r.ecartes + st.ecartes; D.trouves = l;
+      z.innerHTML = (l.length ? `<ul class="plain">${l.map(j => `<li><button class="trouveCapt" data-cact="prendre" data-v="${esc(j.id)}"><b>${esc(j.t)}</b><span class="meta">${esc([j.cr, j.d].filter(Boolean).join(", "))}</span></button></li>`).join("")}</ul>` : `<p class="empty">Aucun ${sauf.size ? "autre " : ""}jeu trouvé.</p>`) + (n ? `<p class="meta">${n} résultat${n > 1 ? "s" : ""} écarté${n > 1 ? "s" : ""} : évoque${n > 1 ? "nt" : ""} des personnages mineurs.</p>` : "");
+    } catch (e) { if (encore()) z.innerHTML = `<p class="empty">Recherche impossible : ${esc(e.message || e)}</p>`; }
+  }
+  function chercher() { const q = $("#captJNom").value.trim(); if (q.length >= 2) return chercherDans(q, $("#captJListe"), () => $("#captJNom").value.trim() === q); }
+  // Le champ de l'onglet cherche aussi hors de ses jeux (Gaylor, 27/12/2026 : il y tapait un jeu à ajouter et ne trouvait rien)
+  let minuteur = 0;
+  function chercherAutres() {
+    clearTimeout(minuteur); const q = D.q.trim(), z = $("#captAutres"); $("#captAutresL").innerHTML = ""; z.hidden = q.length < 3 || !D.m; if (z.hidden) return;
+    minuteur = setTimeout(() => chercherDans(q, $("#captAutresL"), () => D.q.trim() === q, new Set(jeux().keys())), 500);
   }
 
   // ---------- visionneuse ----------
@@ -204,7 +213,7 @@ const Captures = (() => {
     if (a === "sans") return void (D.ouvert = !D.ouvert, setTimeout(rendre));
     if (a === "jeu") { if (!D.m) return toast("Connecte-toi pour enregistrer"); $("#captJNom").value = D.q; $("#captJListe").innerHTML = ""; $("#captJeu").showModal(); $("#captJNom").focus(); if (D.q) chercher(); return; }
     if (a === "prendre") {
-      const j = D.trouves.find(j => j.id === v), deja = jeux().get(cle(v)); $("#captJeu").close(); D.q = $("#captCherche").value = "";
+      const j = D.trouves.find(j => j.id === v), deja = jeux().get(cle(v)); $("#captJeu").close(); D.q = $("#captCherche").value = ""; chercherAutres();
       if (!deja) ecrire("jeu:" + v, { jeu: 1, id: v, titre: j.t, img: j.img || null, n: null, maj: Date.now() }); rendre(); return demander(cle(v));
     }
     const p = D.etat["jeu:" + v];
@@ -230,7 +239,7 @@ const Captures = (() => {
   function init() {
     Coffre.lire(CACHE).then(c => { if (c && !D.suivi) { D.etat = c.etat; D.pret = true; rafraichir(); } });
     document.addEventListener("click", e => { const b = e.target.closest("[data-cact]"); if (b) action(b); });
-    $("#captCherche").addEventListener("input", e => { D.q = e.target.value; rendre(); });
+    $("#captCherche").addEventListener("input", e => { D.q = e.target.value; rendre(); chercherAutres(); });
     $("#captJeu form").addEventListener("submit", e => { if (e.submitter && e.submitter.value === "cancel") return; e.preventDefault(); chercher(); });
     $("#captFichier").addEventListener("change", e => { D.choix = 0; const f = [...e.target.files]; if ($("#captAjout").open) $("#captAjout").close(); if (f.length) ajouter(D.cible, f); });
     $("#captFichier").addEventListener("cancel", () => { D.choix = 0; });
