@@ -304,7 +304,7 @@ def main():
     par = {i: x for x in cat for i in [x["id"], *x["al"]]}
     suivis, versions = {}, {}
     for i, e in etats.items():
-        if i.startswith("c:") or e.get("s") not in ("suivi", "fini") or i in ecartes:
+        if i.startswith("c:") or not (e.get("s") in ("suivi", "fini") or e.get("aj")) or i in ecartes:
             continue
         x = par.get(i) or {}
         c = cle_itch(e.get("url")) or x.get("i") or (i[2:] if i.startswith("i:") else None)
@@ -327,7 +327,7 @@ def main():
         steam = jeux_steam()
         fiches = {j[0]: j for j in steam}
         for i, e in etats.items():
-            if i.startswith("c:") or e.get("s") not in ("suivi", "fini") or i in ecartes:
+            if i.startswith("c:") or not (e.get("s") in ("suivi", "fini") or e.get("aj")) or i in ecartes:
                 continue
             x, m = par.get(i) or {}, re.search(r"store\.steampowered\.com/app/(\d+)", e.get("url") or "")
             j = fiches.get(int(m[1])) if m else None

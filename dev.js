@@ -95,8 +95,8 @@ const Dev = (() => {
   };
   const btCr = x => (x.cr ? `<button class="lien crD" data-dact="voirCr" title="Voir tous ses jeux">${esc(x.cr)}</button>` : "");
   const btAJ = x => bt("ajouer", x.e.aj ? "♥ À jouer" : "♡ À jouer", false, `aria-pressed="${!!x.e.aj}" title="${x.e.aj ? "Retirer de" : "Mettre dans"} Mes jeux > À jouer"`);
-  // Suivis mis dans « À jouer » (demande de Gaylor, 26/12/2026) : montrés dans Mes jeux 18+, nouvelles versions d'abord ; pas de note prévue, donc jamais classés parmi les jeux Steam
-  const aJouer = xs => xs.filter(x => x.e.s === "suivi" && x.e.aj).sort((a, b) => !!b.neuf - !!a.neuf || (b.maj || "").localeCompare(a.maj || ""));
+  // Jeux mis dans « À jouer », suivis ou non (demandes de Gaylor, 26/12/2026) : montrés dans Mes jeux 18+, nouvelles versions d'abord ; pas de note prévue, donc jamais classés parmi les jeux Steam
+  const aJouer = xs => xs.filter(x => x.e.aj && x.e.s !== "non").sort((a, b) => !!b.neuf - !!a.neuf || (b.maj || "").localeCompare(a.maj || ""));
   const carteAJ = x => `<li class="card cs cj" data-did="${esc(x.id)}"><button class="thumb ouvreD" data-dact="fiche" aria-label="Fiche de ${esc(x.titre)}">${image(x)}<span class="ph">${esc((x.titre || "?")[0])}</span></button>
     <div class="body"><button class="titreS" data-dact="fiche">${esc(x.titre)} <span class="badge gray">en développement</span>${x.neuf ? ` <span class="badge st">${x.neuf === "maj" ? "mis à jour" : "nouvelle version"}</span>` : ""}</button><div class="sub">${esc(x.cr)}</div><div class="sub">${etatV(x)}</div>
       <div class="actsS">${bt("ajour", x.v ? `✓ Joué à la ${esc(vTxt(x.v[0]))}` : "✓ J'y ai joué", true)}${bt("ajouer", "Retirer")}<button class="btn small ghost plusS" data-dact="fiche" aria-label="Plus">⋯</button></div></div></li>`;
@@ -111,7 +111,7 @@ const Dev = (() => {
       <div class="avT"><button class="titreD" data-dact="fiche">${esc(x.titre)}</button><div class="sub">${btCr(x)}</div>
       <div class="sub">${[(k.gi || k.g || []).slice(0, 3).map(g => GENRES[g] || esc(g)).join(", "), k.n && k.v >= 5 ? `<b>${dec1(k.n)}</b>/10 sur VNDB (${k.v} votes)` : ""].filter(Boolean).join(" · ")}</div>
       <div class="sub">${[x.v ? `<b>${esc(vTxt(x.v[0]))}</b>` : "", x.maj ? `mis à jour le ${dateFr(x.maj)}` : "", k.fini ? "terminé" : k.arret ? "arrêté" : ""].filter(Boolean).join(" · ")}</div><div class="sub">${liens(x)}</div></div>
-      <div class="lacts devA">${bt("suivre", suivi ? "★ Suivi" : "☆ Suivre", suivi)}${btNote(x)}${suivi ? "" : bt("non", "✕", false, 'title="Pas pour moi" aria-label="Pas pour moi"')}</div></li>`;
+      <div class="lacts devA">${bt("suivre", suivi ? "★ Suivi" : "☆ Suivre", suivi)}${btAJ(x)}${btNote(x)}${suivi ? "" : bt("non", "✕", false, 'title="Pas pour moi" aria-label="Pas pour moi"')}</div></li>`;
   }
   const dec1 = n => Number(n).toFixed(1).replace(".", ",");
   const sec = (t, aide, l, f) => (l.length ? `<h2 class="jour">${t} <span class="hint">${aide || l.length}</span></h2>${f(l)}` : "");
@@ -151,7 +151,7 @@ const Dev = (() => {
       <h3>${esc(x.titre)}${x.neuf ? ` <span class="badge st">${x.neuf === "maj" ? "mis à jour" : "nouvelle version"}</span>` : ""}</h3><div class="sub">${[btCr(x), liens(x)].filter(Boolean).join(" · ")}</div>
       <p>${etatV(x)}</p>${k.n && k.v >= 5 ? `<div class="sub"><b>${dec1(k.n)}</b>/10 sur VNDB (${k.v} votes)</div>` : ""}${k.p ? `<div class="sub">n° ${k.p} des jeux 18+ populaires sur itch.io</div>` : ""}${k.d ? `<div class="sub">Première sortie : ${dateFr(k.d.length === 10 ? k.d : "") || esc(k.d)}</div>` : ""}${(k.pf || []).length ? `<div class="sub">${k.pf.map(p => ({ windows: "Windows", osx: "Mac", linux: "Linux", android: "Android", html: "Navigateur" })[p] || esc(p)).join(", ")}</div>` : ""}
       ${texte ? `<p class="texteD"><span class="badge gray">EN</span> ${esc(texte)}</p>` : ""}${gr.length ? `<div class="alltags">${gr.map(g => `<span class="tag">${esc(g)}</span>`).join("")}</div>` : ""}
-      <div class="lacts">${x.neuf ? bt("ajour", x.v ? `✓ Joué à la ${esc(vTxt(x.v[0]))}` : "✓ J'y ai joué", true) : ""}${bt("suivre", suivi ? "★ Suivi" : "☆ Suivre", suivi && !x.neuf)}${suivi ? btAJ(x) + bt("version", "✎ Version") : ""}${btNote(x)}${suivi ? "" : x.e.s === "non" ? bt("retablir", "Rétablir") : bt("non", "Pas pour moi")}</div></div>`;
+      <div class="lacts">${x.neuf ? bt("ajour", x.v ? `✓ Joué à la ${esc(vTxt(x.v[0]))}` : "✓ J'y ai joué", true) : ""}${bt("suivre", suivi ? "★ Suivi" : "☆ Suivre", suivi && !x.neuf)}${x.e.s === "non" ? "" : btAJ(x)}${suivi ? bt("version", "✎ Version") : ""}${btNote(x)}${suivi ? "" : x.e.s === "non" ? bt("retablir", "Rétablir") : bt("non", "Pas pour moi")}</div></div>`;
     if (!dlg.open) dlg.showModal(); dlg.scrollTop = haut;
     if (!details.has(x.id) && x.id.startsWith("v:")) {
       details.set(x.id, {});
@@ -226,12 +226,12 @@ const Dev = (() => {
     const p = b.closest("[data-did]"), x = p && D.parId.get(p.dataset.did); if (!x) return;
     if (act === "fiche") return fiche(x);
     if (act === "image") { details.set(x.id, { ...details.get(x.id), vue: b.dataset.v }); return fiche(x); }
-    if (act === "suivre") return x.e.s === "suivi" ? maj(x, { s: null, aj: null }, `${x.titre} : plus suivi`) : D.m ? dialogue(x) : toast("Connecte-toi pour enregistrer");
+    if (act === "suivre") return x.e.s === "suivi" ? maj(x, { s: null }, `${x.titre} : plus suivi`) : D.m ? dialogue(x) : toast("Connecte-toi pour enregistrer");
     if (act === "version") return dialogue(x);
-    if (act === "ajour") return maj(x, { vj: x.v ? x.v[0] : null, vjd: auj(), aj: null }, `${x.titre} : ${x.v ? vTxt(x.v[0]) + " jouée" : "joué"}`);
+    if (act === "ajour") return maj(x, { s: "suivi", vj: x.v ? x.v[0] : null, vjd: auj(), aj: null }, `${x.titre} : ${x.v ? vTxt(x.v[0]) + " jouée" : "joué"}${x.e.s === "suivi" ? "" : ", ajouté à tes suivis"}`);
     if (act === "ajouer") return maj(x, { aj: x.e.aj ? null : true }, `${x.titre} : ${x.e.aj ? "retiré d'À jouer" : "dans Mes jeux > À jouer"}`);
-    if (act === "retirer") return maj(x, { s: null, aj: null }, `${x.titre} : plus suivi`);
-    if (act === "non") return maj(x, { s: "non" }, `${x.titre} : pas pour moi`);
+    if (act === "retirer") return maj(x, { s: null }, `${x.titre} : plus suivi`);
+    if (act === "non") return maj(x, { s: "non", aj: null }, `${x.titre} : pas pour moi`);
     if (act === "retablir") return maj(x, { s: null }, `${x.titre} : rétabli`);
     if (act === "noter") return demanderNote(x.id, false, { titre: x.titre, note: x.e.n, notes: D.xs.filter(y => y !== x && y.e.n != null).map(y => ({ title: y.titre, note: y.e.n })), ok: n => maj(x, { n }, `${x.titre} noté ${n}/10`) });
   }
