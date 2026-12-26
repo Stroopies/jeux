@@ -1,15 +1,15 @@
 {
- "started": "2026-12-25T00:38Z",
- "finished": "2026-12-25T00:58Z",
+ "started": "2026-12-26T00:35Z",
+ "finished": "2026-12-26T00:52Z",
  "ok": true,
  "dry_run": false,
- "search_pages": 114,
- "recent_releases": 11311,
- "candidates": 693,
- "new_games_added": 4,
- "new_games_updated": 85,
- "estimated_only": 581,
- "reviews_ok": 112,
+ "search_pages": 113,
+ "recent_releases": 11225,
+ "candidates": 699,
+ "new_games_added": 7,
+ "new_games_updated": 93,
+ "estimated_only": 577,
+ "reviews_ok": 122,
  "reviews_failed": 0,
  "sheet_linked": 337,
  "sheet_not_found": 0,
@@ -21,29 +21,25 @@
  "calibration": null,
  "sources": {
   "search": {
-   "ok": 114,
+   "ok": 113,
    "echecs": 0
   },
   "reviews": {
-   "ok": 112,
+   "ok": 122,
    "echecs": 0
   },
   "appdetails": {
-   "ok": 4,
+   "ok": 7,
    "echecs": 0
   },
   "steamspy": {
-   "ok": 504,
+   "ok": 507,
    "echecs": 0
-  },
-  "query_adultes": {
-   "ok": 117,
-   "echecs": 1
   }
  },
  "http_errors": {},
  "problems": [],
  "warnings": [],
  "adultes_games": 3098,
- "duration_min": 19.6
+ "duration_min": 16.9
 }
