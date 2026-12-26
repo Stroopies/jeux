@@ -1,0 +1,218 @@
+// Jeux 18+ en développement (itch.io, Patreon) : versions jouées et actuelles, notes, découverte. Onglet visible seulement côté 18+.
+// Données : dig/dev_catalogue et dig/dev (robot fetch_dev.py), dig/dev_etat (ses suivis). Ses notes d'ici n'entrent pas dans le score des jeux Steam.
+const Dev = (() => {
+  const { Coffre } = typeof Series !== "undefined" ? Series.outils : require("./series.js").outils;
+  const CACHE = "pioche.dev", PAS = 48;
+  const VIDE = () => ({ robot: null, etat: {}, cat: [], catMaj: 0, pret: false });
+  const D = { ...VIDE(), m: null, suivi: null, vue: "suivis", tri: "p", genre: "", sansSteam: false, q: "", limite: PAS, demande: null };
+  const GENRES = { "Visual Novel": "Visual novel", "Role Playing": "Jeu de rôle", Adventure: "Aventure", Simulation: "Simulation", Action: "Action", "Interactive Fiction": "Fiction interactive", Platformer: "Plateforme", Puzzle: "Réflexion", Strategy: "Stratégie", "Card Game": "Cartes", Fighting: "Combat", Shooter: "Tir", Survival: "Survie" };
+  const plat = t => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
+  const cleItch = l => { const m = /^https?:\/\/([\w-]+)\.itch\.io\/([\w-]+)/i.exec(l || ""); return m ? `${m[1]}/${m[2]}`.toLowerCase() : null; };
+  const lienSur = l => (/^https:\/\/[^\s"'<>]+$/i.test(l || "") ? l : null);
+
+  // « 0.10 » > « 0.9 », « 38.2 » > « 30b ». null : pas comparables (« S3 » et « 0.4 »)
+  function comparer(a, b) {
+    const lire = v => { const m = /^(\D*)(.*)$/.exec(String(v || "").trim().toLowerCase().replace(/^v(?=\d)/, "")); return m[2] ? [m[1].trim(), m[2].match(/\d+|[a-z]+/g) || []] : null; };
+    const x = lire(a), y = lire(b); if (!x || !y || x[0] !== y[0]) return null;
+    for (let i = 0; i < Math.max(x[1].length, y[1].length); i++) {
+      const p = x[1][i], q = y[1][i]; if (p === q) continue;
+      const np = p === undefined ? 0 : /\d/.test(p) ? +p : null, nq = q === undefined ? 0 : /\d/.test(q) ? +q : null;
+      if (np != null && nq != null) { if (np !== nq) return np - nq; continue; }
+      if (p === undefined) return -1; if (q === undefined) return 1;
+      return np != null ? 1 : nq != null ? -1 : p < q ? -1 : 1;
+    }
+    return 0;
+  }
+  // Version actuelle : la plus haute connue (VNDB, journal itch.io, saisie à la main) ; sinon la plus récente
+  function actuelle(k, r, e) {
+    const l = [[k.ver, k.vd], [r.ver, r.vd], [e.vm, e.vmd]].filter(c => c[0]);
+    return l.reduce((m, c) => { if (!m) return c; const d = comparer(c[0], m[0]); return (d == null ? (c[1] || "") > (m[1] || "") : d > 0 || d === 0 && (c[1] || "") > (m[1] || "")) ? c : m; }, null);
+  }
+  // "version" : une version plus récente que la sienne ; "maj" : pas de numéro, mais mis à jour depuis qu'il y a joué
+  function nouveau(x) {
+    if (x.e.s !== "suivi" || !x.e.vj && !x.e.vjd) return "";
+    const d = x.v && x.e.vj ? comparer(x.v[0], x.e.vj) : null;
+    if (d != null) return d > 0 ? "version" : "";
+    if (x.v && x.e.vj && x.v[0].toLowerCase() === x.e.vj.toLowerCase()) return "";
+    if (x.v && x.v[1] && x.e.vjd) return x.v[1] > x.e.vjd ? "version" : "";
+    return x.maj && x.e.vjd && x.maj > x.e.vjd ? "maj" : "";
+  }
+  function fusion(cat, etat, robot) {
+    const par = new Map(), titres = new Map(), vus = new Map(), exclus = new Set((robot || {}).exclus || []), versions = (robot || {}).versions || {};
+    for (const k of cat) { for (const i of [k.id, ...(k.al || [])]) if (!par.has(i)) par.set(i, k); if (!titres.has(plat(k.t))) titres.set(plat(k.t), k); }
+    const xs = cat.map(k => ({ id: k.id, cle: k.id, k, e: {} })), parK = new Map(xs.map(x => [x.k, x]));
+    for (const [i, e] of Object.entries(etat)) {
+      if (!e || i.startsWith("c:") || exclus.has(i)) continue;
+      const k = par.get(i) || (e.url && par.get("i:" + cleItch(e.url))) || (i.startsWith("x:") && titres.get(plat(e.t)));
+      const x = k ? parK.get(k) : { id: i, k: {}, e: {} };
+      if (!k) xs.push(x);
+      if (!vus.has(x) || (e.maj || 0) > (x.e.maj || 0)) { x.e = e; x.cle = i; vus.set(x, 1); }   // retrouvé dans le catalogue depuis : même jeu
+    }
+    for (const x of xs) {
+      const r = versions[x.cle] || {}; x.titre = x.k.t || x.e.t; x.cr = x.k.cr || x.e.cr || ""; x.v = actuelle(x.k, r, x.e);
+      x.maj = [x.k.maj, r.maj, x.v && x.v[1]].filter(Boolean).sort().pop() || null; x.neuf = nouveau(x);
+    }
+    return xs;
+  }
+  const clesCr = x => [x.cr, x.k.pa, x.k.i && x.k.i.split("/")[0], ...(x.k.al || []).map(a => a.slice(2).split("/")[0])].filter(Boolean).map(plat);
+  const suivisCr = etat => new Map(Object.entries(etat).filter(([i, e]) => i.startsWith("c:") && e && e.s === "suivi").map(([i, e]) => [i.slice(2), e]));
+  // Créateurs ayant un Patreon, du plus suivi au moins suivi : somme des votes de leurs jeux sur VNDB
+  function createurs(xs) {
+    const m = new Map();
+    for (const x of xs) { if (!x.k.pa) continue; const c = m.get(x.k.pa) || m.set(x.k.pa, { pa: x.k.pa, nom: x.cr || x.k.pa, votes: 0, jeux: [], cles: new Set() }).get(x.k.pa); c.votes += x.k.v || 0; c.jeux.push(x); clesCr(x).forEach(k => c.cles.add(k)); }
+    for (const c of m.values()) { c.jeux.sort((a, b) => (b.k.v || 0) - (a.k.v || 0)); c.nom = c.jeux[0].cr || c.pa; c.maj = c.jeux.map(x => x.maj).filter(Boolean).sort().pop() || ""; }
+    return [...m.values()].sort((a, b) => b.votes - a.votes);
+  }
+  const TRIS = {
+    itch: { p: ["Populaires", x => x.k.p ? -x.k.p : null], pn: ["Nouveaux et populaires", x => x.k.pn ? -x.k.pn : null], maj: ["Mis à jour", x => x.k.p && x.maj] },
+    patreon: { p: ["Populaires", x => x.k.pa ? x.k.v || 0 : null], note: ["Mieux notés", x => x.k.pa && x.k.v >= 20 ? x.k.n : null], maj: ["Mis à jour", x => x.k.pa && x.maj] },
+  };
+  function selection(xs, vue, tri, { genre = "", sansSteam = false, q = "" } = {}) {
+    const f = (TRIS[vue][tri] || TRIS[vue].p)[1], nq = plat(q);
+    return xs.map(x => [f(x), x]).filter(([v, x]) => v != null && v !== false && v !== "" && x.e.s !== "non" && (!genre || (x.k.gi || x.k.g || []).includes(genre)) && !(sansSteam && x.k.st) && (!nq || plat(x.titre).includes(nq) || plat(x.cr).includes(nq)))
+      .sort((a, b) => (a[0] < b[0] ? 1 : a[0] > b[0] ? -1 : 0)).map(l => l[1]);
+  }
+
+  // ---------- affichage ----------
+  const dateFr = d => (d ? new Date(d + "T12:00").toLocaleDateString("fr-FR", { day: "numeric", month: "short", ...(d.slice(0, 4) !== String(new Date().getFullYear()) ? { year: "numeric" } : {}) }) : "");
+  const vTxt = v => (/^\d/.test(v) ? "v" + v : v);
+  const bt = (act, t, plein, plus = "") => `<button class="btn small ${plein ? "" : "ghost"}" data-dact="${act}" ${plus}>${t}</button>`;
+  const lien = (u, t) => (lienSur(u) ? `<a class="lien" href="${esc(u)}" target="_blank" rel="noopener noreferrer">${t}</a>` : "");
+  const liens = x => { const i = x.k.i || cleItch(x.e.url); return [i ? lien(`https://${i.split("/")[0]}.itch.io/${i.split("/")[1]}`, "itch.io") : "", x.k.pa || x.e.pa ? lien(`https://www.patreon.com/${encodeURIComponent(x.k.pa || x.e.pa)}`, "Patreon") : "", x.k.st ? lien(`https://store.steampowered.com/app/${+x.k.st}/`, "Steam") : "", x.id.startsWith("v:") ? lien(`https://vndb.org/${x.id.slice(2)}`, "VNDB") : "", !i && x.e.url && !/patreon\.com/.test(x.e.url) ? lien(x.e.url, "Page") : ""].filter(Boolean).join(" · "); };
+  const image = x => (lienSur(x.k.img) ? `<img loading="lazy" referrerpolicy="no-referrer" src="${esc(x.k.img)}" alt="" onerror="this.remove()">` : "");
+  const btNote = x => bt("noter", x.e.n != null ? `★ ${fmt(x.e.n)}/10` : "☆ Noter");
+  const etatV = x => {
+    const la = x.v ? `<b>${esc(vTxt(x.v[0]))}</b>${x.v[1] ? ` (${dateFr(x.v[1])})` : ""}` : "";
+    return `${x.e.vj ? `Tu as joué à la <b>${esc(vTxt(x.e.vj))}</b>` : x.e.vjd ? `Joué le ${dateFr(x.e.vjd)}` : "Pas encore joué"}${la ? ` · actuelle : ${la}` : x.maj ? ` · mis à jour le ${dateFr(x.maj)}` : " · version actuelle inconnue"}${x.k.fini ? " · <b>jeu terminé</b>" : x.k.arret ? " · développement arrêté" : ""}`;
+  };
+  function ligneD(x) {
+    return `<li class="lrow" data-did="${esc(x.id)}"><span class="jeuL"><span class="mini"><span>${esc((x.titre || "?")[0])}</span>${image(x)}</span><span><b>${esc(x.titre)}</b>${x.neuf ? ` <span class="badge st">${x.neuf === "maj" ? "mis à jour" : "nouvelle version"}</span>` : ""}
+      <span class="sub">${[esc(x.cr), liens(x)].filter(Boolean).join(" · ")}</span><span class="sub">${etatV(x)}</span></span></span>
+      <span class="lacts">${x.neuf || !x.e.vj && !x.e.vjd ? bt("ajour", x.v ? `✓ Joué à la ${esc(vTxt(x.v[0]))}` : "✓ J'y ai joué", !!x.neuf) : ""}${btNote(x)}${bt("version", "✎ Version")}${bt("retirer", "✕", false, 'title="Ne plus suivre" aria-label="Ne plus suivre"')}</span></li>`;
+  }
+  function carteD(x) {
+    const suivi = x.e.s === "suivi", k = x.k;
+    return `<li class="av${suivi ? " on" : ""}" data-did="${esc(x.id)}"><div class="thumb">${image(x)}<span class="ph">${esc((x.titre || "?")[0])}</span></div>
+      <div class="avT"><b>${esc(x.titre)}</b><div class="sub">${esc(x.cr)}</div>
+      <div class="sub">${[(k.gi || k.g || []).slice(0, 3).map(g => GENRES[g] || esc(g)).join(", "), k.n && k.v >= 5 ? `<b>${dec1(k.n)}</b>/10 sur VNDB (${k.v} votes)` : ""].filter(Boolean).join(" · ")}</div>
+      <div class="sub">${[x.v ? `<b>${esc(vTxt(x.v[0]))}</b>` : "", x.maj ? `mis à jour le ${dateFr(x.maj)}` : "", k.fini ? "terminé" : k.arret ? "arrêté" : ""].filter(Boolean).join(" · ")}</div><div class="sub">${liens(x)}</div></div>
+      <div class="lacts devA">${bt("suivre", suivi ? "★ Suivi" : "☆ Suivre", suivi)}${btNote(x)}${suivi ? "" : bt("non", "✕", false, 'title="Pas pour moi" aria-label="Pas pour moi"')}</div></li>`;
+  }
+  const dec1 = n => Number(n).toFixed(1).replace(".", ",");
+  const sec = (t, aide, l, f) => (l.length ? `<h2 class="jour">${t} <span class="hint">${aide || l.length}</span></h2>${f(l)}` : "");
+  const lignes = l => `<ul class="plain">${l.map(ligneD).join("")}</ul>`, grille = l => `<ol class="avG">${l.map(carteD).join("")}</ol>`;
+  const parNom = (a, b) => a.titre.localeCompare(b.titre, "fr");
+  function rendreSuivis(xs, cr) {
+    const nq = plat(D.q), ok = x => !nq || plat(x.titre).includes(nq) || plat(x.cr).includes(nq);
+    const s = xs.filter(x => x.e.s === "suivi" && ok(x)), neufs = s.filter(x => x.neuf).sort((a, b) => (b.maj || "").localeCompare(a.maj || "")), joues = s.filter(x => !x.neuf && (x.e.vj || x.e.vjd)).sort(parNom), jamais = s.filter(x => !x.neuf && !x.e.vj && !x.e.vjd).sort(parNom);
+    const autres = xs.filter(x => !x.e.s && x.k.id && ok(x) && clesCr(x).some(c => cr.has(c))).sort((a, b) => (b.maj || "").localeCompare(a.maj || ""));
+    const notes = xs.filter(x => x.e.n != null && x.e.s !== "suivi" && ok(x)).sort((a, b) => b.e.n - a.e.n);
+    const trouves = nq ? xs.filter(x => !x.e.s && x.k.id && ok(x) && !autres.includes(x)).slice(0, 12) : [], non = xs.filter(x => x.e.s === "non" && ok(x)).sort(parNom);
+    const puces = [...cr].sort((a, b) => a[1].t.localeCompare(b[1].t, "fr")).map(([c, e]) => `<span class="chip on" data-dcr="${esc(c)}">${e.pa ? lien(`https://www.patreon.com/${encodeURIComponent(e.pa)}`, esc(e.t)) : esc(e.t)} <button class="lien" data-dact="cr" aria-label="Ne plus suivre ${esc(e.t)}">✕</button></span>`).join("");
+    return sec("Du nouveau à tester", "", neufs, lignes) + sec("À jour", "", joues, lignes) + sec("Pas encore joués", "", jamais, lignes) + (nq ? sec("Dans le catalogue", "", trouves, grille) : "") +
+      sec("Autres jeux de tes créateurs", "", autres.slice(0, 24), grille) + sec("Notés, plus suivis", "", notes, lignes) + (puces && !nq ? `<h2 class="jour">Créateurs suivis <span class="hint">${cr.size}</span></h2><div class="chips">${puces}</div>` : "") +
+      (non.length ? `<details class="bloc"><summary>${non.length} jeu(x) « pas pour moi »</summary><ul class="plain">${non.map(x => `<li class="lrow" data-did="${esc(x.id)}">${esc(x.titre)}<span class="lacts">${bt("retablir", "Rétablir")}</span></li>`).join("")}</ul></details>` : "") ||
+      `<p class="empty">Tu ne suis encore aucun jeu. Touche « ☆ Suivre » dans itch.io ou Patreon, ou ajoute-le à la main.</p>`;
+  }
+  function rendreCreateurs(xs, cr) {
+    const nq = plat(D.q), l = createurs(xs).filter(c => !nq || plat(c.nom).includes(nq) || c.jeux.some(x => plat(x.titre).includes(nq)));
+    return [l.length, `<ul class="plain">${l.slice(0, D.limite).map((c, i) => { const on = [...c.cles].some(k => cr.has(k)); return `<li class="lrow" data-dcp="${esc(c.pa)}"><span class="jeuL"><span class="mini"><span>${esc(c.nom[0] || "?")}</span>${image(c.jeux[0])}</span><span><b><span class="muted">${i + 1}.</span> ${esc(c.nom)}</b><span class="sub">${c.jeux.slice(0, 3).map(x => esc(x.titre) + (x.k.n && x.k.v >= 5 ? ` (${dec1(x.k.n)})` : "")).join(", ")}${c.jeux.length > 3 ? ` et ${c.jeux.length - 3} autre${c.jeux.length > 4 ? "s" : ""}` : ""}</span><span class="sub">${c.votes} votes sur VNDB${c.maj ? ` · dernière sortie le ${dateFr(c.maj)}` : ""}</span></span></span><span class="lacts">${lien(`https://www.patreon.com/${encodeURIComponent(c.pa)}`, "Patreon")}${bt("suivreCr", on ? "★ Suivi" : "☆ Suivre", on)}</span></li>`; }).join("")}</ul>`];
+  }
+  function rendre() {
+    const onglet = $("#ongletDev"); if (!onglet) return;
+    onglet.hidden = S.monde !== "adultes";
+    if (onglet.hidden) { if ($("#dev").classList.contains("on")) $('#tabs [data-tab="aujourdhui"]').click(); return; }
+    const xs = D.xs = fusion(D.cat, D.etat, D.robot), cr = suivisCr(D.etat), nb = xs.filter(x => x.neuf).length; D.parId = new Map(xs.map(x => [x.id, x]));
+    $("#nbDev").textContent = nb || "";
+    if (!$("#dev").classList.contains("on")) return;
+    $("#devVues").innerHTML = [["suivis", `Suivis${nb ? ` · ${nb}` : ""}`], ["itch", "itch.io"], ["patreon", "Patreon"], ["createurs", "Créateurs"]].map(([v, t]) => `<button data-dvue="${v}" class="${D.vue === v ? "on" : ""}" aria-pressed="${D.vue === v}">${t}</button>`).join("");
+    const t = TRIS[D.vue], genres = D.vue === "itch" ? Object.keys(GENRES).filter(g => D.cat.some(k => k.p && (k.gi || k.g || []).includes(g))) : [];
+    $("#devFiltres").innerHTML = D.vue === "suivis" ? bt("ajouter", "+ Ajouter à la main") : t ? Object.entries(t).map(([c, [n]]) => `<button class="chip${D.tri === c ? " on" : ""}" data-dtri="${c}">${n}</button>`).join("") + (genres.length ? `<select id="devGenre" aria-label="Genre"><option value="">Tous les genres</option>${genres.map(g => `<option value="${g}"${D.genre === g ? " selected" : ""}>${GENRES[g]}</option>`).join("")}</select>` : "") + `<button class="chip${D.sansSteam ? " on" : ""}" data-dsteam>Pas encore sur Steam</button>` : "";
+    let n = 0, html, info = "";
+    if (!D.pret && !D.cat.length) html = `<p class="empty">${D.m ? "Chargement…" : `Cette liste est privée : <button class="lien" data-dact="connexion">connecte-toi</button> pour la voir.`}</p>`;
+    else if (!D.cat.length && D.vue !== "suivis") html = `<p class="empty">Le robot n'a pas encore rempli cette liste.</p>`;
+    else if (D.vue === "suivis") html = rendreSuivis(xs, cr);
+    else if (D.vue === "createurs") { [n, html] = rendreCreateurs(xs, cr); info = `Créateurs de jeux 18+ ayant un Patreon, classés par votes sur VNDB (surtout des visual novels). Patreon ne donne pas accès à son propre classement ; <a class="lien" href="https://graphtreon.com/top-patreon-creators/adult-games" target="_blank" rel="noopener noreferrer">Graphtreon</a> le montre par nombre d'abonnés.`; }
+    else { const l = selection(xs, D.vue, D.tri, { genre: D.vue === "itch" ? D.genre : "", sansSteam: D.sansSteam, q: D.q }); n = l.length; html = n ? grille(l.slice(0, D.limite)) : `<p class="empty">Aucun jeu ne correspond.</p>`; info = `${n} jeux · ${D.vue === "itch" ? "classement de popularité d'itch.io, sans note ; seuls les jeux gratuits y sont encore listés" : "jeux dont le créateur a un Patreon, d'après VNDB"}`; }
+    $("#devInfo").innerHTML = info; $("#devListe").innerHTML = html; $("#moreDev").hidden = n <= D.limite;
+  }
+
+  // ---------- actions ----------
+  const auj = () => new Date().toLocaleDateString("sv-SE");
+  function ecrire(cle, e, msg) {
+    const avant = D.etat[cle] || null, poser = v => { D.etat = { ...D.etat }; if (v) D.etat[cle] = v; else delete D.etat[cle]; cacher(); rendre(); return D.m ? D.m.ecrireEtats("dev", { [cle]: v }).catch(err => toast("Non enregistré : " + (err.message || err))) : Promise.resolve(); };
+    if (!D.m) return toast("Connecte-toi pour enregistrer");
+    poser(e ? { ...e, maj: Date.now() } : null); if (msg) toast(msg, () => poser(avant));
+  }
+  const maj = (x, c, msg) => ecrire(x.cle, { ...x.e, t: x.titre, ...(x.cr ? { cr: x.cr } : {}), ...c }, msg);
+  function dialogue(x) {   // x null : ajout à la main
+    const d = $("#devDlg"), v = (id, t) => { $("#" + id).value = t || ""; };
+    D.demande = x; $("#devTitre").textContent = x ? x.titre : "Ajouter un jeu en développement"; $("#devMain").hidden = !!x;
+    v("devNom"); v("devCr"); v("devUrl", x && x.e.url); v("devVj", x && x.e.vj); v("devVm", x && x.e.vm); $("#devVm").placeholder = x && x.v ? x.v[0] : "inconnue";
+    $("#devDern").hidden = !(x && x.v); if (x && x.v) $("#devDern").textContent = `Je suis à jour (${vTxt(x.v[0])})`;
+    d.returnValue = ""; d.showModal(); (x ? $("#devVj") : $("#devNom")).focus();
+  }
+  function valider() {
+    const x = D.demande, l = id => $("#" + id).value.trim(), vj = l("devVj"), vm = l("devVm"), url = l("devUrl");
+    if (url && !lienSur(url)) return toast("Le lien doit commencer par https://");
+    const c = { s: "suivi", vj: vj || null, vjd: vj ? (x && x.e.vj === vj && x.e.vjd) || auj() : null, vm: vm || null, vmd: vm ? (x && x.e.vm === vm && x.e.vmd) || auj() : null, url: url || null };
+    if (x) maj(x, c, `${x.titre} : suivi`);
+    else { const t = l("devNom"); if (!t) return toast("Il manque le nom du jeu"); const i = cleItch(url); ecrire(i ? "i:" + i : "x:" + plat(t), { t, cr: l("devCr"), ...c }, `${t} : suivi`); }
+    $("#devDlg").close();
+  }
+  function action(b) {
+    const act = b.dataset.dact;
+    if (act === "connexion") return $("#cloudBtn").click();
+    if (act === "ajouter") return D.m ? dialogue(null) : toast("Connecte-toi pour enregistrer");
+    const puce = b.closest("[data-dcr]"), c = b.closest("[data-dcp]");
+    if (puce) return ecrire("c:" + puce.dataset.dcr, null, "Créateur retiré");
+    if (c) {
+      const o = createurs(D.xs).find(o => o.pa === c.dataset.dcp), deja = [...o.cles].filter(k => D.etat["c:" + k]);
+      return deja.length ? deja.forEach(k => ecrire("c:" + k, null, `${o.nom} : plus suivi`)) : ecrire("c:" + plat(o.nom), { s: "suivi", t: o.nom, pa: o.pa }, `${o.nom} : suivi`);
+    }
+    const p = b.closest("[data-did]"), x = p && D.parId.get(p.dataset.did); if (!x) return;
+    if (act === "suivre") return x.e.s === "suivi" ? maj(x, { s: null }, `${x.titre} : plus suivi`) : D.m ? dialogue(x) : toast("Connecte-toi pour enregistrer");
+    if (act === "version") return dialogue(x);
+    if (act === "ajour") return maj(x, { vj: x.v ? x.v[0] : null, vjd: auj() }, `${x.titre} : ${x.v ? vTxt(x.v[0]) + " jouée" : "joué"}`);
+    if (act === "retirer") return maj(x, { s: null }, `${x.titre} : plus suivi`);
+    if (act === "non") return maj(x, { s: "non" }, `${x.titre} : pas pour moi`);
+    if (act === "retablir") return maj(x, { s: null }, `${x.titre} : rétabli`);
+    if (act === "noter") return demanderNote(x.id, false, { titre: x.titre, note: x.e.n, notes: D.xs.filter(y => y !== x && y.e.n != null).map(y => ({ title: y.titre, note: y.e.n })), ok: n => maj(x, { n }, `${x.titre} noté ${n}/10`) });
+  }
+
+  // ---------- données ----------
+  const cacher = () => Coffre.ecrire(CACHE, { robot: D.robot, etat: D.etat, cat: D.cat, catMaj: D.catMaj });
+  async function catalogue() {
+    if (!D.robot || D.catMaj === D.robot.maj) return;
+    try { const p = await D.m.lirePaquet("dev_catalogue"); if (p) { D.cat = p.donnees; D.catMaj = p.maj; cacher(); rendre(); } } catch (e) { toast("Jeux en développement indisponibles : " + (e.message || e)); }
+  }
+  function ouvrir(m) {
+    if (D.suivi) return;
+    D.m = m; const recu = new Set();
+    D.suivi = m.suivreMedia("dev", (quoi, v) => {
+      if (quoi === "erreur") return toast("Jeux en développement : " + v);
+      if (quoi === "robot") { D.robot = v; catalogue(); }
+      if (quoi === "etat") D.etat = (v && v.series) || {};
+      recu.add(quoi); if (recu.size === 3) { D.pret = true; cacher(); }
+      rendre();
+    });
+  }
+  function fermer() { if (D.suivi) D.suivi(); Object.assign(D, VIDE(), { suivi: null, m: null }); Coffre.effacer(CACHE); rendre(); }
+  function init() {
+    Coffre.lire(CACHE).then(c => { if (c && !D.suivi) { Object.assign(D, c, { pret: true }); rendre(); } });
+    document.addEventListener("click", e => { const b = e.target.closest("[data-dact]"); if (b) action(b); });
+    $("#dev").addEventListener("click", e => {
+      const v = e.target.closest("[data-dvue]"), t = e.target.closest("[data-dtri]"), s = e.target.closest("[data-dsteam]");
+      if (e.target.id === "moreDev") { D.limite += PAS; return rendre(); }
+      if (!v && !t && !s) return; D.limite = PAS;
+      if (v) { D.vue = v.dataset.dvue; D.tri = "p"; } if (t) D.tri = t.dataset.dtri; if (s) D.sansSteam = !D.sansSteam; rendre();
+    });
+    $("#dev").addEventListener("change", e => { if (e.target.id === "devGenre") { D.genre = e.target.value; D.limite = PAS; rendre(); } });
+    $("#devCherche").addEventListener("input", e => { D.q = e.target.value; D.limite = PAS; rendre(); });
+    $("#devDern").addEventListener("click", () => { $("#devVj").value = D.demande.v[0]; valider(); });
+    $("#devDlg form").addEventListener("submit", e => { if (e.submitter && e.submitter.value === "cancel") return; e.preventDefault(); valider(); });
+    rendre();
+  }
+  return { init, ouvrir, fermer, rendre, comparer, actuelle, nouveau, fusion, createurs, selection, D };
+})();
+if (typeof module !== "undefined") module.exports = Dev;

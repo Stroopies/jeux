@@ -49,6 +49,7 @@
     <button data-tab="aujourdhui" class="on">Aujourd'hui</button>
     <button data-tab="explorer">Explorer</button>
     <button data-tab="avenir">À venir</button>
+    <button data-tab="dev" id="ongletDev" hidden>En développement <span class="nb" id="nbDev"></span></button>
     <button data-tab="pile">Ma pile <span class="nb" id="nbPile"></span></button>
     <button data-tab="gouts">Mes goûts</button>
   </nav>
@@ -104,6 +105,14 @@
     <button class="btn ghost more" id="moreAvenir" hidden>Afficher plus</button>
   </section>
 
+  <section id="dev" class="tab">
+    <div class="seg" id="devVues" role="group"></div>
+    <div class="toolbar"><input id="devCherche" type="search" placeholder="Chercher un jeu ou un créateur…"><div class="chips" id="devFiltres"></div></div>
+    <p class="meta" id="devInfo"></p>
+    <div id="devListe"></div>
+    <button class="btn ghost more" id="moreDev" hidden>Afficher plus</button>
+  </section>
+
   <section id="pile" class="tab">
     <div id="pileBlocs"></div>
     <h2 class="gap">Mes jeux finis <span class="hint" id="finisInfo"></span></h2>
@@ -139,6 +148,17 @@
     <div class="actions"><button value="cancel" class="btn ghost" formnovalidate type="button" id="chapNon">Annuler</button><button value="jour" class="btn ghost" id="chapJour" formnovalidate type="button">À jour</button><button value="ok" class="btn">Enregistrer</button></div>
   </form>
 </dialog>
+<dialog id="devDlg">
+  <form method="dialog">
+    <h3 id="devTitre"></h3>
+    <div id="devMain"><label>Nom du jeu <input id="devNom" autocomplete="off"></label><label>Créateur <input id="devCr" autocomplete="off"></label></div>
+    <label>À quelle version en es-tu ? <input id="devVj" autocomplete="off" placeholder="vide si tu n'y as pas joué"></label>
+    <button type="button" id="devDern" class="btn small ghost"></button>
+    <details><summary>Corriger la version actuelle ou le lien</summary><label>Version actuelle <input id="devVm" autocomplete="off"></label><label>Lien (itch.io ou autre) <input id="devUrl" type="url" autocomplete="off" placeholder="https://"></label></details>
+    <div class="actions"><button value="cancel" class="btn ghost" formnovalidate>Annuler</button><button value="ok" class="btn">Enregistrer</button></div>
+  </form>
+</dialog>
+
 <dialog id="noteDlg">
   <form method="dialog">
     <h3 id="noteTitle"></h3>
@@ -168,6 +188,7 @@
 <script src="films.js"></script>
 <script src="mangas.js"></script>
 <script src="livres.js"></script>
+<script src="dev.js"></script>
 <script src="gouts.js"></script>
 <script src="app.js"></script>
 </body>

@@ -39,7 +39,7 @@ function majNuage(nu) {
   b.classList.toggle("on", nu.etat === "ok");
   b.classList.toggle("bad", nu.etat === "erreur");
   if (nu.err && nu.etat !== "ok") toast("Synchro : " + nu.err);
-  if (nu.user) import("./nuage.js").then(m => m.NU.user && (Series.ouvrir(m), Animes.ouvrir(m), Films.ouvrir(m), Mangas.ouvrir(m), Livres.ouvrir(m))); else if (nu.etat === "hors" && !nu.err) { Series.fermer(); Animes.fermer(); Films.fermer(); Mangas.fermer(); Livres.fermer(); Recherches.effacer(); }
+  if (nu.user) import("./nuage.js").then(m => m.NU.user && (Series.ouvrir(m), Animes.ouvrir(m), Films.ouvrir(m), Mangas.ouvrir(m), Livres.ouvrir(m), Dev.ouvrir(m))); else if (nu.etat === "hors" && !nu.err) { Series.fermer(); Animes.fermer(); Films.fermer(); Mangas.fermer(); Livres.fermer(); Dev.fermer(); Recherches.effacer(); }
 }
 const dejaConnecte = () => { try { return !!localStorage.getItem("pioche.nuage"); } catch { return false; } };
 async function chargerNuage() {
@@ -411,7 +411,7 @@ function rendre() {
   renderRobot(); renderTest();
   renderAttendus(); renderAvenir();
 
-  renderPile(); renderGouts();
+  renderPile(); renderGouts(); Dev.rendre();
   const accueil = S.res.filter(x => x.g.recent && x.score != null && !estAdulte(x.g) && !((infoDe(x.g.id) || {}).statut === "non") && !estExclu(x.g)).sort((x, y) => S.nouveauxIds.has(y.g.id) - S.nouveauxIds.has(x.g.id) || y.score - x.score);
   $("#railJeux").innerHTML = accueil.slice(0, 12).map(x => `<button class="vign large" data-media="jeux"><div class="thumb${x.g.image ? "" : " vide"}">${x.g.image ? `<img loading="lazy" src="${esc(x.g.image)}" alt="" onerror="imageKo(this)">` : ""}<div class="ph">${esc(x.g.title[0] || "?")}</div></div><span class="title">${esc(x.g.title)}</span><span class="sub">${x.g.steamdb ? `<b>${fmt(x.g.steamdb)} %</b> SteamDB` : ""}${x.score != null ? ` <span class="why">◆ ${fmt(x.prevu, 1)}${x.verdict === "Pour toi" ? " Pour toi" : ""}</span>` : ""}</span></button>`).join("");
 }
@@ -789,7 +789,7 @@ $("#tabs").addEventListener("click", e => {
   const b = e.target.closest("button"); if (!b) return;
   $$("#tabs button").forEach(x => x.classList.toggle("on", x === b));
   $$(".tab").forEach(t => t.classList.toggle("on", t.id === b.dataset.tab));
-  renderGouts(); renderAvenir();
+  renderGouts(); renderAvenir(); Dev.rendre();
 });
 $("#platforms").addEventListener("click", e => {
   const b = e.target.closest("button"); if (!b) return;
@@ -916,6 +916,6 @@ $("#importFichier").addEventListener("change", async e => { const f = e.target.f
 
 let media0 = "accueil"; try { media0 = sessionStorage.getItem("pioche.media") || media0; } catch {}
 if (dejaConnecte()) { $("#cloudBtn").textContent = "Connexion…"; import("./nuage.js").then(m => m.prechauffer()).catch(() => {}); }   // sans attendre les données des jeux
-choisirMedia(media0); Series.init(); Animes.init(); Films.init(); Mangas.init(); Livres.init(); MesGouts.init(); Recherches.init();
+choisirMedia(media0); Series.init(); Animes.init(); Films.init(); Mangas.init(); Livres.init(); Dev.init(); MesGouts.init(); Recherches.init();
 $("#rechBtn").addEventListener("click", () => ({ films: Films, animes: Animes, mangas: Mangas, livres: Livres }[document.body.dataset.media] || Series).ouvrirRecherche());
 init();
