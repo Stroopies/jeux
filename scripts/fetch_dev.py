@@ -3,6 +3,7 @@
 
 itch.io : flux RSS officiels (popularité, nouveautés, journaux de développement). Ni note ni recherche automatique.
 VNDB : API officielle, gratuite pour un usage non commercial = jeux dont les créateurs ont un Patreon, notes, votes, versions sorties.
+Steam : jeux suivis reconnus dans data/*.json (accès anticipé ou à venir), versions lues dans leurs annonces officielles (ISteamNews).
 Patreon : aucun accès automatique (son API ne montre pas les autres créateurs) ; seulement des liens.
 
 Lit  utilisateurs/{uid}/dig/dev_etat (jeux et créateurs suivis)
@@ -10,6 +11,7 @@ Lit  utilisateurs/{uid}/dig/dev_etat (jeux et créateurs suivis)
 Journal public : seulement des comptes, jamais un titre suivi.
 """
 import datetime as dt
+import difflib
 import email.utils
 import json
 import re
@@ -22,6 +24,9 @@ sys.path.insert(0, str(Path(__file__).parent))
 import fetch_series as fs  # noqa: E402
 
 ITCH, VNDB = "https://itch.io/games/", "https://api.vndb.org/kana/"
+NEWS = "https://api.steampowered.com/ISteamNews/GetNewsForApp/v2/"
+DATA = Path(__file__).parent.parent / "data"
+MISE_A_JOUR = re.compile(r"\b(update|updated|patch|hotfix|build|version|changelog|release notes)\b", re.I)
 AGENT = {"User-Agent": "Dig/1.0 (appli personnelle ; https://github.com/Stroopies/jeux)"}
 PAGES, PAGES_NEUFS, PAGES_ECARTES = 45, 5, 6      # 36 jeux par page
 VOTES_MIN = 3                                     # VNDB : en dessous, seulement les jeux sortis ou mis à jour depuis un an
@@ -53,7 +58,7 @@ def version(titre):
     """« Driven Affairs v0.10 » -> « 0.10 » ; « FreshWomen: Season 3 » -> « S3 » ; sinon None. Une année seule n'est pas une version."""
     for m in VERSION.finditer(titre or ""):
         v = m[1] or m[2]
-        if not re.fullmatch(r"(19|20)\d\d", v):
+        if not re.fullmatch(r"(19|20)\d\d(\..*)?", v):
             return v.lower().rstrip(".")
     m = CHAPITRE.search(titre or "")
     return COURT[m[1].lower()] + m[2] if m else None
@@ -178,16 +183,53 @@ def lire_vndb(aujourdhui, siens_v):
             itch_ecartes.update(itch)
             continue
         pat = next((c for n, u in liens if n == "patreon" and (c := cle_patreon(u))), None)
-        steam = next((int(m[1]) for n, u in liens if (m := re.search(r"store\.steampowered\.com/app/(\d+)", u))), None)
+        apps = list(dict.fromkeys(int(m[1]) for n, u in liens if (m := re.search(r"store\.steampowered\.com/app/(\d+)", u))))
+        steam = apps[0] if apps else None
         sorties = [r for r in l if r["official"] and re.match(r"\d{4}-\d\d-\d\d$", r.get("released") or "") and r["released"] <= j]
         ver = next(((x, r["released"]) for r in sorties if not r["patch"] and (x := version(r["title"]))), None)
         en = next((t["latin"] or t["title"] for t in v.get("titles") or [] if t["lang"] == "en" and t["official"]), v["title"])
-        jeux.append({"id": "v:" + v["id"], "t": en, "cr": (v["developers"] or [{}])[0].get("name"), "pa": pat, "al": ["i:" + i for i in itch], "st": steam,
+        jeux.append({"id": "v:" + v["id"], "t": en, "cr": (v["developers"] or [{}])[0].get("name"), "pa": pat, "al": ["i:" + i for i in itch], "st": steam, "_seul": len(apps) == 1,   # plusieurs applis Steam (épisodes, saisons) : leurs annonces se mélangeraient
                      "n": round(v["rating"] / 10, 1) if v.get("rating") else None, "v": v["votecount"] or 0, "fini": v["devstatus"] == 0, "arret": v["devstatus"] == 2, "d": v.get("released") if v.get("released") != "TBA" else None,
                      "img": (v.get("image") or {}).get("url"), "ver": ver[0] if ver else None, "vd": ver[1] if ver else None, "maj": sorties[0]["released"] if sorties else None,
                      "g": [t["name"] for t in sorted(v["tags"], key=lambda t: -t["rating"]) if t["category"] != "ero" and t["spoiler"] == 0 and t["rating"] >= 1.5][:8],
                      "r": re.sub(r"\[[^\]]*\]", "", v.get("description") or "").strip()[:180]})
     return jeux, {"v:" + i for i in ecartes}, {"i:" + i for i in itch_ecartes}
+
+
+# ---------- Steam ----------
+def jeux_steam():
+    """[(appid, titre, image, à venir, 18+, texte)] des fichiers publics de Dig."""
+    out, vus = [], set()
+    textes = dict(json.loads((DATA / "adultes_descriptions.json").read_text(encoding="utf-8"))["textes"])
+    for f in ("adultes_games", "avenir_games", "steam_games", "catalogue_games"):
+        for g in json.loads((DATA / f"{f}.json").read_text(encoding="utf-8"))["games"]:
+            a = g.get("appid")
+            if not a or a in vus:
+                continue
+            vus.add(a)
+            img = g.get("image") or (g.get("img") and "https://shared.akamai.steamstatic.com/store_item_assets/" + g["img"].split("store_item_assets/")[-1])
+            out.append((a, g.get("title") or g.get("t") or "", img, f == "avenir_games", bool(g.get("adulte")) or f == "adultes_games", textes.get(a) or g.get("r") or ""))
+    return out
+
+
+def trouver_steam(titre, jeux):
+    """Même titre ; sinon, parmi les 18+ seulement, un seul titre qui le contient (« Operation Lovecraft: Fallen Doll ») ou presque identique (« Projekt Melody »)."""
+    n = fs.norm(titre).replace(" ", "")
+    if len(n) < 4:
+        return None
+    cles = [(fs.norm(j[1]).replace(" ", ""), j) for j in jeux]
+    if (l := [j for c, j in cles if c == n]):
+        return next((j for j in l if j[4]), None)   # un homonyme tout public est un autre jeu
+    l = [j for c, j in cles if j[4] and len(n) >= 9 and (n in c or difflib.SequenceMatcher(None, n, c).ratio() >= 0.94)]
+    return l[0] if len(l) == 1 else None
+
+
+def annonces(d):
+    """((version, date) ou None, date de la dernière mise à jour) d'après les annonces Steam."""
+    l = [((x.get("title") or ""), dt.datetime.fromtimestamp(x["date"], dt.timezone.utc).date().isoformat(), "patchnotes" in (x.get("tags") or [])) for x in ((d or {}).get("appnews") or {}).get("newsitems") or []]
+    l.sort(key=lambda x: x[1], reverse=True)
+    v = [(version(t), j) for t, j, _ in l if version(t)]
+    return next((x for x in v if "." in x[0]), v[0] if v else None), next((j for t, j, p in l if p or MISE_A_JOUR.search(t) or version(t)), None)
 
 
 # ---------- réunion ----------
@@ -220,7 +262,7 @@ def reunir(itch, neufs, vn):
 
 
 def alleger(x):
-    return {k: v for k, v in x.items() if v not in (None, "", [], False)}
+    return {k: v for k, v in x.items() if v not in (None, "", [], False) and not k.startswith("_")}
 
 
 def main():
@@ -278,6 +320,39 @@ def main():
         trouves += bool(v)
         versions[i] = alleger({"ver": v[0] if v else None, "vd": v[1] if v else None, "maj": dernier})
     print(f"Suivis : {len(suivis)} sur itch.io, {len(versions)} journaux lus, {trouves} avec un numéro de version · {sum(i in par for i in etats)} reconnus dans le catalogue · {sum(i in ecartes for i in etats)} écarté(s)")
+
+    # Steam : jeux en accès anticipé ou à venir, que VNDB et itch.io ne connaissent pas toujours
+    relies = lues = 0
+    try:
+        steam = jeux_steam()
+        fiches = {j[0]: j for j in steam}
+        for i, e in etats.items():
+            if i.startswith("c:") or e.get("s") not in ("suivi", "fini") or i in ecartes:
+                continue
+            x, m = par.get(i) or {}, re.search(r"store\.steampowered\.com/app/(\d+)", e.get("url") or "")
+            j = fiches.get(int(m[1])) if m else None
+            if not j and not m and not x.get("st"):
+                j = trouver_steam(e.get("t"), steam)
+            if j and evoque_mineurs([], j[1] + " " + j[5]):
+                ecartes.add(i)
+                continue
+            a = int(m[1]) if m else j[0] if j else x.get("st") if x.get("_seul") else None
+            if not a:
+                continue
+            relies += 1
+            v, dernier = None, None
+            try:
+                r = lire("GET", NEWS, params={"appid": a, "count": 30, "maxlength": 1, "feeds": "steam_community_announcements", "format": "json"})
+                v, dernier = annonces(r.json()) if r else (None, None)
+            except Exception:
+                pass
+            lues += bool(v)
+            o = versions.setdefault(i, {})
+            o.update(alleger({"st": a, "sa": bool(j and j[3]), "img": j[2] if j else None, "ver2": v[0] if v else None, "vd2": v[1] if v else None, "maj": max(filter(None, (o.get("maj"), dernier)), default=None)}))
+    except Exception as e:   # panne non bloquante
+        pannes += 1
+        print("Steam en panne :", type(e).__name__)
+    print(f"Steam : {relies} suivis reliés, {lues} avec un numéro de version dans les annonces")
 
     maj = int(time.time() * 1000)
     l = [alleger(x) for x in cat]

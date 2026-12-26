@@ -25,9 +25,12 @@ const Dev = (() => {
     }
     return 0;
   }
-  // Version actuelle : la plus haute connue (VNDB, journal itch.io, saisie à la main) ; sinon la plus récente
+  // « 11 juillet 2024 » tapé comme version : c'est une date
+  const MOIS = ["janvier", "fevrier", "mars", "avril", "mai", "juin", "juillet", "aout", "septembre", "octobre", "novembre", "decembre"];
+  function enDate(v) { const m = /^(\d{1,2})\s+(\S+)\s+(\d{4})$/.exec(String(v || "").trim()), i = m ? MOIS.indexOf(plat(m[2])) : -1; return i < 0 ? null : `${m[3]}-${String(i + 1).padStart(2, "0")}-${m[1].padStart(2, "0")}`; }
+  // Version actuelle : la plus haute connue (VNDB, journal itch.io, annonces Steam, saisie à la main) ; sinon la plus récente
   function actuelle(k, r, e) {
-    const l = [[k.ver, k.vd], [r.ver, r.vd], [e.vm, e.vmd]].filter(c => c[0]);
+    const l = [[k.ver, k.vd], [r.ver, r.vd], [r.ver2, r.vd2], [e.vm, e.vmd]].filter(c => c[0]);
     return l.reduce((m, c) => { if (!m) return c; const d = comparer(c[0], m[0]); return (d == null ? (c[1] || "") > (m[1] || "") : d > 0 || d === 0 && (c[1] || "") > (m[1] || "")) ? c : m; }, null);
   }
   // "version" : une version plus récente que la sienne ; "maj" : pas de numéro, mais mis à jour depuis qu'il y a joué
@@ -51,7 +54,10 @@ const Dev = (() => {
       if (!vus.has(x) || (e.maj || 0) > (x.e.maj || 0)) { x.e = e; x.cle = i; vus.set(x, 1); }   // retrouvé dans le catalogue depuis : même jeu
     }
     for (const x of xs) {
-      const r = versions[x.cle] || {}; x.titre = x.k.t || x.e.t; x.cr = x.k.cr || x.e.cr || ""; x.v = actuelle(x.k, r, x.e);
+      const r = versions[x.cle] || {}, dj = enDate(x.e.vj), dm = enDate(x.e.vm);
+      if (dj || dm) x.e = { ...x.e, ...(dj ? { vj: null, vjd: dj } : {}), ...(dm ? { vm: null } : {}) };
+      if (r.st) { x.k = { ...x.k, st: x.k.st || r.st, img: x.k.img || r.img }; x.bientotSteam = !!r.sa; }
+      x.titre = x.k.t || x.e.t; x.cr = x.k.cr || x.e.cr || ""; x.v = actuelle(x.k, r, x.e);
       x.maj = [x.k.maj, r.maj, x.v && x.v[1]].filter(Boolean).sort().pop() || null; x.neuf = nouveau(x);
     }
     return xs;
@@ -80,7 +86,7 @@ const Dev = (() => {
   const vTxt = v => (/^\d\S*$/.test(v) ? "v" + v : v);
   const bt = (act, t, plein, plus = "") => `<button class="btn small ${plein ? "" : "ghost"}" data-dact="${act}" ${plus}>${t}</button>`;
   const lien = (u, t) => (lienSur(u) ? `<a class="lien" href="${esc(u)}" target="_blank" rel="noopener noreferrer">${t}</a>` : "");
-  const liens = x => { const i = x.k.i || cleItch(x.e.url); return [i ? lien(`https://${i.split("/")[0]}.itch.io/${i.split("/")[1]}`, "itch.io") : "", x.k.pa || x.e.pa ? lien(`https://www.patreon.com/${encodeURIComponent(x.k.pa || x.e.pa)}`, "Patreon") : "", x.k.st ? lien(`https://store.steampowered.com/app/${+x.k.st}/`, "Steam") : "", x.id.startsWith("v:") ? lien(`https://vndb.org/${x.id.slice(2)}`, "VNDB") : "", !i && x.e.url && !/patreon\.com/.test(x.e.url) ? lien(x.e.url, "Page") : ""].filter(Boolean).join(" · "); };
+  const liens = x => { const i = x.k.i || cleItch(x.e.url); return [i ? lien(`https://${i.split("/")[0]}.itch.io/${i.split("/")[1]}`, "itch.io") : "", x.k.pa || x.e.pa ? lien(`https://www.patreon.com/${encodeURIComponent(x.k.pa || x.e.pa)}`, "Patreon") : "", x.k.st ? lien(`https://store.steampowered.com/app/${+x.k.st}/`, x.bientotSteam ? "Steam (à venir)" : "Steam") : "", x.id.startsWith("v:") ? lien(`https://vndb.org/${x.id.slice(2)}`, "VNDB") : "", !i && x.e.url && !/patreon\.com/.test(x.e.url) ? lien(x.e.url, "Page") : ""].filter(Boolean).join(" · "); };
   const image = x => (lienSur(x.k.img) ? `<img loading="lazy" referrerpolicy="no-referrer" src="${esc(x.k.img)}" alt="" onerror="this.remove()">` : "");
   const btNote = x => bt("noter", x.e.n != null ? `★ ${fmt(x.e.n)}/10` : "☆ Noter");
   const etatV = x => {

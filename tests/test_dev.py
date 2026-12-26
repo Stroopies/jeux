@@ -35,3 +35,13 @@ def test_flux_journal_et_reunion():
     vn = [{"id": "v:v1", "t": "Deux", "cr": "Studio", "pa": "studio", "al": ["i:b/deux"], "maj": "2026-01-01", "img": None}]
     r = {x["id"]: x for x in d.reunir(l, l[:1], vn)}
     assert set(r) == {"v:v1", "i:a/un"} and r["v:v1"]["p"] == 2 and r["v:v1"]["maj"] == "2026-12-23" and r["v:v1"]["i"] == "b/deux" and r["i:a/un"]["pn"] == 1 and r["i:a/un"]["cr"] == "a"
+
+
+def test_steam():
+    j = [(1, "Operation Lovecraft: Fallen Doll", "i", True, True, ""), (2, "Projekt Melody: A Nut Between Worlds", "i", True, True, ""), (3, "Third Crisis", "i", False, True, ""), (4, "Third Crisis: Neon Nights", "i", False, True, ""), (5, "Under Contract", "i", False, False, "")]
+    for t, a in (("FallenDoll", 1), ("Project Melody: A Nut Between Worlds", 2), ("Third Crisis: Neon Nights", 4), ("Third Crisis", 3), ("Under Contract", None), ("Crimson Keep", None)):
+        assert (d.trouver_steam(t, j) or [None])[0] == a, t
+    n = lambda t, jour, tags=(): {"title": t, "date": int(d.dt.datetime(2026, 11, jour, 12, tzinfo=d.dt.timezone.utc).timestamp()), "tags": list(tags)}
+    assert d.annonces({"appnews": {"newsitems": [n("Winter sale!", 20), n("Fixes", 15, ["patchnotes"]), n("Update 0.9.1", 10), n("Update 3", 12)]}}) == (("0.9.1", "2026-11-10"), "2026-11-15")
+    assert d.annonces({}) == (None, None) and d.version("Unity 2022.3 upgrade") is None
+    assert any(x[0] == 1429150 and x[4] for x in d.jeux_steam())
