@@ -50,3 +50,8 @@ test("recherche : titres alternatifs, titre exact d'abord", () => {
   assert.equal(t("ecole demons", ["X"], "Iruma à l’école des démons").r, 1);
   assert.equal(t("nahonja", ["Solo", "Na Honja"]).r, 3); assert.equal(t("rien", ["Solo"], "Autre").r, 0); assert.equal(t("  ", ["Solo"]).r, 0);
 });
+test("chapitres préférés : notation du sheet lue, ajout, + et retrait", () => {
+  assert.deepEqual(M.lireFav("23,68,84").map(f => f.n), [23, 68, 84]); assert.deepEqual(M.lireFav("8, 11+"), [{ n: 8, p: false }, { n: 11, p: true }]); assert.deepEqual(M.lireFav(undefined), []);
+  assert.equal(M.mettreFav("1+,9", 4, true), "1+, 4+, 9"); assert.equal(M.mettreFav("1+, 9", 9, true), "1+, 9+"); assert.equal(M.mettreFav("", 7, false), "7"); assert.equal(M.oterFav("6", 6), "");
+  const x = M.fusion([{ cle: "x-a", t: "A", s: "encours", x: 1, hl: "6" }], { fiches: [] }, { "c:x-a": { hl: "", titre: "A" } }, []); assert.equal(x[0].hl, "");   // tout retiré : le sheet ne revient pas
+});

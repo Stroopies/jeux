@@ -146,6 +146,7 @@
   <form method="dialog">
     <h3 id="chapTitre"></h3>
     <label><span id="chapQ">À quel chapitre en es-tu ?</span><span class="chap"><input id="chapNb" type="number" inputmode="numeric" min="0" step="1" placeholder="0" autocomplete="off"> <span id="chapMax"></span></span></label>
+    <label id="chapPlusL" class="toggle" hidden><input type="checkbox" id="chapPlus"> et les suivants (« + »)</label>
     <div class="actions"><button value="cancel" class="btn ghost" formnovalidate type="button" id="chapNon">Annuler</button><button value="jour" class="btn ghost" id="chapJour" formnovalidate type="button">À jour</button><button value="ok" class="btn">Enregistrer</button></div>
   </form>
 </dialog>
