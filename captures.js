@@ -24,9 +24,9 @@ const Captures = (() => {
   const trier = l => l.sort((a, b) => (b.n ?? -1) - (a.n ?? -1) || a.titre.localeCompare(b.titre, "fr"));
   function jeux() {   // tous ses jeux 18+ joués ou suivis
     const out = new Map();
-    for (const x of Dev.D.xs || []) if (joue(x)) out.set(x.j || x.id, { id: x.j || x.id, dev: x.j ? null : x.id, titre: x.titre, n: x.n, img: x.k.img });
+    for (const x of Dev.D.xs || []) if (joue(x)) out.set(x.j || x.id, { id: x.j || x.id, dev: x.j ? null : x.id, titre: x.j ? titreDe(x.j) : x.titre, autre: x.j ? x.titre : "", n: x.n, img: x.k.img });   // relié à Steam : son vrai titre, et celui de son suivi (« FallenDoll ») reste cherchable
     if (S.pret) {
-      const ajoute = (id, n) => { if (mondeId(id) === "adultes") out.set(id, { id, titre: titreDe(id), n: n ?? null }); };
+      const ajoute = (id, n) => { if (mondeId(id) === "adultes") out.set(id, { id, titre: titreDe(id), autre: (out.get(id) || {}).autre, n: n ?? null }); };
       for (const p of notesActuelles()) ajoute(p.id, p.note);
       for (const id of Object.keys(S.etat.jeux)) { const i = infoDe(id) || {}; if (["encours", "pause", "fini"].includes(i.statut)) ajoute(id, i.note ?? (S.finisBase.get(id) || {}).note); }
     }
@@ -132,7 +132,7 @@ const Captures = (() => {
     o.hidden = S.monde !== "adultes"; if (o.hidden) { if ($("#captures").classList.contains("on")) $('#tabs [data-tab="aujourdhui"]').click(); return; }
     if (!$("#captures").classList.contains("on")) return;
     if (!D.pret) { $("#captListe").innerHTML = `<p class="empty">${dejaConnecte() ? "Chargement…" : "Tes captures sont privées : connecte-toi pour les voir."}</p>`; return; }
-    const js = jeux(), par = parJeu(D.etat, Dev.D.xs || []), q = plat(D.q), ok = j => !q || plat(j.titre).includes(q), tous = trier([...js.values()].filter(ok)), avec = tous.filter(j => par.has(j.id)), sans = tous.filter(j => !par.has(j.id)), ouvert = D.ouvert || !!q || !avec.length;
+    const js = jeux(), par = parJeu(D.etat, Dev.D.xs || []), q = plat(D.q), ok = j => !q || plat(j.titre).includes(q) || plat(j.autre).includes(q), tous = trier([...js.values()].filter(ok)), avec = tous.filter(j => par.has(j.id)), sans = tous.filter(j => !par.has(j.id)), ouvert = D.ouvert || !!q || !avec.length;
     $("#captListe").innerHTML = (avec.length ? `<ul class="plain">${avec.map(j => carte(j, par.get(j.id))).join("")}</ul>` : q ? "" : `<p class="empty">Aucune capture pour l'instant. Choisis un jeu ci-dessous.</p>`) +
       (sans.length ? `<details class="bloc" ${ouvert ? "open" : ""}><summary data-cact="sans">${sans.length} jeu${sans.length > 1 ? "x" : ""} sans capture</summary>${ouvert ? `<ul class="plain sansCapt">${sans.map(j => `<li data-cg="${esc(j.id)}"><button class="titreS" data-cact="fiche" data-v="${esc(j.id)}">${esc(j.titre)}</button>${noteJ(j)}<button class="btn small ghost" data-cact="ajouter">＋ Capture</button></li>`).join("")}</ul>` : ""}</details>` : avec.length ? "" : `<p class="empty">Aucun jeu à ce nom.</p>`);
     const z = place(D.etat); $("#captPlace").textContent = z ? `Place utilisée : ${z < 1e7 ? fmt(z / 1e6, 1) : Math.round(z / 1e6)} Mo sur environ 950.` : "";
