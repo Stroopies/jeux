@@ -10,6 +10,7 @@ Appli perso de suggestions de jeux pour Gaylor (et peut-être quelques proches).
 | `index.html`, `style.css` | page et thème (sombre, « mine » : roche, cuivre, pépite) |
 | `app.js` | données, état utilisateur (localStorage `pioche.v1`), rendu des 3 onglets, actions |
 | `nuage.js` | synchro Firebase (projet propre à Dig, `dig-perso`, base à Paris, séparé de Sillons le 26/12/2026 ; règles : le seul compte de Gaylor ; doc `utilisateurs/{uid}/pioche/etat`, la modif la plus récente gagne par jeu via `maj`) ; chargé seulement si on se connecte |
+| `attente.js` | file d'attente locale (`pioche.attente`) des modifications pas encore reçues par Firestore (tous les médias et « En développement », pas les captures) : sans elle, fermer l'appli hors ligne les perdait ; elles repartent à la prochaine connexion, la plus récente gagne |
 | `manifest.webmanifest`, `icon-*.png` | appli installable |
 | `series.js` | séries : Découvrir (Populaires / Meilleures + filtres) / Suivi / Mes séries, fiche, recherche. **Fabrique `creerSeries(M)`** : `Series` et `Animes` partagent tout le code, seul `M` change |
 | `films.js` | films : Découvrir (Populaires / Meilleurs / À venir) / Suivi (suites de sagas, sorties attendues) / Mes films ; reprend `Series.outils` |

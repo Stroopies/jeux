@@ -121,11 +121,20 @@ export async function ecrireListe(media, titres) {
   if ((await fs.getDocFromServer(doc)).data()?.titres?.length !== titres.length) throw new Error("vérification échouée");
 }
 
+// Les captures gèrent déjà leurs envois (image d'abord, puis fiche) : pas de file d'attente pour elles
+const A = globalThis.Attente, gardees = media => !!A && media !== "captures", renvoyes = new Set();
 // Suit les trois documents d'un média : liste importée, données du robot, actions de l'utilisateur
 export function suivreMedia(media, cb) {
   const { db, fs } = fb, d = nom => fs.doc(db, "utilisateurs", NU.user.uid, "dig", nom), err = e => cb("erreur", message(e));
   const stops = [["liste", media + "_liste"], ["robot", media], ["etat", media + "_etat"]]
-    .map(([quoi, nom]) => fs.onSnapshot(d(nom), s => { if (!s.metadata.hasPendingWrites) cb(quoi, s.exists() ? s.data() : null); }, err));
+    .map(([quoi, nom]) => fs.onSnapshot(d(nom), s => {
+      if (s.metadata.hasPendingWrites) return;
+      const v = s.exists() ? s.data() : null;
+      if (quoi !== "etat" || !gardees(media)) return cb(quoi, v);
+      cb(quoi, { ...(v || {}), series: A.fusion(media, v && v.series) });
+      // écrites hors ligne avant la fermeture de l'appli : elles repartent, une fois par ouverture
+      const lot = A.lot(media); if (!renvoyes.has(media) && Object.keys(lot).length) { renvoyes.add(media); ecrireEtats(media, lot).catch(() => renvoyes.delete(media)); }
+    }, err));
   return () => stops.forEach(f => f());
 }
 // Paquet JSON gzip écrit par le robot (catalogue, index de recherche)
@@ -137,9 +146,11 @@ export async function lirePaquet(nom) {
 }
 // Une entrée par œuvre ({id: entrée ou null pour effacer}) : deux appareils ne s'écrasent pas
 export async function ecrireEtats(media, lot) {
+  if (gardees(media)) A.mettre(media, lot);   // d'abord sur l'appareil
   const { db, fs } = fb, doc = fs.doc(db, "utilisateurs", NU.user.uid, "dig", media + "_etat"), ids = Object.keys(lot);
   const series = Object.fromEntries(ids.map(id => [id, lot[id] ? JSON.parse(JSON.stringify(lot[id])) : fs.deleteField()]));
-  await fs.setDoc(doc, { series }, { mergeFields: ids.map(id => new fs.FieldPath("series", id)) });
+  await fs.setDoc(doc, { series }, { mergeFields: ids.map(id => new fs.FieldPath("series", id)) });   // ne finit qu'une fois reçu par le nuage
+  if (gardees(media)) A.confirmer(media, lot);
 }
 
 // Images de ses captures (jeux 18+), privées : un document par image, `id_m` pour la vignette

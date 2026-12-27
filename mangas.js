@@ -263,7 +263,7 @@ const Mangas = (() => {
   function ecrire(id, e) {
     if (e) D.etat[id] = e; else delete D.etat[id];
     rendre(); cacher();
-    if (!D.m || !D.m.NU.user) return toast("Non enregistré : connexion en cours, réessaie dans un instant");
+    if (!D.m || !D.m.NU.user) { Attente.mettre("manga", { [id]: e }); return toast("Gardé sur cet appareil, envoyé dès la connexion"); }
     D.m.ecrireEtats("manga", { [id]: e }).catch(err => toast("Non enregistré : " + (err.message || err)));
   }
   async function lier(x, lien) {
