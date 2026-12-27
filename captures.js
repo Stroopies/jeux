@@ -92,7 +92,26 @@ const Captures = (() => {
 
   // ---------- ajout ----------
   const delai = (p, ms) => Promise.race([p, new Promise((_, non) => setTimeout(() => non(new Error("connexion trop lente ou absente")), ms))]);
+  const film = f => /^video\//.test(f.type) || /\.(mp4|m4v|mov|mkv|webm|ts)$/i.test(f.name || "");
+  // Enregistre une capture prête : image ou animation, vignette, détails
+  async function enregistrer(g, titre, grande, mini, plus) {
+    const d = Date.now(), id = d.toString(36) + Math.random().toString(36).slice(2, 7), p = Math.ceil(grande.length / MAX), e = { g, titre, d, maj: d, z: grande.length + mini.length, ...plus, ...(p > 1 ? { p } : {}) };
+    await delai(D.m.ecrireCapture(id, grande, mini), 60000 * p).catch(x => { D.m.effacerCapture(id, p).catch(() => {}); throw x; }); return [id, e];
+  }
+  const noter = (id, e, mini) => { urls.set(id + "_m", enUrl(mini)); Coffre.ecrire(MINI + id, mini); D.etat = { ...D.etat, [id]: e }; };
+  // Une vidéo passe par l'assistant (clip.js), qui rend une animation WebM ; `une` : jouée une seule fois
+  function depuisVideo(g, f) {
+    const j = jeux().get(g), titre = j ? j.titre : titreDe(g);
+    return Clip.ouvrir(f, titre, async ({ o, une, image }) => {
+      D.envois++; toast("Envoi de l'animation…");
+      try {
+        const mini = await reduire(image, 480, 0.78, 60000), [id, e] = await enregistrer(g, titre, o, mini, { gif: 1, vid: 1, ...(une ? { une: 1 } : {}) }); await delai(D.m.ecrireEtats("captures", { [id]: e }), 60000);
+        noter(id, e, mini); cacher(); rafraichir(); toast(`${titre} : animation ajoutée`);
+      } catch (e) { toast("Animation non enregistrée : " + (e.message || e)); } finally { image.close(); D.envois--; }
+    });
+  }
   async function ajouter(g, fichiers) {
+    const films = [...fichiers].filter(film); if (films.length) { if (!D.m || !D.m.NU.user) return toast("Connexion en cours, réessaie dans un instant"); if (fichiers.length > 1) toast("Une vidéo à la fois : les autres fichiers sont ignorés"); return depuisVideo(g, films[0]); }
     const l = [...fichiers].filter(f => /^image\//.test(f.type) || /\.(png|jpe?g|webp|bmp|avif|gif)$/i.test(f.name || "")); if (!l.length) return toast("Aucune image trouvée");
     if (!D.m || !D.m.NU.user) return toast("Connexion en cours, réessaie dans un instant");
     const j = jeux().get(g), titre = j ? j.titre : titreDe(g); let faits = 0, refaites = 0, erreur = ""; D.envois += l.length;
@@ -107,9 +126,9 @@ const Captures = (() => {
           if (anim.length > MAX_GIF) { b.close(); throw new Error("animation de plus de 20 Mo"); }
         }
         const vieille = bouge ? null : await jumelle(g, b), grande = bouge ? anim : await fidele(f, b, place(D.etat) > PLEIN), mini = await reduire(b, 480, 0.78, 60000); b.close();
-        const d = Date.now(), id = d.toString(36) + Math.random().toString(36).slice(2, 7), p = Math.ceil(grande.length / MAX), e = { g, titre, d, maj: d, z: grande.length + mini.length, ...(bouge ? { gif: 1 } : { q: 1 }), ...(vieille ? { d: vieille.d, ...(vieille.o != null ? { o: vieille.o } : {}), ...(vieille.t ? { t: vieille.t } : {}) } : {}), ...(vid ? { vid: 1 } : {}), ...(p > 1 ? { p } : {}) };
-        await delai(D.m.ecrireCapture(id, grande, mini), 60000 * p).catch(x => { D.m.effacerCapture(id, p).catch(() => {}); throw x; }); await delai(D.m.ecrireEtats("captures", { [id]: e, ...(vieille ? { [vieille.id]: null } : {}) }), 60000);
-        urls.set(id + "_m", enUrl(mini)); Coffre.ecrire(MINI + id, mini); D.etat = { ...D.etat, [id]: e }; faits++;
+        const [id, e] = await enregistrer(g, titre, grande, mini, { ...(bouge ? { gif: 1 } : { q: 1 }), ...(vieille ? { d: vieille.d, ...(vieille.o != null ? { o: vieille.o } : {}), ...(vieille.t ? { t: vieille.t } : {}) } : {}), ...(vid ? { vid: 1 } : {}) });
+        await delai(D.m.ecrireEtats("captures", { [id]: e, ...(vieille ? { [vieille.id]: null } : {}) }), 60000);
+        noter(id, e, mini); faits++;
         if (vieille) { delete D.etat[vieille.id]; refaites++; Coffre.effacer(MINI + vieille.id); D.m.effacerCapture(vieille.id, vieille.p).catch(() => {}); } cacher(); rafraichir();
       } catch (e) { erreur = e.message || String(e); } finally { D.envois--; }
     }
@@ -187,7 +206,7 @@ const Captures = (() => {
     const l = de(c.g), i = l.findIndex(x => x.id === id), img = $("#captImg"); D.vue = id;
     $("#captTitre").textContent = c.titre || titreDe(c.g); $("#captNb").textContent = `${i + 1} / ${l.length}`; $("#captTxt").value = c.t || "";
     $("#captAvant").disabled = $("#captApres").disabled = l.length < 2; $("#captTot").disabled = i <= 0; $("#captTard").disabled = i >= l.length - 1; const film = $("#captVid"), poser = u => { film.hidden = !c.vid; img.hidden = !!c.vid; if (c.vid) { if (film.src !== u) film.src = u; film.play().catch(() => {}); } else img.src = u; };
-    film.removeAttribute("src"); film.poster = urls.get(id + "_m") || ""; if (c.vid) { film.hidden = false; img.hidden = true; if (urls.has(id)) poser(urls.get(id)); } else poser(urls.get(id) || urls.get(id + "_m") || ""); img.alt = c.t || "";
+    film.loop = !c.une; $("#captRevoir").hidden = true; film.removeAttribute("src"); film.poster = urls.get(id + "_m") || ""; if (c.vid) { film.hidden = false; img.hidden = true; if (urls.has(id)) poser(urls.get(id)); } else poser(urls.get(id) || urls.get(id + "_m") || ""); img.alt = c.t || "";
     if (!$("#captDlg").open) $("#captDlg").showModal();
     image(id).then(u => { if (D.vue === id && !(c.vid && film.src === u)) poser(u); }).catch(e => { if (D.vue === id) toast("Image indisponible : " + (e.message || e)); });
   }
@@ -251,6 +270,7 @@ const Captures = (() => {
     urls.clear(); Coffre.effacer(CACHE); Object.assign(D, { suivi: null, m: null, etat: {}, pret: false }); rendre();
   }
   function init() {
+    Clip.init();
     Coffre.lire(CACHE).then(c => { if (c && !D.suivi) { D.etat = c.etat; D.pret = true; rafraichir(); } });
     document.addEventListener("click", e => { const b = e.target.closest("[data-cact]"); if (b) action(b); });
     $("#captCherche").addEventListener("input", e => { D.q = e.target.value; rendre(); chercherAutres(); });
@@ -260,7 +280,7 @@ const Captures = (() => {
     $("#captChoisir").addEventListener("click", choisir);
     // Coller une image : dans la fenêtre d'ajout, ou dans la fiche d'un jeu
     document.addEventListener("paste", e => {
-      const f = [...(e.clipboardData || {}).files || []].filter(x => /^image\//.test(x.type)), z = $("#ficheDlg").open && $("#ficheCorps [data-cg]"), g = $("#captAjout").open ? D.cible : z && z.dataset.cg;
+      const f = [...(e.clipboardData || {}).files || []].filter(x => /^image\//.test(x.type) || film(x)), z = $("#ficheDlg").open && $("#ficheCorps [data-cg]"), g = $("#captAjout").open ? D.cible : z && z.dataset.cg;
       if (!f.length || !g) return; e.preventDefault(); if ($("#captAjout").open) $("#captAjout").close(); ajouter(g, f);
     });
     // Glisser des images sur un jeu ou dans la fenêtre d'ajout
@@ -284,6 +304,8 @@ const Captures = (() => {
     $("#captDlg").addEventListener("close", () => { if (D.vue) legende(); D.vue = null; $("#captImg").removeAttribute("src"); $("#captVid").pause(); $("#captVid").removeAttribute("src"); pleinEcran(false); });
     $("#captCadre").addEventListener("click", () => pleinEcran(!plein()));
     $("#captDlg").addEventListener("cancel", e => { if (plein()) { e.preventDefault(); pleinEcran(false); } });   // Échap : sort du plein écran avant de fermer
+    $("#captVid").addEventListener("ended", () => { $("#captRevoir").hidden = false; }); $("#captVid").addEventListener("play", () => { $("#captRevoir").hidden = true; });   // animation sans boucle
+    $("#captRevoir").addEventListener("click", e => { e.stopPropagation(); $("#captVid").currentTime = 0; $("#captVid").play().catch(() => {}); });
     $("#captVid").addEventListener("error", () => { if (D.vue && $("#captVid").getAttribute("src")) toast("Cet appareil ne lit pas cette animation"); });
     let x0 = null; $("#captCadre").addEventListener("touchstart", e => { x0 = e.touches.length === 1 ? e.touches[0].clientX : null; }, { passive: true });
     $("#captCadre").addEventListener("touchend", e => { const d = x0 == null ? 0 : e.changedTouches[0].clientX - x0; if (Math.abs(d) > 50 && de(D.etat[D.vue].g).length > 1) bouger(d > 0 ? -1 : 1); }, { passive: true });

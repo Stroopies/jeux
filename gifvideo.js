@@ -7,10 +7,10 @@ const GifVideo = (() => {
   const bloc = (id, d) => octets(entier(id), taille(d.length), d), texte = t => new TextEncoder().encode(t);
   const reel = v => { const b = new ArrayBuffer(8); new DataView(b).setFloat64(0, v); return new Uint8Array(b); };
   // images : [{ t: ms, cle: bool, o: octets }] ; duree en ms
-  function webm(images, { l, h, codec, duree }) {
+  function webm(images, { l, h, codec, duree, ips }) {
     const tete = bloc(0x1A45DFA3, octets(bloc(0x4286, entier(1)), bloc(0x42F7, entier(1)), bloc(0x42F2, entier(4)), bloc(0x42F3, entier(8)), bloc(0x4282, texte("webm")), bloc(0x4287, entier(4)), bloc(0x4285, entier(2))));
     const infos = bloc(0x1549A966, octets(bloc(0x2AD7B1, entier(1000000)), bloc(0x4489, reel(duree)), bloc(0x4D80, texte("Dig")), bloc(0x5741, texte("Dig"))));
-    const piste = bloc(0x1654AE6B, bloc(0xAE, octets(bloc(0xD7, entier(1)), bloc(0x73C5, entier(1)), bloc(0x9C, entier(0)), bloc(0x83, entier(1)), bloc(0x86, texte(codec)), bloc(0xE0, octets(bloc(0xB0, entier(l)), bloc(0xBA, entier(h)))))));
+    const piste = bloc(0x1654AE6B, bloc(0xAE, octets(bloc(0xD7, entier(1)), bloc(0x73C5, entier(1)), bloc(0x9C, entier(0)), bloc(0x83, entier(1)), bloc(0x86, texte(codec)), ips ? bloc(0x23E383, entier(Math.round(1e9 / ips))) : new Uint8Array(0), bloc(0xE0, octets(bloc(0xB0, entier(l)), bloc(0xBA, entier(h)))))));
     const groupes = []; for (const i of images) { const g = groupes[groupes.length - 1]; if (!g || i.cle || i.t - g[0].t > 30000) groupes.push([i]); else g.push(i); }
     const grappes = groupes.map(g => bloc(0x1F43B675, octets(bloc(0xE7, entier(g[0].t)), ...g.map(i => bloc(0xA3, octets(Uint8Array.of(0x81), entier(i.t - g[0].t, 2), Uint8Array.of(i.cle ? 0x80 : 0), i.o))))));
     return octets(tete, bloc(0x18538067, octets(infos, piste, ...grappes)));
@@ -35,6 +35,22 @@ const GifVideo = (() => {
       return webm(images, { l, h, codec, duree: t / 1000 });
     } finally { dec.close(); if (enc && enc.state !== "closed") enc.close(); }
   }
-  return { convertir, webm };
+  // Images données une à une (toile) -> WebM à cadence fixe et qualité constante : q de 0 (parfait) à 63. Utilisé par clip.js
+  async function coder(suite, { l, h, ips, n, q, garde = () => {}, avance = () => {} }) {
+    const base = { width: l, height: h, framerate: ips, latencyMode: "quality" }, debit = Math.min(4e7, l * h * Math.min(60, ips) * 0.16 * 2 ** ((33 - q) / 8)); let choix = null, erreur = null, k = 0; const images = [];
+    for (const [c, nom, cle] of [["vp09.00.51.08", "V_VP9", "vp9"], ["vp8", "V_VP8", ""]]) for (const r of cle ? [{ bitrateMode: "quantizer" }, { bitrate: debit }] : [{ bitrate: debit }])
+      if (!choix && (await VideoEncoder.isConfigSupported({ ...base, codec: c, ...r }).catch(() => ({}))).supported) choix = { config: { ...base, codec: c, ...r }, nom, cle: r.bitrateMode ? cle : "" };
+    if (!choix) throw new Error("cet appareil ne sait pas écrire de vidéo WebM");
+    const enc = new VideoEncoder({ output: c => { const b = new Uint8Array(c.byteLength); c.copyTo(b); images.push({ t: Math.round(c.timestamp / 1000), cle: c.type === "key", o: b }); }, error: e => { erreur = e; } }); enc.configure(choix.config);
+    try {
+      for await (const toile of suite) {
+        garde(); const f = new VideoFrame(toile, { timestamp: Math.round(k * 1e6 / ips), duration: Math.round(1e6 / ips) }); enc.encode(f, { keyFrame: k % 300 === 0, ...(choix.cle ? { [choix.cle]: { quantizer: q } } : {}) }); f.close(); k++;
+        while (enc.encodeQueueSize > 4 && !erreur) await new Promise(r => setTimeout(r, 4)); if (erreur) throw erreur; avance(k / n);
+      }
+      await enc.flush(); if (erreur) throw erreur; garde();
+      return webm(images, { l, h, codec: choix.nom, duree: k * 1000 / ips, ips });
+    } finally { if (enc.state !== "closed") enc.close(); }
+  }
+  return { convertir, coder, webm };
 })();
 if (typeof module !== "undefined") module.exports = GifVideo;
