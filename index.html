@@ -10,8 +10,8 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Dig">
-<meta name="nouveaute" content="27/12/2026 à 18:11 | Captures : donne une vidéo, l&#x27;assistant en fait une animation en boucle, découpée et allégée">
-<link rel="stylesheet" href="style.css?v=9797865c">
+<meta name="nouveaute" content="28/12/2026 à 00:08 | Animations : recadrage, une seule préparation même pour les grosses vidéos, cadence mieux respectée">
+<link rel="stylesheet" href="style.css?v=4d77536c">
 </head>
 <body>
 <header>
@@ -179,13 +179,14 @@
 <dialog id="clipDlg" aria-labelledby="clipTitre">
   <div class="captTete"><b id="clipTitre"></b><div class="seg" id="clipVues" role="group" aria-label="Affichage"><button type="button" data-vue="video">Vidéo</button><button type="button" data-vue="resultat">Résultat</button></div></div>
   <div id="clipCorps">
-    <div id="clipScene"><video id="clipSrc" muted playsinline preload="auto"></video><canvas id="clipVite" hidden></canvas><video id="clipFini" muted playsinline hidden></video></div>
+    <div id="clipScene"><video id="clipSrc" muted playsinline preload="auto"></video><canvas id="clipVite" hidden></canvas><video id="clipFini" muted playsinline hidden></video><div id="clipCadre" role="group" aria-label="Cadre : flèches pour déplacer, Maj et flèches pour agrandir" hidden><span id="clipDim"></span><i data-prise="n"></i><i data-prise="s"></i><i data-prise="o"></i><i data-prise="e"></i><i data-prise="no"></i><i data-prise="ne"></i><i data-prise="so"></i><i data-prise="se"></i></div></div>
+    <div id="clipCadreReg" hidden><label>Proportions <select id="clipRapport"><option value="">Libres</option><option>16:9</option><option>4:3</option><option>1:1</option><option>9:16</option></select></label><button type="button" class="btn small ghost" id="clipCadreTout">Toute l'image</button><button type="button" class="btn small" id="clipCadreOk">Valider le cadre</button></div>
     <div id="clipLecture"><button type="button" class="btn small ghost" id="clipLire">▶ Lire</button><input id="clipCurseur" type="range" min="0" max="1" step="0.01" value="0" aria-label="Position dans la vidéo"><span class="meta" id="clipTemps"></span><button type="button" class="btn small" id="clipIciD">Début ici</button><button type="button" class="btn small" id="clipIciF">Fin ici</button></div>
     <div id="clipLigne"><canvas id="clipFrise" width="1200" height="64"></canvas><div id="clipZone"></div><i id="clipTete"></i><button type="button" class="clipP" id="clipD" role="slider" aria-label="Début"></button><button type="button" class="clipP" id="clipF" role="slider" aria-label="Fin"></button></div>
     <p class="meta" id="clipDuree"></p>
     <div id="clipReg"><label class="toggle"><input type="checkbox" id="clipBoucle"> En boucle</label>
       <label id="clipRaccordL">Raccord <select id="clipRaccord"><option value="auto">Automatique</option><option value="fondu">Fondu</option><option value="retour">Aller-retour</option><option value="exacte">Ma coupe exacte</option></select></label>
-      <label>Qualité <select id="clipQualite"><option value="legere">Légère</option><option value="equilibree">Équilibrée</option><option value="maximale">Maximale</option></select></label></div>
+      <label>Qualité <select id="clipQualite"><option value="legere">Légère</option><option value="equilibree">Équilibrée</option><option value="maximale">Maximale</option></select></label><button type="button" class="btn small ghost" id="clipRecadrer">Recadrer</button></div>
     <div id="clipChoix"></div>
   </div>
   <p id="clipEtat" aria-live="polite"></p>
@@ -244,8 +245,8 @@
 <script src="mangas.js?v=9785a436"></script>
 <script src="livres.js?v=a5e83b0e"></script>
 <script src="dev.js?v=b5f9a819"></script>
-<script src="gifvideo.js?v=4b19ceb6"></script>
-<script src="clip.js?v=dfaf6344"></script>
+<script src="gifvideo.js?v=61bbe79c"></script>
+<script src="clip.js?v=a2115ff9"></script>
 <script src="captures.js?v=bf98e78f"></script>
 <script src="gouts.js?v=1e7b6906"></script>
 <script src="app.js?v=9708a9ba"></script>
