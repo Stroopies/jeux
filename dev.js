@@ -70,6 +70,7 @@ const Dev = (() => {
       const j = x.k.st ? "s" + x.k.st : null; x.j = null; if (!j || !S.pret) continue;
       const i = infoDe(j); if (!i && !S.parId.has(j) || !x.sur && plat(titreDe(j)) !== plat(x.titre) || mondeId(j) !== "adultes") continue;
       x.j = j; if (i && typeof i.note === "number") x.n = i.note;
+      const t = titreDe(j); if (t !== j && plat(t) !== plat(x.titre)) { x.autre = x.titre; x.titre = t; }   // « FallenDoll » : montré sous son titre Steam, les deux noms se cherchent
     }
     return xs;
   }
@@ -92,7 +93,7 @@ const Dev = (() => {
   // Un jeu noté quitte itch.io et Patreon (demande de Gaylor, 26/12/2026) : il reste dans Suivis, dans la page de son créateur et dans la recherche
   function selection(xs, vue, tri, { genre = "", sansSteam = false, q = "" } = {}) {
     const f = (TRIS[vue][tri] || TRIS[vue].p)[1], nq = plat(q);
-    return xs.map(x => [f(x), x]).filter(([v, x]) => v != null && v !== false && v !== "" && x.e.s !== "non" && (x.n == null || nq) && (!genre || (x.k.gi || x.k.g || []).includes(genre)) && !(sansSteam && x.k.st) && (!nq || plat(x.titre).includes(nq) || plat(x.cr).includes(nq)))
+    return xs.map(x => [f(x), x]).filter(([v, x]) => v != null && v !== false && v !== "" && x.e.s !== "non" && (x.n == null || nq) && (!genre || (x.k.gi || x.k.g || []).includes(genre)) && !(sansSteam && x.k.st) && (!nq || [x.titre, x.autre, x.cr].some(t => plat(t).includes(nq))))
       .sort((a, b) => (a[0] < b[0] ? 1 : a[0] > b[0] ? -1 : 0)).map(l => l[1]);
   }
 
@@ -133,7 +134,7 @@ const Dev = (() => {
   const lignes = l => `<ul class="plain">${l.map(ligneD).join("")}</ul>`, grille = l => `<ol class="avG">${l.map(carteD).join("")}</ol>`;
   const parNom = (a, b) => a.titre.localeCompare(b.titre, "fr");
   function rendreSuivis(xs, cr) {
-    const nq = plat(D.q), ok = x => !nq || plat(x.titre).includes(nq) || plat(x.cr).includes(nq);
+    const nq = plat(D.q), ok = x => !nq || [x.titre, x.autre, x.cr].some(t => plat(t).includes(nq));
     const s = xs.filter(x => x.e.s === "suivi" && ok(x)), neufs = s.filter(x => x.neuf).sort((a, b) => (b.maj || "").localeCompare(a.maj || "")), joues = s.filter(x => !x.neuf && (x.e.vj || x.e.vjd)).sort(parNom), jamais = s.filter(x => !x.neuf && !x.e.vj && !x.e.vjd).sort(parNom);
     const autres = xs.filter(x => !x.e.s && x.k.id && ok(x) && clesCr(x).some(c => cr.has(c))).sort((a, b) => (b.maj || "").localeCompare(a.maj || ""));
     const notes = xs.filter(x => x.e.n != null && x.e.s !== "suivi" && ok(x)).sort((a, b) => b.e.n - a.e.n);
@@ -205,7 +206,7 @@ const Dev = (() => {
     if (!D.m) return toast("Connecte-toi pour enregistrer");
     poser(e ? { ...e, maj: Date.now() } : null); if (msg) toast(msg, () => { poser(avant); if (plus) plus(); });
   }
-  const maj = (x, c, msg, plus) => ecrire(x.cle, { ...x.e, t: x.titre, ...(x.cr ? { cr: x.cr } : {}), ...c }, msg, plus);
+  const maj = (x, c, msg, plus) => ecrire(x.cle, { ...x.e, t: x.autre || x.titre, ...(x.cr ? { cr: x.cr } : {}), ...c }, msg, plus);
   // Le jeu Steam quitte « À jouer » : son double aussi. Rend de quoi annuler
   function oublierAJ(j) {
     const x = D.m && tous().find(x => x.j === j && x.e.aj); if (!x) return null;
@@ -271,8 +272,11 @@ const Dev = (() => {
     if (act === "retirer") return maj(x, { s: null }, `${x.titre} : plus suivi`);
     if (act === "non") return maj(x, { s: "non", aj: null }, `${x.titre} : pas pour moi`);
     if (act === "retablir") return maj(x, { s: null }, `${x.titre} : rétabli`);
-    if (act === "noter" && x.j) return demanderNote(x.j, false, { titre: x.titre, note: x.n, ok: n => noterSteam(x.j, n) });   // une seule note pour les deux
-    if (act === "noter") return demanderNote(x.id, false, { titre: x.titre, note: x.n, notes: D.xs.filter(y => y !== x && y.e.n != null).map(y => ({ title: y.titre, note: y.e.n })), ok: n => maj(x, { n }, `${x.titre} noté ${n}/10`) });
+    if (act === "noter") return noter(x);
+  }
+  function noter(x) {
+    if (x.j) return demanderNote(x.j, false, { titre: x.titre, note: x.n, ok: n => noterSteam(x.j, n) });   // une seule note pour les deux
+    return demanderNote(x.id, false, { titre: x.titre, note: x.n, notes: D.xs.filter(y => y !== x && y.e.n != null).map(y => ({ title: y.titre, note: y.e.n })), ok: n => maj(x, { n }, `${x.titre} noté ${n}/10`) });
   }
 
   // ---------- données ----------
@@ -308,6 +312,6 @@ const Dev = (() => {
     $("#devDlg form").addEventListener("submit", e => { if (e.submitter && e.submitter.value === "cancel") return; e.preventDefault(); valider(); });
     rendre();
   }
-  return { init, ouvrir, fermer, rendre, fiche, evoqueMineurs, chercherVN, comparer, actuelle, nouveau, fusion, createurs, jeuxDe, selection, aJouer, pourPile, oublierAJ, carteAJ, etatV, bt, vTxt, D };
+  return { init, ouvrir, fermer, rendre, fiche, noter, evoqueMineurs, chercherVN, comparer, actuelle, nouveau, fusion, createurs, jeuxDe, selection, aJouer, pourPile, oublierAJ, carteAJ, etatV, bt, vTxt, D };
 })();
 if (typeof module !== "undefined") module.exports = Dev;

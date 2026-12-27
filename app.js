@@ -477,7 +477,7 @@ function carteAvenir(g) {
     <div class="avT"><b>${esc(g.title)}</b><div class="dateA">${dateAvenir(g)}</div>
       <div class="sub">${[(g.plat || []).join(", "), g.rang <= 100 ? `n° ${g.rang} des plus attendus` : "", e ? `<span title="D'après tes goûts seulement : personne ne l'a encore noté">~${fmt(e.prevu, 1)} prévu</span>` : ""].filter(Boolean).join(" · ")}</div>
       ${g.r ? `<div class="desc">${esc(g.r)}</div>` : ""}</div>
-    <button class="btn small ${on ? "" : "ghost"}" data-act="attendu" aria-pressed="${!!on}">${on ? "★ Je l'attends" : "☆ J'attends"}</button></li>`;
+    <button class="btn small ${on ? "" : "ghost"}" data-act="attendu" aria-pressed="${!!on}">${on ? "★ Je l'attends" : "☆ J'attends"}</button>${on && (lieDev(g.id) || typeof i.note === "number") ? `<button class="btn small ghost" data-act="noter">${typeof i.note === "number" ? `★ ${fmt(i.note)}/10` : "☆ Noter"}</button>` : ""}</li>`;
 }
 function renderAvenir() {
   if (!$("#avenir").classList.contains("on")) return;
@@ -586,7 +586,7 @@ function boutonsSteam(id) {
   if (i.statut === "pause") return bJ("encours", "▶ Reprendre", true) + bJ("fini", "✓ Fini") + note + `<label class="toggle"><input type="checkbox" data-reprendre ${i.reprendre ? "checked" : ""}> à reprendre</label>`;
   if (i.rejouer) return bJ("encours", "▶ Reprendre", true) + bJ("rejouer", "Retirer");
   if (i.statut === "envie") return bJ("encours", "▶ Commencer", true) + bJ("fini", "✓ Fini") + bJ("envie", "Retirer");
-  if (i.statut === "attendu") return estSorti(infosAttendu(id)) ? bJ("encours", "▶ Commencer", true) + bJ("fini", "✓ Fini") + bJ("attendu", "Retirer") : bJ("attendu", "Ne plus attendre");
+  if (i.statut === "attendu") return estSorti(infosAttendu(id)) ? bJ("encours", "▶ Commencer", true) + bJ("fini", "✓ Fini") + bJ("attendu", "Retirer") : (lieDev(id) || typeof i.note === "number" ? bJ("noter", typeof i.note === "number" ? `★ ${fmt(i.note)}/10` : "☆ Noter") : "") + bJ("attendu", "Ne plus attendre");   // pas sorti, mais il y joue déjà
   if (i.statut === "non") return bJ("non", "Rétablir");
   if (i.statut === "fini" || typeof i.note === "number") return note + bJ("rejouer", "↻ Rejouer", false, 'title="Il revient dans À jouer et Explorer, ta note reste"');
   return bJ("envie", "♡ Envie") + bJ("encours", "▶ Commencer") + bJ("fini", "✓ Fini") + bJ("non", "✕", false, 'title="Pas pour moi" aria-label="Pas pour moi"');
@@ -758,7 +758,7 @@ function demanderNote(id, garderStatut = false, autre = null) {   // autre : not
   choisir(i && typeof i.note === "number" ? Math.round(i.note) : null);
   dlg.returnValue = "";
   dlg.onclose = () => {
-    if (dlg.returnValue === "ok" && choix != null) autre ? autre.ok(choix) : changer(id, garderStatut ? { note: choix } : { statut: "fini", note: choix, reprendre: false, rejouer: false }, `${titreDe(id)} noté ${choix}/10${garderStatut ? ", toujours en pause" : ""}`);
+    if (dlg.returnValue === "ok" && choix != null) autre ? autre.ok(choix) : changer(id, garderStatut ? { note: choix } : { statut: "fini", note: choix, reprendre: false, rejouer: false }, `${titreDe(id)} noté ${choix}/10${garderStatut && (infoDe(id) || {}).statut === "pause" ? ", toujours en pause" : ""}`);
   };
   dlg.showModal();
 }

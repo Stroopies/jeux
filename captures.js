@@ -24,7 +24,7 @@ const Captures = (() => {
   const trier = l => l.sort((a, b) => (b.n ?? -1) - (a.n ?? -1) || a.titre.localeCompare(b.titre, "fr"));
   function jeux() {   // tous ses jeux 18+ joués ou suivis
     const out = new Map();
-    for (const x of Dev.D.xs || []) if (joue(x)) out.set(x.j || x.id, { id: x.j || x.id, dev: x.j ? null : x.id, titre: x.j ? titreDe(x.j) : x.titre, autre: x.j ? x.titre : "", n: x.n, img: x.k.img });   // relié à Steam : son vrai titre, et celui de son suivi (« FallenDoll ») reste cherchable
+    for (const x of Dev.D.xs || []) if (joue(x)) out.set(x.j || x.id, { id: x.j || x.id, dev: x.j ? null : x.id, titre: x.j ? titreDe(x.j) : x.titre, autre: x.autre || (x.j ? x.titre : ""), n: x.n, img: x.k.img });   // relié à Steam : son vrai titre, et celui de son suivi (« FallenDoll ») reste cherchable
     if (S.pret) {
       const ajoute = (id, n) => { if (mondeId(id) === "adultes") out.set(id, { id, titre: titreDe(id), autre: (out.get(id) || {}).autre, n: n ?? null }); };
       for (const p of notesActuelles()) ajoute(p.id, p.note);
@@ -125,7 +125,8 @@ const Captures = (() => {
   // ---------- affichage ----------
   const vignette = c => { const u = urls.get(c.id + "_m"); return `<button class="capt" draggable="true" data-cact="voir" data-v="${esc(c.id)}" aria-label="${esc(c.t || "Voir la capture")}"${c.t ? ` title="${esc(c.t)}"` : ""}><img data-mini="${esc(c.id)}"${u ? ` src="${u}"` : ""} alt="" draggable="false">${c.gif ? `<i>GIF</i>` : ""}${c.t ? `<span>${esc(c.t)}</span>` : ""}</button>`; };
   const bande = (g, l = de(g)) => `<div class="capts" data-cg="${esc(cle(g))}">${l.map(vignette).join("")}<button class="capt ajout" data-cact="ajouter">＋ Capture</button></div>`;
-  const noteJ = j => (j.perso ? `<span class="persoCapt"><button class="btn small ghost" data-cact="noter" data-v="${esc(j.id)}">${j.n != null ? `★ ${fmt(j.n)}/10` : "☆ Noter"}</button><button class="btn small ghost" data-cact="retirer" data-v="${esc(j.id)}" aria-label="Retirer ${esc(j.titre)}">✕</button></span>` : `<span class="meta">${j.n != null ? `★ ${fmt(j.n)}` : ""}</span>`);
+  const btNote = j => `<button class="btn small ghost" data-cact="noter" data-v="${esc(j.id)}">${j.n != null ? `★ ${fmt(j.n)}/10` : "☆ Noter"}</button>`;   // tout jeu se note ici (demande de Gaylor, 27/12/2026)
+  const noteJ = j => (j.perso ? `<span class="persoCapt">${btNote(j)}<button class="btn small ghost" data-cact="retirer" data-v="${esc(j.id)}" aria-label="Retirer ${esc(j.titre)}">✕</button></span>` : btNote(j));
   const nom = j => (j.perso && j.id.startsWith("x:") ? `<b class="titreS">${esc(j.titre)}</b>` : `<button class="titreS" data-cact="fiche" data-v="${esc(j.id)}">${esc(j.titre)}</button>`);   // ajouté à la main : pas de fiche
   const carte = (j, l) => `<li class="carteCapt"><div class="teteFav">${nom(j)}${noteJ(j)}</div>${bande(j.id, l)}</li>`;
   function rendre() {
@@ -226,6 +227,10 @@ const Captures = (() => {
       if (!deja) ecrire("jeu:" + v, { jeu: 1, id: v, titre: j.t, img: j.img || null, n: null, maj: Date.now() }); rendre(); return demander(cle(v));
     }
     const p = D.etat["jeu:" + v];
+    if (a === "noter" && !(jeux().get(v) || {}).perso) {   // même note que dans « En développement » ou Mes jeux, statut gardé
+      const x = (Dev.D.xs || []).find(x => (x.j || x.id) === v), j = jeux().get(v); if (!j) return;
+      return x ? Dev.noter(x) : demanderNote(v, false, { titre: j.titre, note: j.n, ok: n => noterSteam(v, n) });
+    }
     if (a === "noter" && S.parId.has(v)) return demanderNote(v);   // jeu Steam sorti : une seule note, celle de Mes jeux
     if (a === "noter") return demanderNote(v, false, { titre: p.titre, note: p.n, ok: n => { ecrire("jeu:" + v, { ...p, n, maj: Date.now() }); toast(`${p.titre} noté ${n}/10`); } });
     if (a === "retirer") { if (de(v).length) return toast("Supprime d'abord ses captures"); ecrire("jeu:" + v, null); return toast(`${p.titre} retiré`, () => ecrire("jeu:" + v, p)); }
