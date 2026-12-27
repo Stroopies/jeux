@@ -60,3 +60,11 @@ test("lien d'un chapitre préféré : adresse vérifiée, suit le chapitre corri
   for (const t of ["javascript:alert(1)", "data:text/html,x", "bonjour", "a b"]) assert.equal(M.lireLien(t), null);
   assert.deepEqual(M.mettreLien({ 8: "u", 9: "v" }, 8, 12, "u"), { 12: "u", 9: "v" }); assert.deepEqual(M.mettreLien({ 8: "u" }, 8), {}); assert.deepEqual(M.mettreLien(undefined, 8, 8, "u"), { 8: "u" });
 });
+test("un seul lien suffit : ajusté pour les autres chapitres préférés", () => {
+  const u = "https://toonily.com/serie/log-in-to-lust-a-land-ed891d86/chapter-23/", b = "https://toonily.com/serie/log-in-to-lust-a-land-ed891d86/chapter-";
+  assert.equal(M.lienPour(u, 23, 4), b + "4/"); assert.equal(M.lienPour(u, 23, 8.5), b + "8-5/"); assert.equal(M.lienPour(b + "8-5/", 8.5, 9), b + "9/"); assert.equal(M.lienPour(b + "8-5/", 5, 9), null);
+  assert.equal(M.lienPour("https://a.com/x/ch-003?s=2", 3, 12), "https://a.com/x/ch-012?s=2"); assert.equal(M.lienPour("https://a.com/tome-2-23", 23, 24), "https://a.com/tome-2-24"); assert.equal(M.lienPour("https://a.com/v?title_no=7&episode_no=23", 23, 24), "https://a.com/v?title_no=7&episode_no=24");
+  for (const [l, n] of [["https://a.com/v?id=23", 23], ["https://a.com/chapter-23-fin", 23], ["https://a.com/chapter-23/", 17], ["https://a.com/lire/abc", 3], ["https://a23", 23]]) assert.equal(M.lienPour(l, n, 5), null, l);
+  assert.equal(M.lienFav({ 4: b + "4/", 17: "https://b.com/autre" }, 17), "https://b.com/autre"); assert.equal(M.lienFav({ 4: b + "4/", 17: "https://b.com/autre" }, 18), b + "18/"); assert.equal(M.lienFav(undefined, 3), "");
+  assert.deepEqual(M.retirerLien({ 4: "u" }, 4), { 4: "u" }); assert.deepEqual(M.retirerLien({ 4: "u", 5: "v" }, 4), { 5: "v" });
+});

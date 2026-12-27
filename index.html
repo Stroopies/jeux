@@ -10,8 +10,8 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Dig">
-<meta name="nouveaute" content="27/12/2026 à 01:10 | jeux en développement : note partout, vrai titre Steam">
-<link rel="stylesheet" href="style.css?v=4c23bfde">
+<meta name="nouveaute" content="27/12/2026 à 01:27 | favoris 18+ : un seul lien suffit, ajusté pour les autres chapitres">
+<link rel="stylesheet" href="style.css?v=18c05f27">
 </head>
 <body>
 <header>
@@ -181,7 +181,7 @@
     <h3 id="chapTitre"></h3>
     <label><span id="chapQ">À quel chapitre en es-tu ?</span><span class="chap"><input id="chapNb" type="number" inputmode="numeric" min="0" step="1" placeholder="0" autocomplete="off"> <span id="chapMax"></span></span></label>
     <label id="chapPlusL" class="toggle" hidden><input type="checkbox" id="chapPlus"> et les suivants (« + »)</label>
-    <label id="chapLienL" hidden>Lien vers ce chapitre (facultatif) <input id="chapLien" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://"></label>
+    <label id="chapLienL" hidden>Lien vers ce chapitre (facultatif) <input id="chapLien" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://"><span class="meta">Un seul lien suffit : il est ajusté pour les autres chapitres du titre.</span></label>
     <div class="actions"><button class="btn ghost" type="button" id="chapOter" hidden>Retirer</button><button value="cancel" class="btn ghost" formnovalidate type="button" id="chapNon">Annuler</button><button value="jour" class="btn ghost" id="chapJour" formnovalidate type="button">À jour</button><button value="ok" class="btn">Enregistrer</button></div>
   </form>
 </dialog>
@@ -225,7 +225,7 @@
 <script src="scoring.js?v=37bf575b"></script>
 <script src="series.js?v=c6e12baf"></script>
 <script src="films.js?v=4b5882bc"></script>
-<script src="mangas.js?v=8482397d"></script>
+<script src="mangas.js?v=694f4e9d"></script>
 <script src="livres.js?v=b8e6195c"></script>
 <script src="dev.js?v=b5f9a819"></script>
 <script src="gifvideo.js?v=900443db"></script>
