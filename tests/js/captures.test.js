@@ -33,3 +33,10 @@ test("ajouter un jeu Steam 18+ à ses captures, même pas encore sorti ; même f
   const r = C.surSteam("fallen doll", l); assert.deepEqual(r.l.map(x => x.id), ["s1"]); assert.equal(r.l[0].d, "pas encore sorti"); assert.equal(r.ecartes, 1);
   assert.deepEqual(C.surSteam("operation lovecraft", l, ["Operation Lovecraft Fallen Doll"]).l, [], "refusé par VNDB : refusé ici");
 });
+test("ajout à la main : seulement le nom, jamais un titre écarté ni un doublon", () => {
+  globalThis.Dev = require("../../dev.js"); const r = { exact: false, ecartes: 0, refuses: [] };
+  assert.deepEqual(C.aLaMain(" Mon Jeu Obscur ", r, ["Autre"]), { id: "x:monjeuobscur", t: "Mon Jeu Obscur", img: null });
+  assert.equal(C.aLaMain("Mon jeu obscur", r, ["Mon Jeu : Obscur"]), null); assert.equal(C.aLaMain("Dohna Dohna", { ...r, exact: true }, []), null);
+  assert.equal(C.aLaMain("Abc", { ...r, ecartes: 1, refuses: ["ABC"] }, []), null); assert.equal(C.aLaMain("Schoolgirl X", r, []), null);
+  assert.notEqual(C.aLaMain("夜の館", r, []).id, C.aLaMain("森の館", r, []).id); assert.equal(C.aLaMain("夜の館", { ...r, ecartes: 1 }, []), null);
+});

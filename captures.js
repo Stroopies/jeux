@@ -126,7 +126,8 @@ const Captures = (() => {
   const vignette = c => { const u = urls.get(c.id + "_m"); return `<button class="capt" draggable="true" data-cact="voir" data-v="${esc(c.id)}" aria-label="${esc(c.t || "Voir la capture")}"${c.t ? ` title="${esc(c.t)}"` : ""}><img data-mini="${esc(c.id)}"${u ? ` src="${u}"` : ""} alt="" draggable="false">${c.gif ? `<i>GIF</i>` : ""}${c.t ? `<span>${esc(c.t)}</span>` : ""}</button>`; };
   const bande = (g, l = de(g)) => `<div class="capts" data-cg="${esc(cle(g))}">${l.map(vignette).join("")}<button class="capt ajout" data-cact="ajouter">＋ Capture</button></div>`;
   const noteJ = j => (j.perso ? `<span class="persoCapt"><button class="btn small ghost" data-cact="noter" data-v="${esc(j.id)}">${j.n != null ? `★ ${fmt(j.n)}/10` : "☆ Noter"}</button><button class="btn small ghost" data-cact="retirer" data-v="${esc(j.id)}" aria-label="Retirer ${esc(j.titre)}">✕</button></span>` : `<span class="meta">${j.n != null ? `★ ${fmt(j.n)}` : ""}</span>`);
-  const carte = (j, l) => `<li class="carteCapt"><div class="teteFav"><button class="titreS" data-cact="fiche" data-v="${esc(j.id)}">${esc(j.titre)}</button>${noteJ(j)}</div>${bande(j.id, l)}</li>`;
+  const nom = j => (j.perso && j.id.startsWith("x:") ? `<b class="titreS">${esc(j.titre)}</b>` : `<button class="titreS" data-cact="fiche" data-v="${esc(j.id)}">${esc(j.titre)}</button>`);   // ajouté à la main : pas de fiche
+  const carte = (j, l) => `<li class="carteCapt"><div class="teteFav">${nom(j)}${noteJ(j)}</div>${bande(j.id, l)}</li>`;
   function rendre() {
     const o = $("#ongletCapt"); if (!o) return;
     o.hidden = S.monde !== "adultes"; if (o.hidden) { if ($("#captures").classList.contains("on")) $('#tabs [data-tab="aujourdhui"]').click(); return; }
@@ -134,7 +135,7 @@ const Captures = (() => {
     if (!D.pret) { $("#captListe").innerHTML = `<p class="empty">${dejaConnecte() ? "Chargement…" : "Tes captures sont privées : connecte-toi pour les voir."}</p>`; return; }
     const js = jeux(), par = parJeu(D.etat, Dev.D.xs || []), q = plat(D.q), ok = j => !q || plat(j.titre).includes(q) || plat(j.autre).includes(q), tous = trier([...js.values()].filter(ok)), avec = tous.filter(j => par.has(j.id)), sans = tous.filter(j => !par.has(j.id)), ouvert = D.ouvert || !!q || !avec.length;
     $("#captListe").innerHTML = (avec.length ? `<ul class="plain">${avec.map(j => carte(j, par.get(j.id))).join("")}</ul>` : q ? "" : `<p class="empty">Aucune capture pour l'instant. Choisis un jeu ci-dessous.</p>`) +
-      (sans.length ? `<details class="bloc" ${ouvert ? "open" : ""}><summary data-cact="sans">${sans.length} jeu${sans.length > 1 ? "x" : ""} sans capture</summary>${ouvert ? `<ul class="plain sansCapt">${sans.map(j => `<li data-cg="${esc(j.id)}"><button class="titreS" data-cact="fiche" data-v="${esc(j.id)}">${esc(j.titre)}</button>${noteJ(j)}<button class="btn small ghost" data-cact="ajouter">＋ Capture</button></li>`).join("")}</ul>` : ""}</details>` : avec.length ? "" : `<p class="empty">Aucun jeu à ce nom.</p>`);
+      (sans.length ? `<details class="bloc" ${ouvert ? "open" : ""}><summary data-cact="sans">${sans.length} jeu${sans.length > 1 ? "x" : ""} sans capture</summary>${ouvert ? `<ul class="plain sansCapt">${sans.map(j => `<li data-cg="${esc(j.id)}">${nom(j)}${noteJ(j)}<button class="btn small ghost" data-cact="ajouter">＋ Capture</button></li>`).join("")}</ul>` : ""}</details>` : avec.length ? "" : `<p class="empty">Aucun jeu à ce nom.</p>`);
     const z = place(D.etat); $("#captPlace").textContent = z ? `Place utilisée : ${z < 1e7 ? fmt(z / 1e6, 1) : Math.round(z / 1e6)} Mo sur environ 950.` : "";
     peupler();
   }
@@ -149,9 +150,16 @@ const Captures = (() => {
   // Jeux 18+ de Steam que Dig connaît, sortis ou à venir (demande de Gaylor, 27/12/2026 : « Operation Lovecraft », pas encore sorti, était introuvable).
   // Même filtre que VNDB, et un titre refusé par VNDB l'est ici aussi
   function surSteam(q, l, refuses = []) {
-    const p = plat(q), non = new Set(refuses.map(plat)), vus = new Set(); if (p.length < 2 || Dev.evoqueMineurs([], q)) return { l: [], ecartes: 0 };
+    const p = plat(q), non = new Set(refuses.map(plat)), vus = new Set(); if (p.length < 2 || Dev.evoqueMineurs([], q)) return { l: [], ecartes: 0, refuses: [] };
     const ok = l.filter(g => /^s\d+$/.test(g.id) && plat(g.title).includes(p) && !vus.has(g.id) && vus.add(g.id)), bons = ok.filter(g => !non.has(plat(g.title)) && !Dev.evoqueMineurs(g.tags || [], `${g.title} ${g.texte || ""}`));
-    return { l: bons.sort((a, b) => a.title.length - b.title.length).slice(0, 8).map(g => ({ id: g.id, t: g.title, cr: "Steam", d: (g.date || "").slice(0, 4) || (g.avenir ? "pas encore sorti" : ""), img: g.image })), ecartes: ok.filter(g => !bons.includes(g) && !non.has(plat(g.title))).length };
+    return { l: bons.sort((a, b) => a.title.length - b.title.length).slice(0, 8).map(g => ({ id: g.id, t: g.title, cr: "Steam", d: (g.date || "").slice(0, 4) || (g.avenir ? "pas encore sorti" : ""), img: g.image })), ecartes: ok.filter(g => !bons.includes(g) && !non.has(plat(g.title))).length, refuses: ok.filter(g => !bons.includes(g)).map(g => g.title) };
+  }
+  // Jeu introuvable, ajouté avec le seul nom tapé (demande de Gaylor, 27/12/2026). Même clé que l'ajout à la main dans Suivis (« x: ») : c'est alors le même jeu.
+  // Refusé si le nom évoque des mineurs ou si c'est celui d'un jeu écarté ; rien à ajouter si un jeu porte déjà ce nom
+  function aLaMain(q, { exact, ecartes, refuses }, connus) {
+    const t = q.trim().slice(0, 120), p = plat(t); if (t.length < 2 || exact || Dev.evoqueMineurs([], t) || (p ? refuses.some(r => plat(r) === p) : ecartes)) return null;
+    if (connus.some(c => c && (p ? plat(c) === p : c.trim() === t))) return null;
+    return { id: "x:" + (p || [...t].map(c => c.codePointAt(0).toString(16)).join("-")), t, img: null };   // titre sans lettre latine : ses caractères en code
   }
   const jeuxSteam = () => [...[...S.parId.values()].filter(estAdulte), ...[...S.avenir.values()].filter(estAdulte).map(g => ({ ...g, avenir: true }))].map(g => ({ ...g, texte: `${resume(g)} ${g.r || ""}` }));
   // Steam puis VNDB, dans `z` ; `encore` : la recherche est-elle toujours d'actualité
@@ -159,8 +167,9 @@ const Captures = (() => {
     z.innerHTML = `<p class="meta">Recherche…</p>`;
     try {
       const r = await Dev.chercherVN(q); if (!encore()) return;
-      const st = surSteam(q, jeuxSteam(), r.refuses), pris = new Set(st.l.map(j => plat(j.t))), l = [...st.l, ...r.l.filter(j => !pris.has(plat(j.t)))].filter(j => !sauf.has(cle(j.id))), n = r.ecartes + st.ecartes; D.trouves = l;
-      z.innerHTML = (l.length ? `<ul class="plain">${l.map(j => `<li><button class="trouveCapt" data-cact="prendre" data-v="${esc(j.id)}"><b>${esc(j.t)}</b><span class="meta">${esc([j.cr, j.d].filter(Boolean).join(", "))}</span></button></li>`).join("")}</ul>` : `<p class="empty">Aucun ${sauf.size ? "autre " : ""}jeu trouvé.</p>`) + (n ? `<p class="meta">${n} résultat${n > 1 ? "s" : ""} écarté${n > 1 ? "s" : ""} : évoque${n > 1 ? "nt" : ""} des personnages mineurs.</p>` : "");
+      const st = surSteam(q, jeuxSteam(), r.refuses), pris = new Set(st.l.map(j => plat(j.t))), l = [...st.l, ...r.l.filter(j => !pris.has(plat(j.t)))].filter(j => !sauf.has(cle(j.id))), n = r.ecartes + st.ecartes, main = aLaMain(q, { exact: r.exact, ecartes: n, refuses: [...r.refuses, ...st.refuses] }, [...[...st.l, ...r.l].map(j => j.t), ...[...jeux().values()].flatMap(j => [j.titre, j.autre])]); D.trouves = main ? [...l, main] : l;
+      z.innerHTML = (l.length ? `<ul class="plain">${l.map(j => `<li><button class="trouveCapt" data-cact="prendre" data-v="${esc(j.id)}"><b>${esc(j.t)}</b><span class="meta">${esc([j.cr, j.d].filter(Boolean).join(", "))}</span></button></li>`).join("")}</ul>` : `<p class="empty">Aucun ${sauf.size ? "autre " : ""}jeu trouvé.</p>`) + (n ? `<p class="meta">${n} résultat${n > 1 ? "s" : ""} écarté${n > 1 ? "s" : ""} : évoque${n > 1 ? "nt" : ""} des personnages mineurs.</p>` : "") +
+        (main ? `<p>${l.length ? "Ce n'est aucun de ceux-là ? " : ""}<button class="btn small" data-cact="prendre" data-v="${esc(main.id)}">＋ Ajouter « ${esc(main.t)} » à la main</button></p>` : "");
     } catch (e) { if (encore()) z.innerHTML = `<p class="empty">Recherche impossible : ${esc(e.message || e)}</p>`; }
   }
   function chercher() { const q = $("#captJNom").value.trim(); if (q.length >= 2) return chercherDans(q, $("#captJListe"), () => $("#captJNom").value.trim() === q); }
@@ -275,6 +284,6 @@ const Captures = (() => {
     $("#captCadre").addEventListener("touchend", e => { const d = x0 == null ? 0 : e.changedTouches[0].clientX - x0; if (Math.abs(d) > 50 && de(D.etat[D.vue].g).length > 1) bouger(d > 0 ? -1 : 1); }, { passive: true });
     rendre();
   }
-  return { init, ouvrir, fermer, rendre, bande, peupler, occupe, ajoutes, canon, parJeu, trier, ranger, anime, place, joue, surSteam, D };
+  return { init, ouvrir, fermer, rendre, bande, peupler, occupe, ajoutes, canon, parJeu, trier, ranger, anime, place, joue, surSteam, aLaMain, D };
 })();
 if (typeof module !== "undefined") module.exports = Captures;
