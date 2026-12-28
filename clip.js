@@ -80,9 +80,16 @@ const Clip = (() => {
     const M = await lib(), e = new M.Input({ source: new M.BlobSource(f), formats: [M.MP4, M.QTFF, M.MATROSKA, M.WEBM, M.MPEG_TS] });
     const p = await e.getPrimaryVideoTrack().catch(() => null); if (!p) throw new Error("vidéo non reconnue");
     if (!(await p.canDecode())) throw new Error("cet appareil ne sait pas lire ce format de vidéo");
-    const t0 = Math.max(0, await p.getFirstTimestamp()), fin = await p.computeDuration(), s = await p.computePacketStats(150), ips = Math.min(240, Math.max(5, s.averagePacketRate || 30));
-    return { M, e, p, t0, duree: fin - t0, ips, l: await p.getDisplayWidth(), h: await p.getDisplayHeight(), film: new M.VideoSampleSink(p), paquets: new M.EncodedPacketSink(p), cadre: null, phase: 0 };
+    const t0 = Math.max(0, await p.getFirstTimestamp()), fin = await p.computeDuration(), conf = await p.getDecoderConfig(), s = await p.computePacketStats(150), ips = Math.min(240, Math.max(5, s.averagePacketRate || 30));
+    // Processeur d'abord sur PC (28/12/2026) : chez Gaylor, la carte graphique décrochait sur certaines vidéos, aperçu noir et préparation figée. L'autre méthode sert de secours
+    const processeur = await VideoDecoder.isConfigSupported({ ...conf, hardwareAcceleration: "prefer-software" }).then(r => r.supported, () => false), modes = !processeur ? ["no-preference"] : matchMedia("(pointer:coarse)").matches ? ["no-preference", "prefer-software"] : ["prefer-software", "no-preference"];
+    const v = { M, e, p, t0, duree: fin - t0, ips, l: await p.getDisplayWidth(), h: await p.getDisplayHeight(), film: null, modes: [], paquets: new M.EncodedPacketSink(p), cadre: null, phase: 0 }; v.modes = modes; changerMode(v); return v;
   }
+  function changerMode(v) { if (!v.modes.length) return false; v.mode = v.modes.shift(); v.film = new v.M.VideoSampleSink(v.p, { hardwareAcceleration: v.mode }); return true; }
+  // Un décodeur qui a décroché ne répond plus et ne signale rien : au-delà de ce délai, on le considère perdu
+  const BLOQUE = "lecture bloquée", presse = (p, ms = E.patience) => { let t; return Promise.race([p, new Promise((_, non) => { t = setTimeout(() => non(new Error(BLOQUE)), ms); })]).finally(() => clearTimeout(t)); };
+  async function* flux(v, heures) { const g = v.film.samplesAtTimestamps(heures); let vides = 0; try { for (;;) { const r = await presse(g.next()); if (r.done) return; if (!r.value && ++vides > 3) throw new Error("images manquantes"); yield r.value; } } finally { await presse(g.return(), 1500).catch(() => {}); } }
+  const toile = (l, h) => { const t = new OffscreenCanvas(l, h), x = t.getContext("2d", { alpha: false, willReadFrequently: true }); x.imageSmoothingEnabled = true; x.imageSmoothingQuality = "high"; return [t, x]; };   // en mémoire centrale, pas sur la carte graphique
   // Image n° k d'une cadence : visée en son milieu, pour ne jamais tomber sur la voisine
   const temps = (v, ips, k) => v.t0 + v.phase + (k + 0.5) / ips;
   const zone = v => v.cadre || { x: 0, y: 0, l: v.l, h: v.h };
@@ -97,11 +104,11 @@ const Clip = (() => {
 
   // Écrit l'animation. `images` vient de plan(), à la cadence ips
   async function ecrire(v, images, ips, { cote, q }, j, avance, plus = {}) {
-    const c = zone(v), r = Math.min(1, cote / Math.max(c.l, c.h)), pair = x => Math.max(2, Math.round(x * r / 2) * 2), l = pair(c.l), h = pair(c.h), t = new OffscreenCanvas(l, h), x = t.getContext("2d", { alpha: false }); x.imageSmoothingQuality = "high";
+    const c = zone(v), r = Math.min(1, cote / Math.max(c.l, c.h)), pair = x => Math.max(2, Math.round(x * r / 2) * 2), l = pair(c.l), h = pair(c.h), [t, x] = toile(l, h);
     const poser = (s, a) => { x.globalAlpha = a; peindre(s, x, v, l, h); x.globalAlpha = 1; };
     const sens = images.findIndex((im, k) => k && im.t < images[k - 1].t), aller = sens < 0 ? images : images.slice(0, sens), retour = sens < 0 ? [] : images.slice(sens);
     async function* suite() {
-      const a = v.film.samplesAtTimestamps(aller.map(im => temps(v, ips, im.t))), mel = aller.filter(im => im.b != null), b = v.film.samplesAtTimestamps(mel.map(im => temps(v, ips, im.b)));
+      const a = flux(v, aller.map(im => temps(v, ips, im.t))), mel = aller.filter(im => im.b != null), b = flux(v, mel.map(im => temps(v, ips, im.b)));
       try {
         for (const im of aller) {
           const s = (await a.next()).value; if (s) { poser(s, 1); s.close(); }
@@ -111,7 +118,7 @@ const Clip = (() => {
       } finally { await a.return(); await b.return(); }
       for (let k = 0; k < retour.length; k += 12) {   // à l'envers : par petits paquets lus à l'endroit
         const lot = retour.slice(k, k + 12).reverse(), pile = [];
-        try { for await (const s of v.film.samplesAtTimestamps(lot.map(im => temps(v, ips, im.t)))) if (s) pile.push(s); while (pile.length) { const s = pile.pop(); poser(s, 1); s.close(); yield t; } } finally { for (const s of pile) s.close(); }
+        try { for await (const s of flux(v, lot.map(im => temps(v, ips, im.t)))) if (s) pile.push(s); while (pile.length) { const s = pile.pop(); poser(s, 1); s.close(); yield t; } } finally { for (const s of pile) s.close(); }
       }
     }
     return { o: await GifVideo.coder(suite(), { l, h, ips, n: images.length, q, garde: () => garde(j), avance, ...plus }), l, h };
@@ -124,7 +131,7 @@ const Clip = (() => {
   }
 
   // ---------- fenêtre ----------
-  const $c = i => document.getElementById(i), E = { v: null };
+  const $c = i => document.getElementById(i), E = { v: null, patience: 25000 };
   const reglages = () => { let r = {}; try { r = JSON.parse(localStorage.getItem(REG)) || {}; } catch {} return { boucle: r.boucle !== false, raccord: "auto", qualite: QUALITES[r.qualite] ? r.qualite : "equilibree" }; };
   const retenir = () => { try { localStorage.setItem(REG, JSON.stringify({ boucle: E.r.boucle, qualite: E.r.qualite })); } catch {} };
   const sec = (s, d = 1) => { const m = Math.floor(s / 60), r = (s - m * 60).toFixed(d).replace(".", ","); return m ? `${m}:${r.padStart(d ? 3 + d : 2, "0")}` : `${r} s`; };
@@ -140,7 +147,7 @@ const Clip = (() => {
   }
   // Aperçu immédiat avec les petites images de l'analyse, en attendant la vraie animation
   function jouer() {
-    cancelAnimationFrame(E.raf); const t = $c("clipVite"), x = t.getContext("2d"); let d0 = null, avant = -1;
+    cancelAnimationFrame(E.raf); const t = $c("clipVite"), x = t.getContext("2d", { willReadFrequently: true }); let d0 = null, avant = -1;
     const pas = h => {
       if (t.hidden || !E.v) return; E.raf = requestAnimationFrame(pas); if (!E.petit || !E.apercu || !E.apercu.length) return; d0 ??= h;
       let k = Math.floor((h - d0) / 1000 * E.ipsA); k = E.r.boucle ? k % E.apercu.length : Math.min(k, E.apercu.length - 1); if (k === avant) return; avant = k;
@@ -174,9 +181,9 @@ const Clip = (() => {
     E.f0 = borne((E.debut + E.fin) / 2 - larg / 2, 0, E.v.duree - larg); E.fl = larg; poignees(); frise();
   }
   async function frise() {
-    const n = ++E.nf, t = $c("clipFrise"), x = t.getContext("2d"), nb = 12, l = t.width / nb; x.clearRect(0, 0, t.width, t.height);
+    const n = ++E.nf, t = $c("clipFrise"), x = t.getContext("2d", { willReadFrequently: true }), nb = 12, l = t.width / nb; x.clearRect(0, 0, t.width, t.height);
     try {
-      let k = 0; for await (const s of E.v.film.samplesAtTimestamps(Array.from({ length: nb }, (_, i) => E.v.t0 + E.f0 + (i + 0.5) / nb * E.fl))) {
+      let k = 0; for await (const s of flux(E.v, Array.from({ length: nb }, (_, i) => E.v.t0 + E.f0 + (i + 0.5) / nb * E.fl))) {
         if (n !== E.nf) { if (s) s.close(); return; }
         if (s) { const e = Math.max(l / E.v.l, t.height / E.v.h), w = l / e, h = t.height / e; s.draw(x, (E.v.l - w) / 2, (E.v.h - h) / 2, w, h, k * l, 0, l, t.height); s.close(); } k++;
       }
@@ -207,9 +214,9 @@ const Clip = (() => {
       await lireCadence(v, E.debut, E.fin); garde(j);
       const div = Math.max(1, Math.ceil(v.ips / 31)), ips = v.ips / div, d = Math.max(0, Math.round(E.debut * ips)), f = Math.min(Math.floor(v.duree * ips), Math.round(E.fin * ips)), k0 = Math.max(0, d - Math.round(ips * 0.5)), n = f - k0;
       const cote = matchMedia("(pointer:coarse)").matches ? 360 : 560, c0 = zone(v), r = Math.min(1, cote / Math.max(c0.l, c0.h)), l = Math.max(2, Math.round(c0.l * r)), h = Math.max(2, Math.round(c0.h * r));
-      const t = new OffscreenCanvas(l, h), x = t.getContext("2d", { alpha: false }), m = new OffscreenCanvas(L, H), y = m.getContext("2d", { alpha: false, willReadFrequently: true }), sig = [], petit = []; x.imageSmoothingQuality = y.imageSmoothingQuality = "high";
+      const [t, x] = toile(l, h), [, y] = toile(L, H), sig = [], petit = [];
       try {
-        for await (const s of v.film.samplesAtTimestamps(Array.from({ length: n }, (_, k) => temps(v, ips, k0 + k)))) {
+        for await (const s of flux(v, Array.from({ length: n }, (_, k) => temps(v, ips, k0 + k)))) {
           if (s) { peindre(s, x, v, l, h); s.close(); } garde(j);
           y.drawImage(t, 0, 0, L, H); const o = y.getImageData(0, 0, L, H).data, c = new Uint8Array(PX); for (let a = 0, b = 0; a < o.length; a += 4) { c[b++] = o[a]; c[b++] = o[a + 1]; c[b++] = o[a + 2]; } sig.push(c);
           petit.push(await createImageBitmap(t)); if (sig.length % 15 === 0) dire(`Lecture du passage… ${Math.round(sig.length / n * 100)} %`);
@@ -217,8 +224,9 @@ const Clip = (() => {
         garde(j);
       } catch (e) { for (const b of petit) b.close(); throw e; }
       jeter(); Object.assign(E, { petit, sig, ipsA: ips, div, k0, d, f, choix: 0 }); chercher();
-    } catch (e) { if (!j.stop) { console.warn(e); dire("Lecture impossible : " + (e.message || e)); } }
+    } catch (e) { if (!j.stop) { console.warn(e); if (secourir(v)) return analyser(); dire("Lecture impossible : " + (e.message || e)); } }
   }
+  function secourir(v) { if (E.v !== v || !changerMode(v)) return false; $c("clipPoids").textContent = "Lecture bloquée, je reprends autrement…"; frise(); return true; }
   function chercher() {
     if (!E.petit) return; const { sig, ipsA, d, f, k0 } = E; E.boucles = E.r.boucle && /auto|fondu/.test(E.r.raccord) ? boucles(sig, ipsA, { avant: d - k0, min: Math.min(1, (f - d) / ipsA * 0.6), libre: Math.ceil(ipsA * 0.5) - k0, force: E.r.raccord === "fondu" }) : []; E.choix = 0; choisir();
   }
@@ -256,7 +264,7 @@ const Clip = (() => {
       const alleges = regl.q !== depart.q || regl.cote !== depart.cote;
       E.sortie = { ...res, url: URL.createObjectURL(new Blob([res.o], { type: "video/webm" })), duree: images.length / ips };
       poids.textContent = `${sec(E.sortie.duree)}, ${res.l} × ${res.h}, ${Math.round(ips)} images/s, ${(res.o.length / 1e6).toFixed(1).replace(".", ",")} Mo${alleges ? " (allégée pour tenir dans 20 Mo : un passage plus court ou un cadre plus serré serait plus net)" : ""}`; $c("clipOk").disabled = false; if (E.vue === "resultat") montrer("resultat");
-    } catch (e) { if (!j.stop) { console.warn(e); poids.textContent = "Préparation impossible : " + (e.message || e); } }
+    } catch (e) { if (!j.stop) { console.warn(e); if (secourir(v)) return preparer(); poids.textContent = "Préparation impossible : " + (e.message || e); } }
   }
 
   function afficherReglages() {
@@ -279,8 +287,8 @@ const Clip = (() => {
     if (E.v && E.v.e.dispose) E.v.e.dispose(); E.v = E.urlSrc = E.sig = E.essai = null; E.nf++;
   }
   async function valider() {
-    const s = E.sortie; if (!s || E.ajoute) return; E.ajoute = true; const t = new OffscreenCanvas(s.l, s.h), x = t.getContext("2d"), k = E.r.boucle ? 0.25 : 0.6;
-    try { const im = E.apercu[Math.floor(E.apercu.length * k)], y = await E.v.film.getSample(temps(E.v, E.ipsA, im.t)); if (y) { peindre(y, x, E.v, s.l, s.h); y.close(); } } catch { x.drawImage(E.petit[0], 0, 0, s.l, s.h); }
+    const s = E.sortie; if (!s || E.ajoute) return; E.ajoute = true; const [t, x] = toile(s.l, s.h), k = E.r.boucle ? 0.25 : 0.6;
+    try { const im = E.apercu[Math.floor(E.apercu.length * k)], y = await presse(E.v.film.getSample(temps(E.v, E.ipsA, im.t))); if (y) { peindre(y, x, E.v, s.l, s.h); y.close(); } } catch { x.drawImage(E.petit[0], 0, 0, s.l, s.h); }
     const image = t.transferToImageBitmap(), ok = E.ok, une = !E.r.boucle; $c("clipDlg").close(); ok({ o: s.o, une, image });
   }
   function init() {

@@ -38,16 +38,16 @@ const GifVideo = (() => {
   // Images données une à une (toile) -> WebM à cadence fixe et qualité constante : q de 0 (parfait) à 63. Utilisé par clip.js
   async function coder(suite, { l, h, ips, n, q, garde = () => {}, avance = () => {}, cles = null, pese = () => {} }) {
     const base = { width: l, height: h, framerate: ips, latencyMode: "quality" }, debit = Math.min(4e7, l * h * Math.min(60, ips) * 0.16 * 2 ** ((33 - q) / 8)); let choix = null, erreur = null, k = 0; const images = [];
-    for (const [c, nom, cle] of [["vp09.00.51.08", "V_VP9", "vp9"], ["vp8", "V_VP8", ""]]) for (const r of cle ? [{ bitrateMode: "quantizer" }, { bitrate: debit }] : [{ bitrate: debit }])
+    for (const [c, nom, cle] of [["vp09.00.51.08", "V_VP9", "vp9"], ["vp8", "V_VP8", ""]]) for (const r of (cle ? [{ bitrateMode: "quantizer" }, { bitrate: debit }] : [{ bitrate: debit }]).flatMap(r => [{ ...r, hardwareAcceleration: "prefer-software" }, r]))
       if (!choix && (await VideoEncoder.isConfigSupported({ ...base, codec: c, ...r }).catch(() => ({}))).supported) choix = { config: { ...base, codec: c, ...r }, nom, cle: r.bitrateMode ? cle : "" };
     if (!choix) throw new Error("cet appareil ne sait pas écrire de vidéo WebM");
     const enc = new VideoEncoder({ output: c => { const b = new Uint8Array(c.byteLength); c.copyTo(b); images.push({ t: Math.round(c.timestamp / 1000), cle: c.type === "key", o: b }); pese(b.length, c.type === "key"); }, error: e => { erreur = e; } }); enc.configure(choix.config);
     try {
       for await (const toile of suite) {
         garde(); const f = new VideoFrame(toile, { timestamp: Math.round(k * 1e6 / ips), duration: Math.round(1e6 / ips) }); enc.encode(f, { keyFrame: k % 300 === 0 || !!cles && cles.has(k), ...(choix.cle ? { [choix.cle]: { quantizer: q } } : {}) }); f.close(); k++;
-        while (enc.encodeQueueSize > 4 && !erreur) await new Promise(r => setTimeout(r, 4)); if (erreur) throw erreur; avance(k / n);
+        const t0 = performance.now(); while (enc.encodeQueueSize > 4 && !erreur) { if (performance.now() - t0 > 25000) throw new Error("écriture bloquée"); await new Promise(r => setTimeout(r, 4)); } if (erreur) throw erreur; avance(k / n);
       }
-      await enc.flush(); if (erreur) throw erreur; garde();
+      await Promise.race([enc.flush(), new Promise((_, non) => setTimeout(() => non(new Error("écriture bloquée")), 60000))]); if (erreur) throw erreur; garde();
       return webm(images, { l, h, codec: choix.nom, duree: k * 1000 / ips, ips });
     } finally { if (enc.state !== "closed") enc.close(); }
   }
