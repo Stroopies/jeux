@@ -80,8 +80,8 @@ const Captures = (() => {
     const k = mini ? id + "_m" : id;
     if (urls.has(k)) return Promise.resolve(urls.get(k));
     if (!enRoute.has(k)) enRoute.set(k, (async () => {
-      let o = mini ? await Coffre.lire(MINI + id) : null;
-      if (!o) { if (!D.m) throw new Error("connexion en cours"); o = await D.m.lireCapture(k, mini ? 1 : (D.etat[id] || {}).p); if (!o) throw new Error("image absente"); if (mini) Coffre.ecrire(MINI + id, o); }
+      let o = mini ? await Coffre.lire(MINI + id) : await Copies.lire(id);
+      if (!o) { if (!D.m) throw new Error("connexion en cours"); o = await D.m.lireCapture(k, mini ? 1 : (D.etat[id] || {}).p); if (!o) throw new Error("image absente"); if (mini) Coffre.ecrire(MINI + id, o); else Copies.garder(id, o).then(Copies.afficher, e => console.warn("Copie", e)); }
       const u = enUrl(o); urls.set(k, u); return u;
     })().finally(() => enRoute.delete(k)));
     return enRoute.get(k);
@@ -98,7 +98,7 @@ const Captures = (() => {
     const d = Date.now(), id = d.toString(36) + Math.random().toString(36).slice(2, 7), p = Math.ceil(grande.length / MAX), e = { g, titre, d, maj: d, z: grande.length + mini.length, ...plus, ...(p > 1 ? { p } : {}) };
     await delai(D.m.ecrireCapture(id, grande, mini), 60000 * p).catch(x => { D.m.effacerCapture(id, p).catch(() => {}); throw x; }); return [id, e];
   }
-  const noter = (id, e, mini) => { urls.set(id + "_m", enUrl(mini)); Coffre.ecrire(MINI + id, mini); D.etat = { ...D.etat, [id]: e }; };
+  const noter = (id, e, mini, grande) => { Copies.garder(id, grande).catch(x => console.warn("Copie", x)).then(Copies.programmer); urls.set(id + "_m", enUrl(mini)); Coffre.ecrire(MINI + id, mini); D.etat = { ...D.etat, [id]: e }; };
   // Une vidéo passe par l'assistant (clip.js), qui rend une animation WebM ; `une` : jouée une seule fois
   function depuisVideo(g, f) {
     const j = jeux().get(g), titre = j ? j.titre : titreDe(g);
@@ -106,7 +106,7 @@ const Captures = (() => {
       D.envois++; toast("Envoi de l'animation…");
       try {
         const mini = await reduire(image, 480, 0.78, 60000), [id, e] = await enregistrer(g, titre, o, mini, { gif: 1, vid: 1, ...(une ? { une: 1 } : {}) }); await delai(D.m.ecrireEtats("captures", { [id]: e }), 60000);
-        noter(id, e, mini); cacher(); rafraichir(); toast(`${titre} : animation ajoutée`);
+        noter(id, e, mini, o); cacher(); rafraichir(); toast(`${titre} : animation ajoutée`);
       } catch (e) { toast("Animation non enregistrée : " + (e.message || e)); } finally { image.close(); D.envois--; }
     });
   }
@@ -128,7 +128,7 @@ const Captures = (() => {
         const vieille = bouge ? null : await jumelle(g, b), grande = bouge ? anim : await fidele(f, b, place(D.etat) > PLEIN), mini = await reduire(b, 480, 0.78, 60000); b.close();
         const [id, e] = await enregistrer(g, titre, grande, mini, { ...(bouge ? { gif: 1 } : { q: 1 }), ...(vieille ? { d: vieille.d, ...(vieille.o != null ? { o: vieille.o } : {}), ...(vieille.t ? { t: vieille.t } : {}) } : {}), ...(vid ? { vid: 1 } : {}) });
         await delai(D.m.ecrireEtats("captures", { [id]: e, ...(vieille ? { [vieille.id]: null } : {}) }), 60000);
-        noter(id, e, mini); faits++;
+        noter(id, e, mini, grande); faits++;
         if (vieille) { delete D.etat[vieille.id]; refaites++; Coffre.effacer(MINI + vieille.id); D.m.effacerCapture(vieille.id, vieille.p).catch(() => {}); } cacher(); rafraichir();
       } catch (e) { erreur = e.message || String(e); } finally { D.envois--; }
     }
@@ -157,7 +157,7 @@ const Captures = (() => {
     $("#captListe").innerHTML = (avec.length ? `<ul class="plain">${avec.map(j => carte(j, par.get(j.id))).join("")}</ul>` : q ? "" : `<p class="empty">Aucune capture pour l'instant. Choisis un jeu ci-dessous.</p>`) +
       (sans.length ? `<details class="bloc" ${ouvert ? "open" : ""}><summary data-cact="sans">${sans.length} jeu${sans.length > 1 ? "x" : ""} sans capture</summary>${ouvert ? `<ul class="plain sansCapt">${sans.map(j => `<li data-cg="${esc(j.id)}">${nom(j)}${noteJ(j)}<button class="btn small ghost" data-cact="ajouter">＋ Capture</button></li>`).join("")}</ul>` : ""}</details>` : avec.length ? "" : `<p class="empty">Aucun jeu à ce nom.</p>`);
     const z = place(D.etat); $("#captPlace").textContent = z ? `Place utilisée : ${z < 1e7 ? fmt(z / 1e6, 1) : Math.round(z / 1e6)} Mo sur environ 950.` : "";
-    peupler();
+    peupler(); Copies.afficher();
   }
   // Place prise par ses captures ; les catalogues de Dig n'en prennent qu'une vingtaine de Mo, toujours remplacés (mesuré le 26/12/2026)
   const place = etat => Object.values(etat).filter(e => e && e.g).reduce((s, e) => s + (e.z || 1e5), 0);
@@ -231,7 +231,7 @@ const Captures = (() => {
     if (!D.m || !D.m.NU.user) return toast("Connexion en cours, réessaie dans un instant");
     if (!confirm("Supprimer cette capture pour de bon ?")) return;
     const id = D.vue, l = de(D.etat[id].g), i = l.findIndex(x => x.id === id), suite = l[i + 1] || l[i - 1]; D.vue = null;
-    const p = D.etat[id].p; ecrire(id, null).then(() => D.m.effacerCapture(id, p)).catch(() => {}); Coffre.effacer(MINI + id);
+    const p = D.etat[id].p; ecrire(id, null).then(() => D.m.effacerCapture(id, p)).catch(() => {}); Coffre.effacer(MINI + id); Copies.oublier(id);
     if (suite) voir(suite.id); else $("#captDlg").close();
   }
 
@@ -262,15 +262,15 @@ const Captures = (() => {
     if (D.suivi) return; D.m = m;
     D.suivi = m.suivreMedia("captures", (quoi, v) => {
       if (quoi === "erreur") return toast("Captures : " + v);
-      if (quoi !== "etat") return; D.etat = (v && v.series) || {}; D.pret = true; cacher(); rafraichir();
+      if (quoi !== "etat") return; D.etat = (v && v.series) || {}; D.pret = true; cacher(); rafraichir(); Copies.programmer();
     });
   }
   function fermer() {
     if (D.suivi) D.suivi(); for (const id of Object.keys(D.etat)) Coffre.effacer(MINI + id); for (const u of urls.values()) URL.revokeObjectURL(u);
-    urls.clear(); Coffre.effacer(CACHE); Object.assign(D, { suivi: null, m: null, etat: {}, pret: false }); rendre();
+    urls.clear(); Coffre.effacer(CACHE); Copies.vider(true); Object.assign(D, { suivi: null, m: null, etat: {}, pret: false }); rendre();
   }
   function init() {
-    Clip.init();
+    Clip.init(); Copies.init({ etat: () => D.etat, connecte: () => !!(D.m && D.suivi && D.m.NU.user), telecharger: id => D.m.lireCapture(id, (D.etat[id] || {}).p) });
     Coffre.lire(CACHE).then(c => { if (c && !D.suivi) { D.etat = c.etat; D.pret = true; rafraichir(); } });
     document.addEventListener("click", e => { const b = e.target.closest("[data-cact]"); if (b) action(b); });
     $("#captCherche").addEventListener("input", e => { D.q = e.target.value; rendre(); chercherAutres(); });

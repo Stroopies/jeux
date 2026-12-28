@@ -11,7 +11,7 @@ def test_versions_a_jour():
     """Sinon : python3 scripts/versionner.py (le navigateur mélangerait page neuve et ancien code)"""
     for nom, texte in versionner().items():
         assert (RACINE / nom).read_text(encoding="utf-8") == texte, "lancer python3 scripts/versionner.py"
-    assert versionner()["index.html"].count("?v=") == 13
+    assert versionner()["index.html"].count("?v=") == 14
 
 
 def test_nouveaute():
