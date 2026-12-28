@@ -119,3 +119,14 @@ test("série du catalogue marquée vue jusqu'à la saison 1 : à rattraper tout 
   assert.deepEqual([S.suite(x).saison, S.suite(x).derniere], [2, 2]);   // pas la 3, seulement annoncée
   assert.ok(!S.aRattraper(S.fusion([], {}, { ttB: { titre: "Bad", s: "fini", vu: 2 } }, [kk])[0]));
 });
+test("un titre noté depuis la recherche, sans genres connus, reste visible dans son onglet", () => {
+  const e = { tt9: { s: "fini", n: 8, titre: "Hors catalogue", fiche: { id: "tt9", t: "Hors catalogue", a: 2024, n: 8, v: 900, c: 7.2 } }, tt8: { s: "fini", titre: "Pas animée", fiche: { id: "tt8", t: "Pas animée", g: ["Drama"], n: 8, v: 900 } } };
+  assert.deepEqual(S.Animes.fusion([], null, e, []).map(x => [x.titre, x.s, x.n]), [["Hors catalogue", "fini", 8]]);
+  assert.deepEqual(S.fusion([], null, e, []).map(x => x.id).sort(), ["tt8", "tt9"]);
+});
+test("série animée notée depuis Séries : reprise dans Animés, sans écraser ce qui y est", () => {
+  const etatS = { a: { s: "fini", n: 7, maj: 5 }, b: { s: "envie", maj: 5 }, c: { s: "fini", n: 9, maj: 5 }, d: { s: "fini", maj: 5 }, e: { s: null, maj: 5 }, f: { s: "fini", maj: 5 } };
+  const parIdA = new Map([["a", { s: null }], ["b", { s: null }], ["c", { s: "fini" }], ["d", { s: null }], ["e", { s: null }]]);
+  // a : à reprendre ; b : retirée dans Animés ; c : déjà notée ; d : visible dans Séries ; f : inconnue d'Animés
+  assert.deepEqual(S.aReprendre(etatS, new Set(["d"]), { b: { s: null, maj: 9 } }, parIdA), { a: etatS.a });
+});

@@ -137,7 +137,8 @@ const creerSeries = M => {
     }
     for (const k of fiches.values()) if (!out.has(k.id)) out.set(k.id, { id: k.id, titre: k.t, k, dates: ((robot || {}).dates || {})[k.id] || null, s: null, ...net(etat[k.id] || {}) });
     for (const [id, e] of Object.entries(etat)) if (!out.has(id) && e.titre && e.s) out.set(id, { id, k: court(e.fiche) || null, dates: ((robot || {}).dates || {})[id] || null, ...e });
-    return [...out.values()].filter(x => !x.k || M.garde(x.k)).map(noterEtapes);
+    // Titre ajouté depuis la recherche : fiche sans genres, il est déjà dans le bon onglet (28/12/2026 : « Secret Level », noté mais invisible dans Animés)
+    return [...out.values()].filter(x => !x.k || !x.k.g || M.garde(x.k)).map(noterEtapes);
   }
   // ---------- étapes (animés) : saisons et films d'une même œuvre, d'après MyAnimeList ----------
   const sortie = (e, j) => !!e[5] && e[5] <= j && (e[6] != null || e[5].length === 10);
@@ -404,7 +405,10 @@ const creerSeries = M => {
     const lien = q.match(/tt\d{6,}/), miennes = D.xs.filter(x => x.s && x.s !== "non" && ok(x.titre)).slice(0, 8), vus = new Set(miennes.map(x => x.id));
     const autres = (D.index || []).filter(i => !vus.has(i[0]) && (lien ? i[0] === lien[0] : ok(i[1]))).slice(0, 20);
     for (const i of autres) if (!D.parId.has(i[0])) { const x = { id: i[0], titre: i[1], k: { id: i[0], t: i[1], a: i[2], n: i[3], v: i[4], c: i[4] >= 100 ? score(i[3], i[4]) : null }, dates: null, s: null }; D.parId.set(i[0], x); }
-    const li = x => `<li><button class="resu" ${A}="fiche" ${I}="${esc(x.id)}"><span>${esc(x.titre)} <span class="meta">${x.k && x.k.a || ""}</span></span><span class="meta">${x.s ? LIB[x.s] : x.k && x.k.c ? dec(pour(x), x.pv ? 1 : 2) : ""}</span></button></li>`;
+    // Séries animées trouvées depuis Séries : elles s'ouvrent dans Animés, où leur statut et leur note seront rangés
+    const an = !M.origine && typeof Animes !== "undefined" && Animes.D.pret ? Animes.D : null, idsA = an && new Set((an.index || []).map(i => i[0])), animee = id => !!an && (idsA.has(id) || an.parId.has(id));
+    const li = x => { const y = animee(x.id) && (an.parId.get(x.id) || { ...x }); if (y) { an.parId.set(y.id, y); return `<li><button class="resu" data-nact="fiche" data-nid="${esc(y.id)}"><span>${esc(y.titre)} <span class="meta">${y.k && y.k.a || ""} · animé</span></span><span class="meta">${y.s ? LIB[y.s] : y.k && y.k.c ? dec(pour(y), y.pv ? 1 : 2) : ""}</span></button></li>`; }
+      return `<li><button class="resu" ${A}="fiche" ${I}="${esc(x.id)}"><span>${esc(x.titre)} <span class="meta">${x.k && x.k.a || ""}</span></span><span class="meta">${x.s ? LIB[x.s] : x.k && x.k.c ? dec(pour(x), x.pv ? 1 : 2) : ""}</span></button></li>`; };
     res.innerHTML = (miennes.length ? `<h4>Mes ${M.mots}</h4><ul class="plain">${miennes.map(li).join("")}</ul>` : "") + (autres.length ? `<h4>${M.e ? "Toutes" : "Tous"} les ${M.mots}</h4><ul class="plain">${autres.map(i => li(D.parId.get(i[0]))).join("")}</ul>` : D.index ? (miennes.length ? "" : vide(`Auc${M.un} trouvé${E}. Tu peux aussi coller un lien IMDb.`)) : vide(attenteIndex(D, A)));
   }
   async function ouvrirRecherche() {
@@ -412,6 +416,7 @@ const creerSeries = M => {
     $("#rechDlg").dataset.m = M.media; $("#rechTxt").placeholder = "Titre ou lien IMDb…"; $("#rechRes").innerHTML = ""; if (!$("#rechDlg").open) $("#rechDlg").showModal(); $("#rechTxt").focus(); D.rate = false;
     const encore = () => { if ($("#rechDlg").open && $("#rechDlg").dataset.m === M.media) chercher($("#rechTxt").value); }; encore();
     if (!D.index) { try { const p = await lireIndex(D, M.cle + "_index"); D.index = p.donnees; } catch { D.rate = true; } encore(); }
+    if (!M.origine && typeof Animes !== "undefined" && Animes.D.pret && !Animes.D.index) { try { Animes.D.index = (await lireIndex(Animes.D, "anime_index")).donnees; encore(); } catch (e) { console.warn("Index des animés", e); } }
   }
 
   // ---------- actions ----------
@@ -504,7 +509,7 @@ const creerSeries = M => {
   function cacher() { return Coffre.ecrire(CACHE, { liste: D.liste, robot: D.robot, etat: D.etat, cat: D.cat, catMaj: D.catMaj }); }
   async function catalogue() {
     if (!D.robot || D.robot.mode === undefined || D.catMaj === D.robot.maj) return;
-    try { const p = await D.m.lirePaquet(M.cle + "_catalogue"); if (p) { D.cat = p.donnees; D.catMaj = p.maj; cacher(); rendre(); } } catch (e) { toast("Catalogue indisponible : " + (e.message || e)); }
+    try { const p = await D.m.lirePaquet(M.cle + "_catalogue"); if (p) { D.cat = p.donnees; D.catMaj = p.maj; cacher(); rendre(); if (D.recu) reprendreAnimees(); } } catch (e) { toast("Catalogue indisponible : " + (e.message || e)); }
   }
   function ouvrir(m) {   // appelé quand l'utilisateur est connecté
     if (D.suivi) return;
@@ -515,11 +520,11 @@ const creerSeries = M => {
       if (quoi === "robot") { D.robot = v; catalogue(); }
       if (quoi === "etat") D.etat = (v && v.series) || {};
       recu.add(quoi);
-      if (recu.size === 3) { D.pret = true; if (D.robot) retenirVues(); cacher(); }
-      rendre();
+      if (recu.size === 3) { D.pret = D.recu = true; if (D.robot) retenirVues(); cacher(); }
+      rendre(); if (D.recu) reprendreAnimees();
     });
   }
-  function fermer() { if (D.suivi) D.suivi(); Gouts.oublier(M.cle); Object.assign(D, { suivi: null, liste: [], robot: null, etat: {}, cat: [], catMaj: 0, index: null, pret: false }); Coffre.effacer(CACHE); rendre(); }
+  function fermer() { if (D.suivi) D.suivi(); Gouts.oublier(M.cle); Object.assign(D, { suivi: null, liste: [], robot: null, etat: {}, cat: [], catMaj: 0, index: null, pret: false, recu: false }); Coffre.effacer(CACHE); rendre(); }
   function init() {
     Coffre.lire(CACHE).then(c => { if (c && !D.suivi) { Object.assign(D, c, { pret: true }); rendre(); } });
     document.addEventListener("click", e => { const b = e.target.closest(`[${A}]`); if (b) action(b); });
@@ -537,4 +542,14 @@ const Series = creerSeries({ cle: "serie", media: "series", cache: "pioche.serie
 // Animés : tout le dessin animé en série, japonais ou non (choix de Gaylor). Note prévue activée à sa demande (24/12/2026), pas encore mesurée : 3 animés notés seulement.
 const Animes = creerSeries({ cle: "anime", media: "animes", cache: "pioche.anime1", act: "nact", id: "nid", corps: "#animesCorps", accueil: "#accueilAnimes", nb: "#nbAnimes", r: "A",
   un: "un animé", mot: "animé", mots: "animés", e: "", le: "le", poids: 2000, garde: k => (k.g || []).includes("Animation"), origine: true, officiel: ["https://myanimelist.net/topanime.php?type=airing", "classement de MyAnimeList"] });
-if (typeof module !== "undefined") { module.exports = Series; module.exports.Animes = Animes; }
+// Une série animée notée depuis Séries (avant le 28/12/2026) y était enregistrée mais jamais montrée, et Animés n'en savait rien (« Secret Level »).
+// On la copie dans Animés si rien n'y a été dit d'elle ; rien n'est effacé, et une action faite dans Animés gagne toujours.
+function aReprendre(etatS, visiblesS, etatA, parIdA) {
+  return Object.fromEntries(Object.entries(etatS).filter(([id, e]) => e && e.s && !visiblesS.has(id) && parIdA.has(id) && !parIdA.get(id).s && !(etatA[id] || {}).maj));
+}
+function reprendreAnimees() {
+  const s = Series.D, a = Animes.D; if (!s.recu || !a.recu || !s.parId || !a.parId || !a.m || !a.m.NU.user) return;
+  const lot = aReprendre(s.etat, new Set(s.parId.keys()), a.etat, a.parId); if (!Object.keys(lot).length) return;
+  Object.assign(a.etat, lot); Animes.rendre(); a.m.ecrireEtats("anime", lot).catch(e => console.warn("Animés notés dans Séries", e));
+}
+if (typeof module !== "undefined") { module.exports = Series; module.exports.aReprendre = aReprendre; module.exports.Animes = Animes; }
