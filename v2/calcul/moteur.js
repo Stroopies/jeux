@@ -31,7 +31,7 @@ export function creerMoteur({ maintenant = () => Date.now() } = {}) {
 
   // ---------- entrées ----------
   const entrees = {
-    fichier(nom, json) { fichiers[nom] = json; if (nom !== "descriptions") perimer("jeux"); },
+    fichier(nom, json) { fichiers[nom] = json; if (nom !== "descriptions" && nom !== "affiches") perimer("jeux"); },
     etat(e) { etat = fusionner(etat, e); if (e && e.vus !== undefined) etat.vus = e.vus; perimer(); },
     base(b) { base = b || []; perimer("jeux"); },
     /** ses choix d'affichage pas encore enregistrables (lot en lecture seule) : posés par-dessus les siens */
@@ -72,9 +72,14 @@ export function creerMoteur({ maintenant = () => Date.now() } = {}) {
 
   // ---------- cartes ----------
   const arrondi = n => (n == null ? null : Math.round(n * 10) / 10);
+  /** vraie affiche verticale (data/affiches.json, écrit par le robot : fetch_affiches.py). Même version que la bannière, pour que l'image suive ses mises à jour */
+  function afficheDe(appid, banniere) {
+    const c = appid && ((fichiers.affiches || {}).a || {})[appid], N = "library_600x900.jpg"; if (typeof c !== "string" || !/^=?[\w./-]*$/.test(c)) return null;
+    const v = /[?&]t=(\d+)/.exec(banniere || ""); return `https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/${appid}/${c === "=" ? N : c[0] === "=" ? c.slice(1) : /\.\w+$/.test(c) ? c : c + "/" + N}${v ? "?t=" + v[1] : ""}`;
+  }
   function carteJeu(y, monde) {
     const g = y.g, i = J().infoDe(g.id) || {}, x = y.score !== undefined ? y : J().R[monde].par.get(g.id) || y, f = y.fini, p = f ? { ...f.est } : x.score != null ? x : g.tags && g.tags.length ? { ...J().R[monde].estimer(g), partiel: true } : null, a = x.a && x.a.proche, ne = J().B.avenir.has(g.id) && !J().estSorti(J().infosAttendu(g.id)), ma = f ? f.note : typeof i.note === "number" ? i.note : null;
-    return { media: "jeux", monde, id: g.id, titre: J().titreDe(g.id), image: g.image || i.img || null, format: g.pochette ? "libre" : "banniere", secours: g.appid ? `https://cdn.cloudflare.steamstatic.com/steam/apps/${g.appid}/header.jpg` : null, appid: g.appid || null,
+    return { media: "jeux", monde, id: g.id, titre: J().titreDe(g.id), image: g.image || i.img || null, affiche: afficheDe(g.appid, g.image || i.img), format: g.pochette ? "libre" : "banniere", secours: g.appid ? `https://cdn.cloudflare.steamstatic.com/steam/apps/${g.appid}/header.jpg` : null, appid: g.appid || null,
       annee: g.year || (g.date ? +g.date.slice(0, 4) : null), date: g.releaseDate || g.date || null, precision: g.p || null, note: p ? arrondi(p.prevu) : null, sorte: p ? (p.partiel ? "goûts" : "prévue") : null, maNote: ma,
       statut: i.statut || null, rejouer: !!i.rejouer, reprendre: !!i.reprendre, attente: ne, verdict: x.verdict || null, raison: x.inconnu ? { type: "inconnu", rang: x.qualite == null ? null : Math.round(x.qualite * 100) } : a ? { type: "comme", titre: a.title, note: a.note, contre: a.apport < 0, pilier: (z => (z ? z.title : null))(Sc.pilier(x.a)) } : null,
       ecart: f ? f.ecart : null, faits: { plateforme: g.platform || null, switch: !!g.aussiSwitch, plateformes: g.plat || null, heures: J().duree(g), heuresJouees: !g.hltb && !!g.dureeMed, steamdb: g.steamdb || null, avis: g.steamdbN || null, metacritic: (g.metacritic || {}).critic || null, taille: Sc.notoriete(g), coop: !!J().estCoop({ tags: [], ...g }), rang: g.rang || null }, neuf: J().nouveaux.has(g.id) };

@@ -3,7 +3,7 @@ import "./garde.js";
 import { creerMoteur } from "./calcul/moteur.js";
 import * as Coffre from "./coffre.js";
 
-const E = creerMoteur(), PUBLICS = [...E.FICHIERS, "adultes_descriptions", "descriptions"], paquets = {}, versions = {}, etat = { copie: null, reseau: null, publics: 0, rates: [] };
+const E = creerMoteur(), FACULTATIFS = ["affiches"] /* pas encore écrit par le robot, ou en panne : les bannières restent */, PUBLICS = [...E.FICHIERS, "adultes_descriptions", "descriptions", ...FACULTATIFS], paquets = {}, versions = {}, etat = { copie: null, reseau: null, publics: 0, rates: [] };
 let minuteur = 0, bouge = 0, tour = 0;
 const dire = () => { bouge++; clearTimeout(minuteur); minuteur = setTimeout(() => postMessage({ evt: "donnees", v: bouge }), 120); };
 const degonfler = async gz => JSON.parse(await new Response(new Blob([gz]).stream().pipeThrough(new DecompressionStream("gzip"))).text());
@@ -43,7 +43,7 @@ async function publics(racine) {
       const r = await fetch(`${racine}${n}.json`, { cache: "no-cache" }); if (!r.ok) throw 0;
       const t = await r.text(); if (versions["f:" + n] === t.length + ":" + (r.headers.get("etag") || t.slice(0, 200))) return;
       E.fichier(n, JSON.parse(t)); versions["f:" + n] = t.length + ":" + (r.headers.get("etag") || t.slice(0, 200)); neufs++; await Coffre.garder("f:" + n, { t, e: versions["f:" + n], le: Date.now() }); dire();
-    } catch { etat.rates.push(n); }
+    } catch { if (!FACULTATIFS.includes(n)) etat.rates.push(n); }
   }));
   etat.reseau = Date.now(); etat.publics = PUBLICS.length - etat.rates.length; return { neufs, rates: etat.rates.length };
 }
