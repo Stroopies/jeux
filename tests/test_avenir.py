@@ -22,15 +22,15 @@ def test_rang_estime():
 
 def test_robot(monkeypatch, tmp_path):
     items = {1: it(1, "Fable", "date_full", 1803398400, [19]), 2: it(2, "Witcher", "text_tba"), 3: it(3, "Trimestre", "date_quarter", 1806476400), 4: {**it(4, "Déjà sorti"), "is_coming_soon": False, "release": {}},
-             5: it(5, "Rose", "date_year", 1830240000, [9130], mature=[3]), 6: it(6, "Interdit", None, None, [9130], "a loli game", [3])}
+             5: it(5, "Rose", "date_year", 1830240000, [9130], mature=[3]), 6: it(6, "Interdit", None, None, [9130], "a loli game", [3]), 7: it(7, "Classe", None, None, [9130, 77], "Un jeu", [3])}
     def get(url, params=None, **k):
         if "search/results" in url:
             return {"results_html": "".join(f'<a href="x" data-ds-appid="{i}"><span class="title">t</span></a>' for i in (1, 2, 3, 4))} if params["start"] == 0 else {"results_html": ""}
         if "GetItems" in url:
             return {"response": {"store_items": [items[x["appid"]] for x in json.loads(params["input_json"])["ids"]]}}
         if "Query" in url:
-            return {"response": {"store_items": [items[5], items[6]] if json.loads(params["input_json"])["query"]["start"] == 0 else []}}
-        return [{"tagid": 19, "name": "Action"}, {"tagid": 9130, "name": "Hentai"}]
+            return {"response": {"store_items": [items[5], items[6], items[7]] if json.loads(params["input_json"])["query"]["start"] == 0 else []}}
+        return [{"tagid": 19, "name": "Action"}, {"tagid": 9130, "name": "Hentai"}, {"tagid": 77, "name": "School"}]
     monkeypatch.setattr(f.fs, "get", get)
     monkeypatch.setattr(f.fs, "DATA", tmp_path)
     monkeypatch.setattr(f, "MINIMUM", 2)

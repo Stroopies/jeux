@@ -37,7 +37,8 @@ def fiche_steam(it, rang):
     if info.get("short_description"):
         g["r"] = info["short_description"][:260]
     if fs.est_adulte(it):
-        if fs.JAMAIS.search(f"{g['title']} {g.get('r', '')}"):
+        texte = f"{g['title']} {info.get('short_description') or ''}"
+        if fs.JAMAIS.search(texte) or fs.evoque_mineurs([], texte):
             return None
         g["adulte"] = 1
     return g if g["title"] else None
@@ -168,6 +169,8 @@ def main():
         print("Wikipédia en panne :", type(e).__name__, e)
         c = [g for g in ancien["games"] if not g.get("appid") and (g.get("date") or "9999") >= aujourdhui]
     noms = {t["tagid"]: t["name"].lower() for t in fs.get("https://store.steampowered.com/tagdata/populartags/english") or []}
+    trad = noms or {int(k): v for k, v in (ancien.get("tags") or {}).items()}
+    jeux = [g for g in jeux if not (g.get("adulte") and fs.evoque_mineurs([trad.get(t, "") for t in g["tags"]], f"{g['title']} {g.get('r', '')}"))]   # règle absolue, étiquettes comprises
     jeux = sorted(jeux + c, key=lambda g: (g["rang"], g["title"]))
     entete = {"jour": aujourdhui, "tags": {str(i): noms[i] for i in sorted({t for g in jeux for t in g["tags"]}) if i in noms} or ancien.get("tags", {})}
     f.write_text(C(entete)[:-1] + ',"games":[\n' + ",\n".join(map(C, jeux)) + "\n]}\n", encoding="utf-8")

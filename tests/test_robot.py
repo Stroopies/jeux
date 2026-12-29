@@ -198,11 +198,12 @@ def test_adultes(monkeypatch, tmp_path):
     it = lambda i, n, pct, d=(), tags=(), nom="Jeu", txt="Un jeu.": {
         "success": 1, "type": 0, "appid": i, "id": i, "name": nom, "content_descriptorids": list(d), "tags": [{"tagid": t} for t in tags],
         "reviews": {"summary_filtered": {"review_count": n, "percent_positive": pct}}, "basic_info": {"short_description": txt}}
-    pages = [[it(1, 30, 90, [3]), it(2, 25, 88, [], [9130]), it(3, 10, 100, [3]), it(4, 500, 50, [3]), it(5, 5000, 95, [1, 5], [12095]), it(6, 90, 95, [3], [], "Jeu", "An underage story")]]
+    pages = [[it(1, 30, 90, [3]), it(2, 25, 88, [], [9130]), it(3, 10, 100, [3]), it(4, 500, 50, [3]), it(5, 5000, 95, [1, 5], [12095]), it(6, 90, 95, [3], [], "Jeu", "An underage story"),
+              it(7, 90, 95, [3], [], "Class", "A story with a student."), it(8, 5, 95, [3], [77]), it(9, 900, 95, [], [77], "Vie d'école")]]
 
     def get(url, params=None, **k):
         if "populartags" in url:
-            return [{"tagid": 9130, "name": "Hentai"}]
+            return [{"tagid": 9130, "name": "Hentai"}, {"tagid": 77, "name": "School"}]
         p = json.loads(params["input_json"])["query"]["start"] // 100
         return {"response": {"metadata": {"total_matching_records": 6}, "store_items": pages[p] if p < len(pages) else []}}
     monkeypatch.setattr(f, "get", get)
@@ -210,3 +211,10 @@ def test_adultes(monkeypatch, tmp_path):
     f.update_adultes()
     d = json.loads((tmp_path / "adultes_games.json").read_text())
     assert [g["appid"] for g in d["games"]] == [1, 2] and all(g["adulte"] for g in d["games"]) and not f.STATUS["warnings"]
+    assert d["ecartes"] == [6, 7, 8]   # le texte, le milieu scolaire et l'étiquette ; pas le jeu tout public (9)
+    # Un jeu écarté ne revient pas par les autres fichiers ; les jeux normaux restent
+    f.save("steam_games.json", {"games": [{"appid": 8, "title": "Jeu", "tags": []}, {"appid": 9, "title": "High School Story", "tags": ["school"]}, {"appid": 11, "title": "Rose", "tags": ["hentai", "school"]}]})
+    f.ecrire_lignes("catalogue_games.json", {"tags": {"77": "school"}, "jour": "x"}, "games", [{"appid": 7, "title": "Class", "tags": []}, {"appid": 1, "title": "Jeu", "tags": [77]}, {"appid": 12, "title": "Persona", "tags": [77]}])
+    f.nettoyer_mineurs()
+    c = json.loads((tmp_path / "catalogue_games.json").read_text())
+    assert [g["appid"] for g in json.loads((tmp_path / "steam_games.json").read_text())["games"]] == [9] and [g["appid"] for g in c["games"]] == [12] and c["jour"] == "x"

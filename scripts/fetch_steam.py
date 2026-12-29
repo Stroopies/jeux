@@ -39,6 +39,9 @@ from pathlib import Path
 
 import requests
 
+sys.path.insert(0, str(Path(__file__).parent))
+from fetch_dev import evoque_mineurs  # noqa: E402  (même règle absolue que « En développement »)
+
 ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / "data"
 CONFIG = json.loads((ROOT / "config.json").read_text(encoding="utf-8"))
@@ -658,7 +661,7 @@ def update_adultes():
         return
     print("Jeux adultes…")
     noms = {t["tagid"]: t["name"].lower() for t in get("https://store.steampowered.com/tagdata/populartags/english") or []}
-    games, desc, vus, total, pannes = {}, {}, 0, None, 0
+    games, desc, vus, total, pannes, ecartes = {}, {}, 0, None, 0, set()
     for k in range(cfg["pages_max"]):
         q = {"query": {"start": k * 100, "count": 100, "sort": 21, "filters": {"released_only": True, "type_filters": {"include_games": True},
                                                                               "tagids_must_match": [{"tagids": [str(t) for t in TAGS_ADULTES]}]}},
@@ -675,6 +678,9 @@ def update_adultes():
         vus += len(items)
         for it in items:
             g, texte = fiche_catalogue(it)
+            if g and est_adulte(it) and evoque_mineurs([noms.get(t, "") for t in g["tags"]], f"{g['title']} {texte or ''}"):
+                ecartes.add(g["appid"])   # avant les seuils : sert aussi à nettoyer les autres fichiers
+                continue
             if not g or not est_adulte(it) or g["steamdbN"] < cfg["avis_min"] or (g["steamdb"] or 0) < cfg["note_steamdb_min"]:
                 continue
             if JAMAIS.search(f"{g['title']} {texte or ''}"):
@@ -689,9 +695,30 @@ def update_adultes():
         return
     STATUS["adultes_games"] = len(games)
     l = sorted(games.values(), key=lambda g: g["appid"])
-    ecrire_lignes("adultes_games.json", {"updated": now_iso(), "jour": TODAY.isoformat(), "reglages": reglages,
+    ecrire_lignes("adultes_games.json", {"updated": now_iso(), "jour": TODAY.isoformat(), "reglages": reglages, "ecartes": sorted(ecartes),
                                          "tags": {str(i): noms[i] for i in sorted({t for g in l for t in g["tags"]}) if i in noms}}, "games", l)
     ecrire_lignes("adultes_descriptions.json", {"updated": now_iso()}, "textes", [[i, t] for i, t in sorted(desc.items())])
+
+
+def nettoyer_mineurs():
+    """Règle absolue : un jeu 18+ écarté ne doit pas revenir par les sorties récentes ou le catalogue. À chaque passage, en dernier."""
+    ad = load("adultes_games.json", {"games": []})
+    ecartes, adultes = set(ad.get("ecartes") or []), {g["appid"] for g in ad["games"]}
+    explicites = set(load("taxo.json", {}).get("adulte", {}).get("tags") or ["hentai", "nsfw"])
+    for nom in ("steam_games.json", "catalogue_games.json"):
+        d = load(nom, {"games": []})
+
+        def refuse(g):
+            tags = [(d.get("tags") or {}).get(str(t), "") if isinstance(t, int) else t for t in g.get("tags") or []]
+            return g["appid"] in ecartes or ((g["appid"] in adultes or explicites & set(tags[:8])) and evoque_mineurs(tags, g["title"]))
+        gardes = [g for g in d["games"] if not refuse(g)]
+        if len(gardes) == len(d["games"]):
+            continue
+        print(f"  {nom} : {len(d['games']) - len(gardes)} jeux 18+ écartés")
+        if nom == "steam_games.json":
+            save(nom, {**d, "games": gardes})
+        else:
+            ecrire_lignes(nom, {k: v for k, v in d.items() if k != "games"}, "games", gardes)
 
 
 # ---------- bilan ----------
@@ -742,9 +769,9 @@ def main(argv=None):
         enrich(e, a.appid)
         print(json.dumps(e, ensure_ascii=False, indent=1))
         return 0 if rv else 1
-    steps = {"nouveautes": update_new_releases, "sheet": update_sheet_games, "adultes": update_adultes, "catalogue": update_catalogue}
+    steps = {"nouveautes": update_new_releases, "sheet": update_sheet_games, "adultes": update_adultes, "catalogue": update_catalogue, "mineurs": nettoyer_mineurs}
     for name, fn in steps.items():
-        if a.only in (None, name):
+        if a.only in (None, name) or name == "mineurs":
             try:
                 fn()
             except Exception as ex:  # une étape qui plante n'empêche pas les autres
