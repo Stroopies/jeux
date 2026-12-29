@@ -113,9 +113,10 @@ export function creerJeux(f, etat, base, C, textes = null) {
 
   // ---------- à venir ----------
   const estSorti = g => !!g.date && g.date <= J || !B.avenir.has(g.id) && !!(B.parId.get(g.id) || {}).recent;
-  const infosAttendu = id => { const e = jeux[id] || {}; return B.avenir.get(id) || { id, title: titreDe(id), date: e.d, p: e.p, image: e.img }; };
+  const f_avenir = !!f.avenir_games;   // tant que le fichier des jeux à venir n'est pas là, un titre inconnu n'a pas de côté sûr : il attend
+  const infosAttendu = id => { const e = jeux[id] || {}; return B.avenir.get(id) || { id, title: titreDe(id), date: e.d, p: e.p, image: e.img, tags: objet(id).tags || [], ...((o => o ? { adulte: o.adulte, appid: o.appid } : {})(B.parId.get(id))) }; };
   const cleDate = g => g.date ? g.date + ({ j: 0, m: 1, t: 2, a: 3 }[g.p] || 0) : "9999";
-  const attendus = m => Object.keys(jeux).filter(id => (jeux[id] || {}).statut === "attendu" && mondeId(id) === m).map(id => ({ ...infosAttendu(id), id })).sort((x, y) => cleDate(x).localeCompare(cleDate(y)));
+  const attendus = m => Object.keys(jeux).filter(id => (jeux[id] || {}).statut === "attendu" && (f_avenir || B.parId.has(id)) && mondeId(id) === m).map(id => ({ ...infosAttendu(id), id })).sort((x, y) => cleDate(x).localeCompare(cleDate(y)));
   const bientot = g => !(!g.date || g.p === "a" || g.p === "t") && (g.p === "m" ? g.date.slice(0, 8) + "01" : g.date) <= jourLocal(C.t, 31);
   const mois = g => { if (estSorti(g)) return "Déjà sortis"; if (!g.date) return "Sans date"; const d = new Date(g.date + "T12:00"), an = d.getFullYear(), maj = s => s.replace(/^./, c => c.toUpperCase()); return g.p === "a" ? `Courant ${an}` : g.p === "t" ? `${["1er", "2e", "3e", "4e"][Math.floor(d.getMonth() / 3)]} trimestre ${an}` : maj(d.toLocaleDateString("fr-FR", { month: "long", year: "numeric" })); };
 
