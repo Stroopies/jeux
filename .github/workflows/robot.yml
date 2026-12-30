@@ -5,7 +5,7 @@ on:
     - cron: "37 20 * * *"  # 21h37 à Paris en hiver : GitHub peut avoir 7 h de retard, les données sont prêtes au matin
   push:                      # se relance tout seul quand le code du robot change
     branches: [main]
-    paths: ["scripts/fetch_steam.py", "scripts/fetch_switch.py", "scripts/fetch_affiches.py", "config.json"]
+    paths: ["scripts/fetch_steam.py", "scripts/fetch_switch.py", "scripts/fetch_affiches.py", "scripts/fetch_captures.py", "config.json"]
   workflow_dispatch:         # bouton "Run workflow" pour le lancer à la main
     inputs:
       limit:
@@ -59,6 +59,11 @@ jobs:
         continue-on-error: true   # sans affiches, la page montre les bannières
         timeout-minutes: 8
         run: python scripts/fetch_affiches.py
+      - name: Captures d'écran
+        if: ${{ inputs.dry_run != true }}
+        continue-on-error: true   # sans captures, la fiche montre autre chose
+        timeout-minutes: 8
+        run: python scripts/fetch_captures.py
       - name: Enregistrer les données
         if: ${{ inputs.dry_run != true }}
         run: |
