@@ -52,6 +52,12 @@ async function publics(racine) {
 }
 const tranches = {};
 const cmd = {
+  /** bandeau large d'un jeu Steam, sans titre (« library_hero », 1920 x 620), pour le haut de la fiche. "" = aucun, pas encore récolté, ou hors ligne. Jeux normaux seulement : rien ne dit que cette image est tout public */
+  async bandeauSteam({ racine, appid, monde }) {
+    const n = +appid; if (!n || monde !== "normal") return ""; const h = (Math.floor(n / 10) % 256).toString(16).padStart(2, "0"), c = "b/" + h;
+    tranches[c] ||= fetch(`${racine}bandeaux_steam/${h}.json`).then(r => r.ok ? r.json() : {}).catch(() => { delete tranches[c]; return {}; }); const x = (await tranches[c])[n], N = "library_hero.jpg"; if (typeof x !== "string" || !/^=?[\w./-]*$/.test(x) || !x || x.includes("..")) return "";
+    return `https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/${n}/${x === "=" ? N : x[0] === "=" ? x.slice(1) : /\.\w+$/.test(x) ? x : x + "/" + N}`;
+  },
   /** captures officielles d'un jeu Steam : une petite tranche, lue à l'ouverture d'une fiche. Côté normal, jamais le dossier 18+. [] = aucune, pas encore récoltées, ou hors ligne */
   async capturesSteam({ racine, appid, monde }) {
     const n = +appid, h = (Math.floor(n / 10) % 256).toString(16).padStart(2, "0"), RAC = "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/"; if (!n || !["normal", "18"].includes(monde) || SANS18 && monde === "18") return [];
