@@ -2,7 +2,7 @@
 import { Scoring as Sc } from "../noyau/score.js"; import * as Th from "./themes_v1.js";
 export const themes = Th.themes;
 export const PROFILS = { jeux: ["jeux", "normal"], jeux18: ["jeux", "18"], sfa: [["series", "films", "animes"], "normal"], mangas: [["mangas"], "normal"], mangas18: [["mangas"], "18"], livres: [["livres"], "normal"], bd: [["bd"], "normal"] };
-const puce = o => ({ cle: o.cle || o.tag, tag: o.tag, gout: o.gout, nombre: o.jeux.length, envies: (o.envies || []).length, moyenne: o.moyenne, f: o.f });
+const puce = o => ({ cle: o.cle || o.tag, tag: o.tag, gout: o.gout, nombre: o.jeux.length, envies: (o.envies || []).length, moyenne: o.moyenne, f: o.f, fiable: (p => Math.round(100 * p / (p + 4)) / 100)(o.poids ?? o.jeux.length) });   // fiable : la part de ses propres notes dans l'écart, face aux 4 titres neutres ajoutés au calcul
 const portrait = (fam, nb) => { const pic = s => fam.map(f => { const l = f.l.filter(x => nb(x) >= 5); return s > 0 ? l[0] : l[l.length - 1]; }).filter(x => x && x.gout * s >= 0.1).map(puce); return { plus: pic(1), moins: pic(-1) }; };
 
 export function goutsJeux(j, monde, taxo) {
