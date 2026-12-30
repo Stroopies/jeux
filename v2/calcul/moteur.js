@@ -124,6 +124,15 @@ export function creerMoteur({ maintenant = () => Date.now() } = {}) {
   /** Cartes d'une liste déjà demandée ; null = liste oubliée (données changées) : la redemander */
   const cartes = (n, de = 0, a = 60) => { const l = listes.get(n); return l ? l.plat.slice(de, a).map(l.rendre) : null; };
 
+  /** titres du même média, jamais vus ni gardés, qui partagent le plus d'étiquettes avec celui-ci (une étiquette rare compte plus) */
+  function voisins(media, id, monde = "normal", n = 9) {
+    verifierMonde(media, monde); const o = trouver(media, monde, id); if (!o) return null; const jx = media === "jeux", D = o.D, de = jx ? y => y.g.tags || [] : x => [...themes(x.k), ...(x.k.g || [])].filter(t => t[0] !== "@");
+    const ici = jx ? o.y : o.x, T = new Set(jx || ici.k ? de(ici) : []); if (!T.size) return [];
+    const dejaVu = jx ? y => { const i = o.j.infoDe(y.g.id); return !!i && !!i.statut || y.score == null || o.j.estExclu(y.g); } : x => !x.k || !!x.s || x.n != null || monde === "18" && mangaEvoqueMineurs(x);
+    const base = (jx ? o.j.R[monde].res : D.xs).filter(y => (jx ? y.g.id : y.id) !== id && !dejaVu(y)), df = new Map(); for (const y of base) for (const t of new Set(de(y))) df.set(t, (df.get(t) || 0) + 1);
+    const poids = t => Math.log((base.length + 1) / ((df.get(t) || 0) + 1)) ** 2, note = y => (jx ? y.score : pour(y)) || 0, L = []; for (const y of base) { let c = 0, k = 0, u = 0; for (const t of new Set(de(y))) { const p = poids(t); u += p; if (T.has(t)) { c += p; k++; } } if (k > 1) L.push([y, c / Math.sqrt(u || 1)]); }
+    const l = L.sort((a, b) => b[1] - a[1] || note(b[0]) - note(a[0])).slice(0, n).map(a => a[0]); return garder(monde, l, jx ? y => o.j.mondeDe(y.g) : mondeK(media)).map(y => jx ? carteJeu(y, monde) : carteK(media, monde, y, D));
+  }
   function trouver(media, monde, id) {
     if (media === "jeux") { const j = pretJeux(monde); if (!j) return null; const g = j.objet(id); if (!g.title && !j.infoDe(id) || j.mondeDe(g) !== monde) return null; return { y: j.enX(monde)({ ...g, id }), j }; }
     const D = prete(media, monde), x = D && D.par.get(id); return x ? { x, D } : null;
@@ -243,6 +252,15 @@ export function creerMoteur({ maintenant = () => Date.now() } = {}) {
     const vus = new Set([id]), avant = [], apres = []; for (let y = suites.get(id); y && !vus.has(y.id); y = suites.get(y.id)) { vus.add(y.id); avant.unshift(y); } for (let y = x.k.su && D.par.get(x.k.su); y && !vus.has(y.id); y = y.k && y.k.su && D.par.get(y.k.su)) { vus.add(y.id); apres.push(y); }
     return [...avant.map(y => ({ sens: "avant", carte: carteK("films", "normal", y, D) })), ...apres.map(y => ({ sens: "apres", carte: carteK("films", "normal", y, D) }))];
   }
+  /** À côté du résumé, sur une grande fiche, avec ce que le compte contient déjà : la saga, les tomes, sinon les œuvres de la même personne. null = rien d'intéressant à montrer (les captures d'un jeu et les saisons viennent d'ailleurs) */
+  function panneau(media, id, monde = "normal") {
+    verifierMonde(media, monde); if (media === "jeux" || media === "series" || media === "animes") return null; const o = trouver(media, monde, id); if (!o || !o.x.k) return null; const { x, D } = o, k = x.k;
+    if (media === "films") { const s = saga(id); if (s.length) { const n = s.filter(y => y.sens === "avant").length, l = s.map(y => y.carte); l.splice(n, 0, carteK(media, monde, x, D)); return { sorte: "saga", titre: "La saga", ici: n, cartes: l }; } }
+    if (k.tm && k.tm.length > 1) { const lu = x.ch || 0, t = k.tm.map(t => ({ numero: t[0], titre: t[1] || null, date: t[2] || null, note: t[3] || null, lu: t[0] <= lu })); return { sorte: "tomes", titre: "Les tomes", ici: t.findIndex(y => !y.lu), tomes: t, venir: venir(k, C) }; }
+    const par = new Set((k.th || []).filter(t => t[0] === "@")); if (!par.size) return null; const dans = y => y.id !== id && y.k && y.s !== "non" && (monde !== "18" || !mangaEvoqueMineurs(y)) && (y.k.th || []).some(t => par.has(t));
+    const l = garder(monde, D.xs.filter(dans).sort((a, b) => pour(b) - pour(a)).slice(0, 8), mondeK(media)); if (!l.length) return null; const noms = [...par].filter(p => l.some(y => y.k.th.includes(p))).map(p => p.slice(1));
+    return { sorte: "createur", titre: noms.length === 1 ? `Aussi de ${noms[0]}` : "Des mêmes auteurs", noms, cartes: l.map(y => carteK(media, monde, y, D)) };
+  }
   /** Pastilles : nombre de suites à voir ou à lire, par média. Le 18+ se demande à part, explicitement */
   function compteurs(monde = "normal") {
     const aFaire = {}; for (const m of ["series", "films", "animes", "mangas", "livres", "bd"]) { if (monde === "18" && m !== "mangas") continue; const D = prete(m, monde); if (D) aFaire[m] = D.desc.aFaire(D, C); }
@@ -251,5 +269,5 @@ export function creerMoteur({ maintenant = () => Date.now() } = {}) {
   /** ses réglages de la v1 : période, langues et genres masqués, source… Valeurs de départ des filtres */
   const reglages = () => { const { test: _, enfantsMain: _e, mondes: _m, ...r } = contexte().reg; return r; };
   const etatDonnees = () => ({ jeux: !!pretJeux("normal"), ...Object.fromEntries(Object.entries(DOC).map(([m, d]) => [m, pretD(d)])), robots: Object.fromEntries(Object.entries(brut).map(([d, D]) => [d, (D.robot || {}).maj || null])), robotJeux: fichiers.robot_status || null, notesImportees: base.length, refuses: jeux ? jeux.refuses : null, plateformes: jeux ? jeux.plateformes : null, recents: jeux ? jeux.recents() : null });
-  return { ...entrees, _geste, entrees, liste, cartes, fiche, chercher, accueil, miens, vitrine, suivis, enDev, devListe, captures, goutsEcran, gout, test, testTirer, lien, saga, etiquettes: (n, t) => { etiquettes[n] = t; }, compteurs, reglages, etatDonnees, FICHIERS, _pour: pour };
+  return { ...entrees, _geste, entrees, liste, cartes, fiche, chercher, accueil, miens, vitrine, suivis, enDev, devListe, captures, goutsEcran, gout, test, testTirer, lien, saga, voisins, panneau, etiquettes: (n, t) => { etiquettes[n] = t; }, compteurs, reglages, etatDonnees, FICHIERS, _pour: pour };
 }
