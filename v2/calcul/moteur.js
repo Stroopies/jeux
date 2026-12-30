@@ -87,7 +87,7 @@ export function creerMoteur({ maintenant = () => Date.now() } = {}) {
   function carteK(media, monde, x, D) {
     const k = x.k || {}, d = D.desc, c = { media, monde, id: x.id, titre: x.titre, autre: k.tf || k.to || null, image: k.img ? (/^https:/.test(k.img) ? k.img : (media === "mangas" ? "https://cdn.myanimelist.net/images/manga/" : "https://assets.hardcover.app/") + k.img) : (x.dates || {}).image || null, format: "affiche",
       annee: k.a || null, date: k.d || null, note: x.pv ? arrondi(x.pv.prevu) : k.c ? Math.round(k.c * 100) / 100 : null, sorte: x.pv ? "prévue" : k.c ? "public" : null, maNote: x.n ?? null, statut: x.s || null,
-      raison: x.pv && x.pv.a.proche ? { type: "comme", titre: x.pv.a.proche.title, note: x.pv.a.proche.note, contre: x.pv.a.proche.apport < 0, pilier: (z => (z ? z.title : null))(Sc.pilier(x.pv.a)) } : null, genres: k.g || [], doute: x.doute && x.doute.length ? x.doute.map(q => [q.id, q.t, q.a || null]) : null, dec: x.dec || 0, faits: { note: k.n || null, votes: k.v || null } };
+      raison: x.pv && x.pv.a.proche ? { type: "comme", titre: x.pv.a.proche.title, note: x.pv.a.proche.note, contre: x.pv.a.proche.apport < 0, pilier: (z => (z ? z.title : null))(Sc.pilier(x.pv.a)) } : null, genres: k.g || [], doute: x.doute && x.doute.length ? x.doute.map(q => [q.id, q.t, q.a || null]) : null, dec: x.dec || 0, faits: { note: k.n || null, votes: k.v || null, mal: k.mn || null, mb: !!k.src } };
     if (media === "series" || media === "animes") Object.assign(c, { fin: d.finSaison(x, C), suite: (s => s && { type: s.type, saison: s.saison || null, etape: s.etape ? { id: s.etape[0], titre: s.etape[1], film: s.etape[2] === "f", saison: s.etape[3], note: s.etape[6] } : null, reste: s.reste || null, date: s.date || null, texte: s.texte || null })(d.suite(x, C)), rattraper: d.aRattraper(x, C), vu: x.vu ?? null, saisons: d.saisonsSorties(x), mini: !!k.m, film: !!k.fi, langue: k.l || null, origine: k.l === "Japanese" || k.p === "JP" ? "jp" : ["Chinese", "Korean"].includes(k.l) || ["CN", "KR", "TW"].includes(k.p) ? "as" : "occ" });
     else if (media === "films") Object.assign(c, { minutes: k.du || null, pasSorti: !!x.k && !Films.sorti(k, C.jour), enFrance: !!k.df, langue: k.l || null });
     else Object.assign(c, { type: k.ty || null, lu: x.ch ?? null, dernier: d.dernier(x), retard: d.retard(x), rattraper: d.aRattraper(x), etat: k.et || null, sortie: k.de || null, ...(media === "mangas" ? { animePlanet: k.ap || null, ...(monde === "18" ? { favoris: lireFav(x.hl), relire: !!x.rl, liens: x.ln || {} } : {}) } : { venir: venir(k, C), auteurs: [...new Set((k.th || []).filter(t => t[0] === "@").map(t => t.slice(1)))].slice(0, 3) }) });
@@ -153,10 +153,10 @@ export function creerMoteur({ maintenant = () => Date.now() } = {}) {
     return out;
   }
   /** Aujourd'hui : côté normal seulement, comme la v1. Aucun nombre, aucun titre du 18+ */
-  function accueil() {
+  function accueil(n = 14) {
     const out = { rails: [], sorties: null, suivi: null };
     for (const [m, vue, titre] of [["series", "populaires", "Séries populaires"], ["series", "nouvelles", "Nouvelles séries"], ["films", "populaires", "Films populaires"], ["animes", "populaires", "Animés populaires"], ["mangas", "populaires", "Mangas et webtoons populaires"], ["livres", "populaires", "Livres du moment"]]) {
-      const D = prete(m, "normal"); if (D) out.rails.push({ media: m, vue, titre, cartes: garder("normal", D.desc.rail(D, C, vue), mondeK(m)).map(x => carteK(m, "normal", x, D)) });
+      const D = prete(m, "normal"); if (D) out.rails.push({ media: m, vue, titre, cartes: garder("normal", D.desc.rail(D, C, vue, n), mondeK(m)).map(x => carteK(m, "normal", x, D)) });
     }
     const j = pretJeux("normal"); if (j) { const c = l => garder("normal", l.map(j.enX("normal")), y => j.mondeDe(y.g)).map(y => carteJeu(y, "normal")), s = j.suivi("normal"), v = j.vues.sorties("normal", {}); out.rails.push({ media: "jeux", vue: "sorties", titre: "Nouveaux jeux", cartes: c(j.accueil()) }); out.sorties = { trouves: c((v.find(p => p.cle === "trouves") || { l: [] }).l), ecartes: j.B.horsAlphabet }; out.suivi = { sortis: c(s.sortis), bientot: c(s.bientot), reprendre: c(s.reprendre) }; }
     out.aRattraper = compteurs().aFaire; return out;
@@ -165,7 +165,7 @@ export function creerMoteur({ maintenant = () => Date.now() } = {}) {
   function miens(monde = "normal") {
     const out = [];
     for (const m of MEDIAS) {
-      if (monde === "18" && !["jeux", "mangas"].includes(m)) continue; const pris = new Set(), met = (l, groupe) => { for (const c of l) if (!pris.has(c.id)) { pris.add(c.id); out.push({ ...c, groupe }); } };
+      if (monde === "18" && !["jeux", "mangas"].includes(m)) continue; const pris = new Map(), met = (l, groupe) => l.forEach((c, i) => { let o = pris.get(c.id); if (!o) { o = { ...c, groupe, rangs: {} }; pris.set(c.id, o); out.push(o); } o.rangs[groupe] ??= i; });   // rangs : dans quels onglets de la v1 ce titre figure, et à quelle place
       if (m === "jeux") { const j = pretJeux(monde); if (!j) continue; const M_ = j.mes(monde), c = l => garder(monde, l.map(j.enX(monde)), y => j.mondeDe(y.g)).map(y => carteJeu(y, monde)); met(c(M_.cours), "encours"); met(c(M_.finis), "fini"); met(c(M_.avoir), "envie"); met(c(M_.ecartes), "ecarte"); met(c(j.vues.avenir(monde, {}, "moi").flatMap(p => p.l)), "attendu"); continue; }
       const D = prete(m, monde); if (!D) continue; const g = D.desc.mes(D, C), c = l => garder(monde, l || [], mondeK(m)).map(x => carteK(m, monde, x, D));
       met(c(g.cours), "encours"); met(c(g.avoir), "envie"); met(c(g.finis), "fini"); met(c(g.ecartes), "ecarte");
@@ -176,8 +176,11 @@ export function creerMoteur({ maintenant = () => Date.now() } = {}) {
   function suivis(media = null, monde = "normal") {
     const out = new Map(), cartes_ = [], vus = new Set(); for (const m of media ? [media] : MEDIAS) {
       if (monde === "18" && !["jeux", "mangas"].includes(m)) continue; const l = liste({ media: m, monde, lieu: "suivi" }); if (!l.pret) continue; const c = cartes(l.no, 0, l.total); let i = 0;
-      for (const p of l.parties) { const o = out.get(p.cle) || out.set(p.cle, { cle: p.cle, titre: p.titre, ids: [] }).get(p.cle); for (let k = 0; k < p.nombre; k++, i++) { if (!o.ids.includes(c[i].id)) o.ids.push(c[i].id); if (!vus.has(c[i].id)) { vus.add(c[i].id); cartes_.push(c[i]); } } }
-      if (m === "jeux") { const j = pretJeux(monde), pa = j.pile(monde).cours.filter(id => (j.infoDe(id) || {}).statut === "pause" && !(j.infoDe(id) || {}).reprendre); if (pa.length) { const o = out.get("pause") || out.set("pause", { cle: "pause", titre: "En pause", ids: [] }).get("pause"); for (const id of pa) { o.ids.push(id); if (!vus.has(id)) { vus.add(id); cartes_.push(carteJeu(j.enX(monde)(j.objet(id)), monde)); } } } }
+      for (const p of l.parties) { const o = out.get(p.cle) || out.set(p.cle, { cle: p.cle, titre: p.titre, ids: [], medias: [] }).get(p.cle); for (let k = 0; k < p.nombre; k++, i++) { const id = c[i].id; if (!o.ids.some((x, n) => x === id && o.medias[n] === m)) { o.ids.push(id); o.medias.push(m); } if (!vus.has(m + id)) { vus.add(m + id); cartes_.push(c[i]); } } }
+      if (m === "jeux") {   // la v1 les montre dans Mes jeux > En cours : en pause sans rappel, ou absents d'« En cours et à reprendre » (étiquette exclue…)
+        const j = pretJeux(monde), deja = new Set((out.get("reprendre") || { ids: [] }).ids), reste = j.pile(monde).cours.filter(id => !deja.has(id)), pause = id => { const i = j.infoDe(id) || {}; return i.statut === "pause" && !i.reprendre; };
+        for (const [cle, titre, l] of [["cours", "En cours", reste.filter(id => !pause(id))], ["pause", "En pause", reste.filter(pause)]]) if (l.length) { const o = out.get(cle) || out.set(cle, { cle, titre, ids: [], medias: [] }).get(cle); for (const id of l) { o.ids.push(id); o.medias.push(m); if (!vus.has(m + id)) { vus.add(m + id); cartes_.push(carteJeu(j.enX(monde)(j.objet(id)), monde)); } } }
+      }
     }
     return { parties: [...out.values()], cartes: cartes_ };
   }
@@ -194,7 +197,7 @@ export function creerMoteur({ maintenant = () => Date.now() } = {}) {
   // ---------- En développement, Captures : 18+ seulement, demandés explicitement ----------
   let D18 = null; const dev18 = () => { const j = pretJeux("18"), b = brut.dev, s = [j, b.cat, b.etat, b.robot, brut.captures.etat, attente.dev]; if (D18 && D18.s.every((v, i) => v === s[i])) return D18; const d = creerDev({ cat: b.cat, robot: b.robot, etat: avecAttente("dev") }, j); return D18 = { s, d, c: null, j }; };
   const recuDev = () => brut.dev.recu.has("etat") || brut.dev.cat.length > 0;
-  function enDev({ q = "" } = {}) { if (!recuDev()) return { pret: false }; const { d } = dev18(); return { pret: true, catalogue: brut.dev.cat.length, jeux: d.xs.map(d.carte), suivis: d.suivis(q), createurs: d.createurs(), refuses: d.refuses }; }
+  function enDev({ q = "" } = {}) { if (!recuDev()) return { pret: false }; const { d } = dev18(); return { pret: true, catalogue: brut.dev.cat.length, jeux: d.xs.map(d.carte), suivis: d.suivis(q), createurs: d.createurs(), aJouer: d.aJouer(), refuses: d.refuses }; }
   const devListe = ({ vue, tri = "p", genre = "", sansSteam = false, q = "" }) => dev18().d.selection(vue, tri, { genre, sansSteam, q });
   function captures() { if (!brut.captures.recu.has("etat")) return { pret: false }; const o = dev18(); return { pret: true, ...(o.c || (o.c = creerCaptures(brut.captures.etat, o.d, o.j))) }; }
 
@@ -245,6 +248,8 @@ export function creerMoteur({ maintenant = () => Date.now() } = {}) {
     const aFaire = {}; for (const m of ["series", "films", "animes", "mangas", "livres", "bd"]) { if (monde === "18" && m !== "mangas") continue; const D = prete(m, monde); if (D) aFaire[m] = D.desc.aFaire(D, C); }
     return { aFaire, total: Object.values(aFaire).reduce((s, n) => s + n, 0) };
   }
+  /** ses réglages de la v1 : période, langues et genres masqués, source… Valeurs de départ des filtres */
+  const reglages = () => { const { test: _, enfantsMain: _e, mondes: _m, ...r } = contexte().reg; return r; };
   const etatDonnees = () => ({ jeux: !!pretJeux("normal"), ...Object.fromEntries(Object.entries(DOC).map(([m, d]) => [m, pretD(d)])), robots: Object.fromEntries(Object.entries(brut).map(([d, D]) => [d, (D.robot || {}).maj || null])), robotJeux: fichiers.robot_status || null, notesImportees: base.length, refuses: jeux ? jeux.refuses : null, plateformes: jeux ? jeux.plateformes : null, recents: jeux ? jeux.recents() : null });
-  return { ...entrees, _geste, entrees, liste, cartes, fiche, chercher, accueil, miens, vitrine, suivis, enDev, devListe, captures, goutsEcran, gout, test, testTirer, lien, saga, etiquettes: (n, t) => { etiquettes[n] = t; }, compteurs, etatDonnees, FICHIERS, _pour: pour };
+  return { ...entrees, _geste, entrees, liste, cartes, fiche, chercher, accueil, miens, vitrine, suivis, enDev, devListe, captures, goutsEcran, gout, test, testTirer, lien, saga, etiquettes: (n, t) => { etiquettes[n] = t; }, compteurs, reglages, etatDonnees, FICHIERS, _pour: pour };
 }

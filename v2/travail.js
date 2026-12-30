@@ -61,7 +61,7 @@ const cmd = {
   /** un document du compte : liste | robot | etat d'un média, ou pioche:etat, pioche:base */
   async document({ doc, quoi, v }) { recevoir(doc, quoi, v); await Coffre.garder(`d:${doc}:${quoi}`, { v, le: Date.now() }); dire(); return versionsDe(doc); },
   paquet: p => paquet(p).then(() => true), versions: () => versions,
-  demande: ({ nom, args = [] }) => { if (!["liste", "cartes", "fiche", "chercher", "accueil", "miens", "vitrine", "suivis", "compteurs", "etatDonnees", "enDev", "devListe", "captures", "goutsEcran", "gout", "test", "testTirer", "lien", "saga"].includes(nom)) throw new Error("demande inconnue"); return E[nom](...args); },
+  demande: ({ nom, args = [] }) => { if (!["liste", "cartes", "fiche", "chercher", "accueil", "miens", "vitrine", "suivis", "compteurs", "reglages", "etatDonnees", "enDev", "devListe", "captures", "goutsEcran", "gout", "test", "testTirer", "lien", "saga"].includes(nom)) throw new Error("demande inconnue"); return E[nom](...args); },
   /** liste + premières cartes, en un seul aller-retour */
   page: ({ q, n = 24 }) => { const l = E.liste(q); return l.pret ? { ...l, notes: undefined, cartes: E.cartes(l.no, 0, n) } : l; },
   /** fiche complète d'un livre : dans quel document la chercher, s'il en faut un */

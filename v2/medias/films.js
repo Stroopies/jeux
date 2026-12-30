@@ -43,7 +43,7 @@ export const Films = {
     return nonVides([partie("rattraper", "Suites à voir", q.filter(o => sorti(o.x.k, j)).map(o => o.x)), partie("bientot", "Bientôt", attendus.filter(x => x.k.d).sort((a, b) => a.k.d.localeCompare(b.k.d))), partie("annonces", "Annoncés", attendus.filter(x => !x.k.d))]);
   },
   mes: D => ({ avoir: D.xs.filter(x => x.s === "envie").sort((a, b) => pour(b) - pour(a)), finis: D.xs.filter(x => x.s === "fini").sort((a, b) => (b.n ?? -1) - (a.n ?? -1) || pour(b) - pour(a)), ecartes: D.xs.filter(x => x.s === "non"), averifier: D.xs.filter(x => x.doute && x.s !== "non") }),
-  rail: (D, C) => selection(D.xs, "populaires", C, 365).filter(x => !x.s && visible(x, C)).slice(0, 14),
+  rail: (D, C, _, n = 14) => selection(D.xs, "populaires", C, 365).filter(x => !x.s && visible(x, C)).slice(0, n),
   aFaire: (D, C) => suites(D.xs).filter(o => sorti(o.x.k, C.jour)).length,
   chercher(D, C, q, index) {
     const m = plat(q).split(" ").filter(Boolean); if (!m.join("").length) return { miens: [], autres: [] };

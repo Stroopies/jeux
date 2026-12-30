@@ -78,4 +78,5 @@
   }
   const vTxt = v => (/^\d\S*$/.test(v) ? "v" + v : v);
   const jeuxDe = (xs, cles) => xs.filter(x => clesCr(x).some(c => cles.has(c))).sort((a, b) => (b.k.v || 0) - (a.k.v || 0) || (a.k.p || 1e9) - (b.k.p || 1e9) || (b.maj || "").localeCompare(a.maj || ""));
-export { GENRES, plat, cleItch, lienSur, comparer, actuelle, nouveau, fusion, clesCr, suivisCr, createurs, TRIS, selection, vTxt, jeuxDe };
+  const aJouer = xs => xs.filter(x => x.e.aj && x.e.s !== "non").sort((a, b) => !!b.neuf - !!a.neuf || (b.maj || "").localeCompare(a.maj || ""));
+export { GENRES, plat, cleItch, lienSur, comparer, actuelle, nouveau, fusion, clesCr, suivisCr, createurs, TRIS, selection, vTxt, jeuxDe, aJouer };

@@ -28,7 +28,7 @@ function ecrans(O) {
     },
     mes: D => ({ avoir: D.xs.filter(x => x.s === "envie" || O.aRattraper(x)).sort((a, b) => pour(b) - pour(a)), cours: D.xs.filter(x => x.s === "encours" || x.s === "pause").sort(parNote), finis: D.xs.filter(x => x.s === "fini").sort(parNote),
       ecartes: D.xs.filter(x => x.s === "non" || x.s === "arret"), averifier: D.xs.filter(x => x.doute && x.s !== "non") }),
-    rail(D, C) { const ty = O.type(C); return O.selection(D.xs, "populaires", C, false, O.periode(C)).filter(x => !x.s && !masque(x.k, O.masques(C)) && (!ty || x.k.ty === ty)).slice(0, 14); },
+    rail(D, C, _, n = 14) { const ty = O.type(C); return O.selection(D.xs, "populaires", C, false, O.periode(C)).filter(x => !x.s && !masque(x.k, O.masques(C)) && (!ty || x.k.ty === ty)).slice(0, n); },
     visible: (x, D, C) => !masque(x.k, O.masques(C)),
     aFaire: D => D.xs.filter(O.aRattraper).length,
   };

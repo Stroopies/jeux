@@ -24,7 +24,8 @@ export function creerDev(B, j) {
   }
   const createurs = () => V.createurs(xs).map(c => ({ nom: c.nom, patreon: c.pa, votes: c.votes, maj: c.maj, suivi: [...c.cles].some(k => cr.has(k)), jeux: V.jeuxDe(xs, c.cles).map(x => x.id) }));
   const deCreateur = id => { const x = par.get(id); return x && x.cr ? { nom: x.cr, ids: V.jeuxDe(xs, new Set(V.clesCr(x))).map(y => y.id), suivi: V.clesCr(x).some(k => cr.has(k)) } : null; };
-  return { xs, par, carte, suivis, createurs, deCreateur, refuses, selection: (vue, tri, f) => V.selection(xs, vue, tri, f).map(x => x.id), estAJouer };
+  const aJouer = () => V.aJouer(xs.filter(x => x.e.s !== "non" && (x.e.aj || x.e.s === "suivi"))).filter(x => !x.j || !estAJouer(x.j)).map(x => x.id);   // `pourPile` de la v1 : un jeu déjà « à jouer » côté Steam n'a qu'une carte
+  return { aJouer, xs, par, carte, suivis, createurs, deCreateur, refuses, selection: (vue, tri, f) => V.selection(xs, vue, tri, f).map(x => x.id), estAJouer };
 }
 
 /** etat = documents captures_etat */

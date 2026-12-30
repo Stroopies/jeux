@@ -136,7 +136,7 @@ export function creerSeries(M) {
     return { avoir: D.xs.filter(envie).sort((a, b) => envie(b) - envie(a) || pour(b) - pour(a)), finis: D.xs.filter(x => x.s === "fini").sort((a, b) => (b.n ?? -1) - (a.n ?? -1) || pour(b) - pour(a)),
       ecartes: D.xs.filter(x => x.s === "non"), averifier: D.xs.filter(x => x.doute && x.s !== "non") };
   }
-  const rail = (D, C, vue) => selection(D.xs, vue, C, periode(C)).filter(x => !x.s && visible(x, D, C)).slice(0, 14);
+  const rail = (D, C, vue, n = 14) => selection(D.xs, vue, C, periode(C)).filter(x => !x.s && visible(x, D, C)).slice(0, n);
   function chercher(D, C, q, index) {
     const m = plat(q).split(" ").filter(Boolean); if (!m.join("").length) return { miens: [], autres: [] };
     const ok = t => { const p = " " + plat(t); return m.every(w => p.includes(" " + w)); }, lien = q.match(/tt\d{6,}/), miens = D.xs.filter(x => x.s && x.s !== "non" && ok(x.titre)).slice(0, 8), pris = new Set(miens.map(x => x.id));
