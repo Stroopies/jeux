@@ -11,9 +11,9 @@ async function charger() {
 }
 const message = e => ({ "auth/network-request-failed": "pas de réseau", "auth/unauthorized-domain": "site non autorisé dans Firebase", "auth/popup-blocked": "fenêtre de connexion bloquée", "permission-denied": "accès refusé par le compte" })[e && e.code] || "connexion impossible";
 /** etat("connexion" | "ok" | "hors" | "erreur", message) ; recu(doc, quoi, valeur) */
-export async function ouvrir({ etat, recu }) {
+export async function ouvrir({ etat, recu, sans18 = false }) {
   if (ouvre) return ouvre; etat("connexion");
-  const mien = ++tour; ouvre = (async () => { const f = await charger(); await f.getRedirectResult(f.auth).catch(() => {}); if (mien !== tour) return; session = f.onAuthStateChanged(f.auth, u => { if (mien !== tour) return; ecoutes(); if (!u) return etat("hors"); uid = u.uid; suivre(etat, recu); }); })().catch(e => { ouvre = null; etat("erreur", message(e)); });
+  const mien = ++tour; ouvre = (async () => { const f = await charger(); await f.getRedirectResult(f.auth).catch(() => {}); if (mien !== tour) return; session = f.onAuthStateChanged(f.auth, u => { if (mien !== tour) return; ecoutes(); if (!u) return etat("hors"); uid = u.uid; suivre(etat, recu, sans18); }); })().catch(e => { ouvre = null; etat("erreur", message(e)); });
   return ouvre;
 }
 export async function connecter(h) {
@@ -24,10 +24,10 @@ const ecoutes = () => { stops.forEach(f => f()); stops = []; uid = null; };
 /** arrête tout ici ; la session Google, partagée avec l'appli actuelle, reste ouverte */
 export function fermer() { tour++; ecoutes(); if (typeof session === "function") session(); session = null; ouvre = null; }
 const ref = (...c) => F.doc(F.db, "utilisateurs", uid, ...c);
-function suivre(etat, recu) {
+function suivre(etat, recu, sans18) {   // contenu 18+ éteint : « En développement » et Captures ne sont pas demandés
   const rate = e => etat("erreur", message(e)), ecoute = (chemin, doc, quoi) => stops.push(F.onSnapshot(ref(...chemin), s => { if (!s.metadata.hasPendingWrites) { recu(doc, quoi, s.exists() ? s.data() : null); etat("ok"); } }, rate));
   ecoute(["pioche", "etat"], "pioche", "etat"); F.getDoc(ref("pioche", "base")).then(s => s.exists() && recu("pioche", "base", s.data())).catch(rate);
-  for (const m of MEDIAS) for (const [quoi, nom] of [["liste", m + "_liste"], ["robot", m], ["etat", m + "_etat"]]) if (m !== "captures" || quoi === "etat") ecoute(["dig", nom], m, quoi);
+  for (const m of MEDIAS) if (!sans18 || m !== "dev" && m !== "captures") for (const [quoi, nom] of [["liste", m + "_liste"], ["robot", m], ["etat", m + "_etat"]]) if (m !== "captures" || quoi === "etat") ecoute(["dig", nom], m, quoi);
 }
 export const connecte = () => !!uid;
 /** paquet JSON compressé écrit par un robot */

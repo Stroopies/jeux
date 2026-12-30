@@ -74,7 +74,7 @@ export function creerJeux(f, etat, base, C, textes = null) {
 
   // ---------- les deux mondes ----------
   const adulteTags = new Set(B.taxo.adulte.tags), mondes = new Map();
-  const mondeDe = g => { let m = mondes.get(g); if (!m) { const main = (reg.mondes || {})[g.id]; mondes.set(g, m = (main ? main === "adultes" : !!g.adulte || tete(g).some(t => adulteTags.has(t))) ? "18" : "normal"); } return m; };
+  const mondeDe = g => { let m = mondes.get(g); if (!m) { const main = (reg.mondes || {})[g.id]; mondes.set(g, m = (C.sans18 && (g.adulte || tete(g).some(t => adulteTags.has(t))) ? true /* contenu 18+ éteint : un jeu 18+ rangé à la main côté normal ne se montre pas non plus */ : main ? main === "adultes" : !!g.adulte || tete(g).some(t => adulteTags.has(t))) ? "18" : "normal"); } return m; };
   const objet = id => B.parId.get(id) || B.avenir.get(id) || { id, title: (B.finisBase.get(id) || jeux[id] || {}).title || (jeux[id] || {}).t, tags: (B.finisBase.get(id) || {}).tags || Sc.normTags((jeux[id] || {}).tags) }, mondeId = id => mondeDe(objet(id));
   // Règle absolue 1 : un titre 18+ évoquant des personnages mineurs disparaît AVANT le score et les listes, les siennes comprises ; le ranger à la main côté normal n'y change rien
   const refus = new Set(), adulteDeNature = g => !!g.adulte || tete(g).some(t => adulteTags.has(t)), refuse = (g, texte = "") => (mondeDe(g) === "18" || adulteDeNature(g)) && evoqueMineurs([...(g.tags || []), ...(g.tagsAdultes || [])], [g.title, g.t, g.r, g.resume, texte].filter(Boolean).join(" "));

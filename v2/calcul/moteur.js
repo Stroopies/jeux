@@ -18,13 +18,13 @@ const DESC = { series: Series, animes: Animes, films: Films, livres: Livres, bd:
 const LIB_JEUX = { attendu: "J'attends", envie: "Envie", encours: "En cours", pause: "En pause", fini: "Fini", non: "Pas pour moi" };
 const VIDE = () => ({ liste: [], robot: null, etat: {}, cat: [], directs: {}, recu: new Set() });
 
-export function creerMoteur({ maintenant = () => Date.now() } = {}) {
+export function creerMoteur({ maintenant = () => Date.now(), sans18 = false } = {}) {
   const fichiers = {}, brut = { serie: VIDE(), anime: VIDE(), film: VIDE(), manga: VIDE(), livre: VIDE(), dev: VIDE(), captures: VIDE() }, attente = {}, index = {}, noms = {};
   let etat = { jeux: {}, reglages: {}, vus: null }, base = [], surcharge = {}, gouts = creerGouts(), C = null, jeux = null, pret = {}, listes = new Map(), no = 0;
   /** Une seule heure et un seul jeu de réglages pour tout un calcul ; au changement de jour, tout est refait */
   function contexte() {
     const t = maintenant(), jour = jourUTC(t), jl = jourLocal(t);
-    if (!C || C.jour !== jour || C.jourLocal !== jl) { C = { t, jour, jourLocal: jl, reg: { ...(etat.reglages || {}), ...surcharge } }; jeux = null; pret = {}; }
+    if (!C || C.jour !== jour || C.jourLocal !== jl) { C = { t, jour, jourLocal: jl, sans18, reg: { ...(etat.reglages || {}), ...surcharge } }; jeux = null; pret = {}; }
     return C;
   }
   const perimer = (...quoi) => { if (!quoi.length) { C = null; jeux = null; pret = {}; } for (const q of quoi) q === "jeux" ? jeux = null : pret = {}; listes.clear(); };
@@ -56,6 +56,8 @@ export function creerMoteur({ maintenant = () => Date.now() } = {}) {
     if (!pret[doc]) {
       const D = { ...brut[doc], etat: avecAttente(doc) }; if (doc === "anime" && pretD("serie") && brut.serie.recu.has("etat") && brut.anime.recu.has("etat")) { const S = M("series"), a = new Map(Animes.fusion(D, C).map(x => [x.id, x])); Object.assign(D.etat, aReprendre(avecAttente("serie"), new Set(S.par.keys()), D.etat, a)); }
       const tous = doc === "manga" ? fusionMangas(D).filter(x => !(estManga18(x) && mangaEvoqueMineurs(x))) : doc === "livre" ? fusionLivres(D, C) : (doc === "serie" ? Series : doc === "anime" ? Animes : Films).fusion(D, C);
+      // Sans le catalogue 18+ (contenu 18+ éteint, ou pas encore arrivé), un manga sans fiche peut en venir : on ne le montre pas plutôt que de se tromper de côté
+      if (doc === "manga" && (sans18 || !D.cat.some(k => k.x))) { const la = new Set(D.cat.map(k => k.id)), dou = new Set(((D.robot || {}).fiches || []).filter(f => f.id && f.confiance !== "doute" && !la.has(f.id)).map(f => "c:" + f.cle));   /* un rapprochement douteux ne compte pas : c'est la marque 18+ de sa liste qui décide */ for (let i = tous.length; i--;) { const x = tous[i]; if (sans18 && estManga18(x) || !x.k && (!x.id.startsWith("c:") || dou.has(x.id))) tous.splice(i, 1); } }
       const sorte = (l, d) => ({ xs: l, par: new Map(l.map(x => [x.id, x])), desc: d, robot: D.robot });
       pret[doc] = doc === "manga" ? { manga: sorte(tous.filter(x => !estManga18(x)), Mangas), manga18: sorte(tous.filter(estManga18), Mangas18) } : doc === "livre" ? { livre: sorte(tous.filter(x => !estBD(x)), Livres), bd: sorte(tous.filter(estBD), BD) } : { [cle]: sorte(tous, DESC[media]) };
       for (const [n, D2] of Object.entries(pret[doc])) gouts.poser(n, D2.xs);
@@ -272,5 +274,12 @@ export function creerMoteur({ maintenant = () => Date.now() } = {}) {
   /** ses réglages de la v1 : période, langues et genres masqués, source… Valeurs de départ des filtres */
   const reglages = () => { const { test: _, enfantsMain: _e, mondes: _m, ...r } = contexte().reg; return r; };
   const etatDonnees = () => ({ jeux: !!pretJeux("normal"), ...Object.fromEntries(Object.entries(DOC).map(([m, d]) => [m, pretD(d)])), robots: Object.fromEntries(Object.entries(brut).map(([d, D]) => [d, (D.robot || {}).maj || null])), robotJeux: fichiers.robot_status || null, notesImportees: base.length, refuses: jeux ? jeux.refuses : null, plateformes: jeux ? jeux.plateformes : null, recents: jeux ? jeux.recents() : null });
-  return { ...entrees, _geste, entrees, liste, cartes, fiche, chercher, accueil, miens, vitrine, suivis, enDev, devListe, captures, goutsEcran, gout, test, testTirer, lien, saga, voisins, panneau, nombres, etiquettes: (n, t) => { etiquettes[n] = t; }, compteurs, reglages, etatDonnees, FICHIERS, _pour: pour };
+  const tout = { liste, cartes, fiche, chercher, accueil, miens, vitrine, suivis, enDev, devListe, captures, goutsEcran, gout, test, testTirer, lien, saga, voisins, panneau, nombres, compteurs, reglages, etatDonnees };
+  /** Contenu 18+ éteint sur cet appareil : toute question qui le concerne reçoit une réponse vide, quel que soit l'écran qui la pose */
+  if (sans18) {
+    const RIEN = { liste: { pret: false }, fiche: null, chercher: {}, miens: [], suivis: [], enDev: { pret: false }, devListe: [], captures: { pret: false }, goutsEcran: { pret: false }, gout: null, test: { pret: false }, testTirer: [], lien: { reconnu: null, trouve: null, carte: null }, voisins: [], panneau: null, compteurs: { aFaire: {}, total: 0 } }, d18 = q => !!q && (q.monde === "18" || q.media === "dev" || /18$/.test(q.profil || ""));
+    const vise = { liste: d18, goutsEcran: d18, gout: d18, test: d18, testTirer: d18, fiche: (m, i, w) => w === "18" || m === "dev", voisins: (m, i, w) => w === "18" || m === "dev", panneau: (m, i, w) => w === "18" || m === "dev", chercher: (q, w) => w === "18", lien: (u, w) => w === "18", miens: w => w === "18", compteurs: w => w === "18", suivis: (m, w) => w === "18", enDev: () => true, devListe: () => true, captures: () => true };
+    for (const [n, f] of Object.entries(vise)) { const vrai = tout[n]; tout[n] = (...a) => (f(...a) ? structuredClone(RIEN[n]) : vrai(...a)); } tout.nombres = l => l.map(q => (d18(q) ? null : nombres([q])[0]));
+  }
+  return { ...entrees, _geste, entrees, ...tout, etiquettes: (n, t) => { etiquettes[n] = t; }, FICHIERS, _pour: pour };
 }
