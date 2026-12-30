@@ -46,6 +46,6 @@ export function creerGouts() {
 export function expliquer(x, g) {
   const p = x.pv; if (!p || !g) return null;
   const { a } = p, base = g.m.base, tags = i => Sc.communs({ tags: etiquettes(x.k) }, i, g.m).filter(t => t[0] !== "·").slice(0, 4), cites = [...a.plus, ...a.moins].filter(v => Math.abs(v.apport) >= 0.03).sort((v, w) => w.s - v.s);
-  const v2 = v => ({ titre: v.title, note: v.note, media: g.media.get(g.m.tous[v.i].id), apport: v.apport, ressemblance: v.s, garde: v.garde, communs: tags(v.i) }), seul = Sc.pilier(a);
+  const v2 = v => ({ id: g.m.tous[v.i].id, titre: v.title, note: v.note, media: g.media.get(g.m.tous[v.i].id), apport: v.apport, ressemblance: v.s, garde: v.garde, communs: tags(v.i) }), seul = Sc.pilier(a);
   return { prevu: p.prevu, part: p.part, gouts: p.gouts, public: p.public, base, malus: p.malus, test: 0, proche: a.proche && v2(a.proche), cites: cites.map(v2), autres: a.jeux - cites.reduce((s, v) => s + v.apport, 0), pilier: seul ? seul.title : null };
 }

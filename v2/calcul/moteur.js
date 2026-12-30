@@ -68,7 +68,7 @@ export function creerMoteur({ maintenant = () => Date.now() } = {}) {
     const D = M(media, monde); if (!D) return null;
     if (!D.predit) { D.g = gouts.predire(D.desc.cle); D.predit = true; } return D;
   }
-  function pretJeux(monde) { if (!fichiers.catalogue_games && !fichiers.steam_games) return null; if (monde === "18" && !fichiers.adultes_descriptions) return null; return J(); }   // 18+ : pas de liste sans les textes qui permettent d'appliquer la règle
+  function pretJeux(monde) { if (!fichiers.catalogue_games && !fichiers.steam_games) return null; if (!fichiers.adultes_games || !fichiers.taxo) return null; /* sans eux, un jeu 18+ des sorties récentes passerait un instant pour un jeu normal */ if (monde === "18" && !fichiers.adultes_descriptions) return null; return J(); }   // 18+ : pas de liste sans les textes qui permettent d'appliquer la règle
 
   // ---------- cartes ----------
   const arrondi = n => (n == null ? null : Math.round(n * 10) / 10);
@@ -78,7 +78,7 @@ export function creerMoteur({ maintenant = () => Date.now() } = {}) {
     const v = /[?&]t=(\d+)/.exec(banniere || ""); return `https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/${appid}/${c === "=" ? N : c[0] === "=" ? c.slice(1) : /\.\w+$/.test(c) ? c : c + "/" + N}${v ? "?t=" + v[1] : ""}`;
   }
   function carteJeu(y, monde) {
-    const g = y.g, i = J().infoDe(g.id) || {}, x = y.score !== undefined ? y : J().R[monde].par.get(g.id) || y, f = y.fini, p = f ? { ...f.est } : x.score != null ? x : g.tags && g.tags.length ? { ...J().R[monde].estimer(g), partiel: true } : null, a = x.a && x.a.proche, ne = J().B.avenir.has(g.id) && !J().estSorti(J().infosAttendu(g.id)), ma = f ? f.note : typeof i.note === "number" ? i.note : null;
+    const g = y.g, i = J().infoDe(g.id) || {}, x = y.score !== undefined ? y : J().R[monde].par.get(g.id) || y, f = y.fini, p = f ? { ...f.est } : x.score != null ? x : g.tags && (g.tags.length || J().R[monde].par.has(g.id)) ? { ...J().R[monde].estimer(g), partiel: true } : null, a = x.a && x.a.proche, ne = J().B.avenir.has(g.id) && !J().estSorti(J().infosAttendu(g.id)), ma = f ? f.note : typeof i.note === "number" ? i.note : null;
     return { media: "jeux", monde, id: g.id, titre: J().titreDe(g.id), image: g.image || i.img || null, affiche: afficheDe(g.appid, g.image || i.img), format: g.pochette ? "libre" : "banniere", secours: g.appid ? `https://cdn.cloudflare.steamstatic.com/steam/apps/${g.appid}/header.jpg` : null, appid: g.appid || null,
       annee: g.year || (g.date ? +g.date.slice(0, 4) : null), date: g.releaseDate || g.date || null, precision: g.p || null, note: p ? arrondi(p.prevu) : null, sorte: p ? (p.partiel ? "goûts" : "prévue") : null, maNote: ma,
       statut: i.statut || null, rejouer: !!i.rejouer, reprendre: !!i.reprendre, attente: ne, verdict: x.verdict || null, raison: x.inconnu ? { type: "inconnu", rang: x.qualite == null ? null : Math.round(x.qualite * 100) } : a ? { type: "comme", titre: a.title, note: a.note, contre: a.apport < 0, pilier: (z => (z ? z.title : null))(Sc.pilier(x.a)) } : null,
@@ -118,9 +118,11 @@ export function creerMoteur({ maintenant = () => Date.now() } = {}) {
       if (theme) parties = parties.map(p => ({ ...p, l: p.l.filter(x => x.k && themes(x.k).includes(theme)) }));
       mondeDe = mondeK(media); rendre = x => carteK(media, monde, x, D);
     }
-    const plat = parties.flatMap(p => garder(monde, p.l, mondeDe)), id = ++no; listes.set(id, { plat, rendre }); if (listes.size > 12) listes.delete(listes.keys().next().value);
+    const plat = parties.flatMap(p => garder(monde, p.l, mondeDe)); if (q.compter) return { pret: true, total: plat.length }; const id = ++no; listes.set(id, { plat, rendre }); if (listes.size > 12) listes.delete(listes.keys().next().value);
     return { pret: true, no: id, media, monde, total: plat.length, deja, comptes, parties: parties.map(p => ({ cle: p.cle, titre: p.titre, jour: p.jour || null, nombre: p.l.length })), ids: plat.map(x => (x.g ? x.g.id : x.id)), notes: media === "jeux" ? J().R[monde].notes : D.g ? D.g.N : 0 };
   }
+  /** combien de titres dans chacune de ces listes ; null = pas encore prête */
+  const nombres = l => l.map(q => { const o = liste({ ...q, compter: true }); return o.pret ? o.total : null; });
   /** Cartes d'une liste déjà demandée ; null = liste oubliée (données changées) : la redemander */
   const cartes = (n, de = 0, a = 60) => { const l = listes.get(n); return l ? l.plat.slice(de, a).map(l.rendre) : null; };
 
@@ -141,13 +143,13 @@ export function creerMoteur({ maintenant = () => Date.now() } = {}) {
     verifierMonde(media, monde); const o = trouver(media, monde, id); if (!o) return null;
     if (media === "jeux") {
       const { y, j } = o, g = y.g, carte = carteJeu(y, monde), i = j.infoDe(id) || {}, r = j.R[monde], ecrit = typeof i.note === "number" && i.statut === "fini", e = !ecrit && y.score != null ? y : (g.tags || []).length ? r.estimer(g) : null;
-      const v2 = v => ({ titre: v.title, note: v.note, media: "jeux", apport: v.apport, ressemblance: v.s, garde: v.garde, communs: r.communs(g, v.i) }), cites = e && [...e.a.plus, ...e.a.moins].filter(v => Math.abs(v.apport) >= 0.03).sort((v, w) => w.s - v.s);
+      const parTitre = new Map(j.notes.filter(p => j.mondeId(p.id) === monde).map(p => [p.title, p.id])), v2 = v => ({ id: parTitre.get(v.title) || null, titre: v.title, note: v.note, media: "jeux", apport: v.apport, ressemblance: v.s, garde: v.garde, communs: r.communs(g, v.i) }), cites = e && [...e.a.plus, ...e.a.moins].filter(v => Math.abs(v.apport) >= 0.03).sort((v, w) => w.s - v.s);
       return { ...carte, resume: g.r || g.resume || texte(g.appid), etiquettes: (g.tags || []).slice(0, 12), editions: g.editions || [], genre: j.genreDe({ g: { tags: [], ...g } }), article: g.article || null, sansTaNote: ecrit,
-        calcul: e ? { prevu: e.prevu, part: e.part, gouts: e.gouts, public: e.public, base: y.base ?? null, malus: e.malus, test: e.a.test, proche: e.a.proche && v2(e.a.proche), cites: cites.map(v2), autres: e.a.jeux - cites.reduce((s, v) => s + v.apport, 0), pilier: (z => (z ? z.title : null))(Sc.pilier(e.a)) } : null };
+        calcul: e ? { prevu: e.prevu, part: e.part, gouts: e.gouts, public: e.public, base: y.base ?? (r.res[0] || {}).base ?? null, malus: e.malus, test: e.a.test, proche: e.a.proche && v2(e.a.proche), cites: cites.map(v2), autres: e.a.jeux - cites.reduce((s, v) => s + v.apport, 0), pilier: (z => (z ? z.title : null))(Sc.pilier(e.a)) } : null };
     }
     const { x, D } = o, k = x.k || {}, d = D.desc;
     return { ...carteK(media, monde, x, D), resume: k.r || "", resumeEn: k.rl === "en", etiquettes: (k.th || []).filter(t => t[0] !== "@"), createurs: (k.th || []).filter(t => t[0] === "@").map(t => t.slice(1)), langue: k.l || null, pays: k.p || null, chaine: k.ch || null, lien: k.u || null, prochain: (x.dates || {}).prochain || null, calcul: expliquer(x, D.g), publicDe: k.c || null, publicOeuvre: k.ct || null, doute: (x.doute || []).map(c => ({ id: c.id, titre: c.t, annee: c.a, note: c.n })),
-      ...(d.restantes ? { etapes: (r => (k.se || []).map((e, n) => ({ id: e[0], titre: e[1], film: e[2] === "f", saison: e[3], partie: e[4], date: e[5], note: e[6], votes: e[7], image: e[8], episodes: e[9], apart: !!e[10], vue: n <= r && !e[10] })))(d.rangVu(x, C.jour)), saisonsNotees: d.saisonsNotees(k) } : {}), ...(k.su ? { suiteDe: null, suiteId: k.su } : {}), ...(k.tm ? { tomes: k.tm.map(t => ({ numero: t[0], titre: t[1], date: t[2], note: t[3], votes: t[4], lu: x.ch >= t[0] })) } : {}) };
+      ...(d.restantes && x.k ? { etapes: (r => (k.se || []).map((e, n) => ({ id: e[0], titre: e[1], film: e[2] === "f", saison: e[3], partie: e[4], date: e[5], note: e[6], votes: e[7], image: e[8], episodes: e[9], apart: !!e[10], vue: n <= r && !e[10] })))(d.rangVu(x, C.jour)), saisonsNotees: d.saisonsNotees(k) } : {}), ...(k.su ? { suiteDe: null, suiteId: k.su } : {}), ...(k.tm ? { tomes: k.tm.map(t => ({ numero: t[0], titre: t[1], date: t[2], note: t[3], votes: t[4], lu: x.ch >= t[0] })) } : {}) };
   }
   const textesDe = new Map(), texte = appid => { for (const n of ["descriptions", "adultes_descriptions"]) { const f = fichiers[n]; if (!f) continue; if (!textesDe.has(n) || textesDe.get(n).f !== f) textesDe.set(n, { f, m: new Map(f.textes) }); const t = textesDe.get(n).m.get(appid); if (t) return t; } return ""; };
 
@@ -229,7 +231,8 @@ export function creerMoteur({ maintenant = () => Date.now() } = {}) {
   function gout(q) {
     const o = goutsDe(q), x = o && o.r && o.r.l.find(y => (y.cle || y.tag) === q.cle); if (!x) return null;
     const dans = o.t ? (i => k => (o.t.t[k.id] || []).some(c => c >> 3 === i))(x.i) : k => themes(k).includes(q.cle), idees = o.src.flatMap(s => s.xs.filter(y => !y.s && y.k && y.k.c && s.D.desc.visible(y, s.D, C) && !(y.k.d > C.jour) && dans(y.k)).map(y => ({ y, s, v: y.pv ? y.pv.prevu : y.k.c }))).sort((a, b) => b.v - a.v).slice(0, 6);
-    return { titres: [...x.jeux].sort((a, b) => b.note - a.note).slice(0, 40).map(t => [t.title, t.note]), total: x.jeux.length, envies: (x.envies || []).length, envieMoyenne: (x.envies || []).length ? x.envies.reduce((s, e) => s + e.note, 0) / x.envies.length : null, idees: idees.map(({ y, s }) => carteK(s.media, o.monde, y, s.D)) };
+    const J_ = o.src.length ? null : pretJeux(o.monde), noms = new Map(J_ ? J_.notes.filter(p => J_.mondeId(p.id) === o.monde).map(p => [p.title + "|" + p.note, [p.id, "jeux"]]) : o.src.flatMap(s => s.xs.filter(y => y.n != null).map(y => [y.titre + "|" + y.n, [y.id, s.media]]))), idDe_ = t => noms.get(t.title + "|" + t.note) || [null, null];
+    return { titres: [...x.jeux].sort((a, b) => b.note - a.note).slice(0, 40).map(t => [t.title, t.note, ...idDe_(t)]), total: x.jeux.length, envies: (x.envies || []).length, envieMoyenne: (x.envies || []).length ? x.envies.reduce((s, e) => s + e.note, 0) / x.envies.length : null, idees: idees.map(({ y, s }) => carteK(s.media, o.monde, y, s.D)) };
   }
   function test({ monde, de = 0, n = 12, ids = null }) { const j = pretJeux(monde); if (!j) return { pret: false }; const t = testEnvie(j, monde), l = (ids || t.restants).filter(id => j.B.parId.has(id) && j.mondeId(id) === monde); return { pret: true, ...t, restants: l.length, liste: l.slice(de, de + n).map(id => { const g = j.objet(id), c = carteJeu(j.enX(monde)(g), monde); return { ...c, note: null, sorte: null, raison: null, verdict: null, resume: g.r || g.resume || texte(g.appid), etiquettes: g.tags.slice(0, 12) }; }) }; }
   const testTirer = ({ monde, plus }) => { const j = pretJeux(monde); return j ? tirer(j, monde, plus) : []; };
@@ -269,5 +272,5 @@ export function creerMoteur({ maintenant = () => Date.now() } = {}) {
   /** ses réglages de la v1 : période, langues et genres masqués, source… Valeurs de départ des filtres */
   const reglages = () => { const { test: _, enfantsMain: _e, mondes: _m, ...r } = contexte().reg; return r; };
   const etatDonnees = () => ({ jeux: !!pretJeux("normal"), ...Object.fromEntries(Object.entries(DOC).map(([m, d]) => [m, pretD(d)])), robots: Object.fromEntries(Object.entries(brut).map(([d, D]) => [d, (D.robot || {}).maj || null])), robotJeux: fichiers.robot_status || null, notesImportees: base.length, refuses: jeux ? jeux.refuses : null, plateformes: jeux ? jeux.plateformes : null, recents: jeux ? jeux.recents() : null });
-  return { ...entrees, _geste, entrees, liste, cartes, fiche, chercher, accueil, miens, vitrine, suivis, enDev, devListe, captures, goutsEcran, gout, test, testTirer, lien, saga, voisins, panneau, etiquettes: (n, t) => { etiquettes[n] = t; }, compteurs, reglages, etatDonnees, FICHIERS, _pour: pour };
+  return { ...entrees, _geste, entrees, liste, cartes, fiche, chercher, accueil, miens, vitrine, suivis, enDev, devListe, captures, goutsEcran, gout, test, testTirer, lien, saga, voisins, panneau, nombres, etiquettes: (n, t) => { etiquettes[n] = t; }, compteurs, reglages, etatDonnees, FICHIERS, _pour: pour };
 }

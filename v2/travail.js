@@ -53,7 +53,7 @@ const cmd = {
   async capturesSteam({ racine, appid, monde }) {
     const n = +appid, h = (Math.floor(n / 10) % 256).toString(16).padStart(2, "0"), RAC = "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/"; if (!n || !["normal", "18"].includes(monde)) return [];
     for (const d of monde === "18" ? ["a", "n"] : ["n"]) { const c = d + "/" + h; tranches[c] ||= fetch(`${racine}captures_steam/${c}.json`).then(r => r.ok ? r.json() : {}).catch(() => { delete tranches[c]; return {}; }); const l = (await tranches[c])[n];
-      if (l) return l.split(" ").filter(x => /^[\w./-]+$/.test(x) && !x.includes("..")).map(x => /^[0-9a-f]{40}$/.test(x) ? { petite: `${RAC}${n}/ss_${x}.600x338.jpg`, grande: `${RAC}${n}/ss_${x}.1920x1080.jpg` } : { petite: `${RAC}${n}/${x}`, grande: `${RAC}${n}/${x}` }); }
+      if (l) return l.split(" ").filter(x => /^[\w./-]+$/.test(x) && !x.includes("..")).map(x => /^[0-9a-f]{40}$/.test(x) ? { mini: `${RAC}${n}/ss_${x}.600x338.jpg`, grand: `${RAC}${n}/ss_${x}.1920x1080.jpg` } : { mini: `${RAC}${n}/${x}`, grand: `${RAC}${n}/${x}` }); }
     return [];
   },
   /** ce que la v1 a laissé sur l'appareil (lu par la page), puis notre copie. Rend la main dès que la copie est montrable */
@@ -69,7 +69,7 @@ const cmd = {
   /** un document du compte : liste | robot | etat d'un média, ou pioche:etat, pioche:base */
   async document({ doc, quoi, v }) { recevoir(doc, quoi, v); await Coffre.garder(`d:${doc}:${quoi}`, { v, le: Date.now() }); dire(); return versionsDe(doc); },
   paquet: p => paquet(p).then(() => true), versions: () => versions,
-  demande: ({ nom, args = [] }) => { if (!["liste", "cartes", "fiche", "chercher", "accueil", "miens", "vitrine", "suivis", "compteurs", "reglages", "etatDonnees", "enDev", "devListe", "captures", "goutsEcran", "gout", "test", "testTirer", "lien", "saga", "voisins", "panneau"].includes(nom)) throw new Error("demande inconnue"); return E[nom](...args); },
+  demande: ({ nom, args = [] }) => { if (!["liste", "cartes", "fiche", "chercher", "accueil", "miens", "vitrine", "suivis", "compteurs", "reglages", "etatDonnees", "enDev", "devListe", "captures", "goutsEcran", "gout", "test", "testTirer", "lien", "saga", "voisins", "panneau", "nombres"].includes(nom)) throw new Error("demande inconnue"); return E[nom](...args); },
   /** liste + premières cartes, en un seul aller-retour */
   page: ({ q, n = 24 }) => { const l = E.liste(q); return l.pret ? { ...l, notes: undefined, cartes: E.cartes(l.no, 0, n) } : l; },
   /** fiche complète d'un livre : dans quel document la chercher, s'il en faut un */
