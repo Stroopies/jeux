@@ -1718,7 +1718,7 @@ const boites_=x=>x.uni||UNI[x.m];
 const n1=x=>x.n==null?'–':(x.sorte=='goûts'?'~':'')+v1(x.n);/* – : pas encore de note */
 const motNote=x=>n1(x)=='–'?'pas encore':'prévu';/* un seul mot : d'où vient la note se lit dans la fiche */
 const ADULTE=x=>!!x.ad,BOIT={jeux:'boitier',films:'boitier',series:'boitier',animes:'boitier',mangas:'livre',livres:'livre'};
-const couv=(x,c='')=>{const a=AFF[x.id];return`<span class="cv ${BOIT[x.m]} ${a&&a[0]/a[1]>1.02?'couche':''} ${c}">${a?`<img src="${ech(a[2])}" alt="" draggable="false" decoding="async" loading="lazy" referrerpolicy="no-referrer" data-a="${x.id}" onload="affichee(this)" onerror="sansAffiche(this)">`:dessinCouv(x)}</span>`};
+const couv=(x,c='')=>{const a=AFF[x.id];return`<span class="cv ${BOIT[x.m]} ${a&&a[0]/a[1]>1.02?'couche':''} ${c}">${a?`<img src="${ech(a[2])}" alt="" draggable="false" decoding="async" loading="lazy" referrerpolicy="no-referrer" data-af="${x.id}" onload="affichee(this)" onerror="sansAffiche(this)">`:dessinCouv(x)}</span>`};
 
 /* ---------- état et adresse ---------- */
 function net18(e){if(!SANS18)return e;const n={...e},ici=n.l=='mes'?(n.mv=='gouts'?n.g:n.mm):n.m;if(n.l=='capt'||n.l=='fav'||n.v=='dev'){if(n.l=='capt'||n.l=='fav')n.l='exp';if(n.v=='dev')n.v='top';n.x18=1;n.coupe=1}
@@ -2347,7 +2347,7 @@ function changer(x,p,t){if(x.vide)return;const av=photo(x);Object.assign(x,p);PO
 const ESSAI=' <small>Essai : pas enregistré.</small>';
 /* l'affiche : la vraie, sinon son adresse de secours, sinon une couverture dessinée */
 const suivante=(x,u)=>{const a=AFF[x.id];if(a&&a[2]==u){if(a[3]?.length)AFF[x.id]=[...a[3][0],a[3].slice(1)];else delete AFF[x.id]}return AFF[x.id]};
-function sansAffiche(i){const x=INDEX.get(i.dataset.a),c=i.closest('.cv');if(!x)return;const a=suivante(x,i.getAttribute('src'));$('canvas',c)?.remove();c.classList.toggle('couche',!!a&&a[0]/a[1]>1.02);if(a)i.src=a[2];else i.outerHTML=dessinCouv(x)}
+function sansAffiche(i){const x=INDEX.get(i.dataset.af),c=i.closest('.cv');if(!x)return;const a=suivante(x,i.getAttribute('src'));$('canvas',c)?.remove();c.classList.toggle('couche',!!a&&a[0]/a[1]>1.02);if(a)i.src=a[2];else i.outerHTML=dessinCouv(x)}
 /* une bannière est couchée : elle garde sa forme, posée sur ses propres couleurs. Réduite à quelques points puis agrandie, donc floue sans filtre à calculer en défilant */
 function fondDe(i,l=6,h=9){const m=fondDe.m||=document.createElement('canvas'),c=document.createElement('canvas'),w=i.naturalWidth||460,H=i.naturalHeight||215,p=(k,L,A)=>{const g=k.getContext('2d');g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';return g};m.width=48;m.height=24;p(m).drawImage(i,0,0,48,24);c.width=l;c.height=h;const g=p(c);g.drawImage(m,7,0,34,24,0,0,l,h);g.fillStyle='#0a0503';g.globalAlpha=.3;g.fillRect(0,0,l,h);return c}
 function affichee(i){const c=i.parentNode;if(!c?.classList.contains('couche')||$('canvas',c))return;try{c.prepend(fondDe(i))}catch{}}
